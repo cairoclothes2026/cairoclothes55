@@ -52,10 +52,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(data, privateResponse);
     }
 
-    const { data, error } = await access.supabase
-      .from('stores')
-      .select('id,owner_id,slug,name_ar,name_en,area_id,address_ar,address_en,contact_name,phone,status,admin_archived_at,admin_archive_previous_status,created_at')
-      .order('created_at', { ascending: false });
+    const { data, error } = await access.supabase.rpc('admin_store_summaries');
 
     if (error) return NextResponse.json({ error: 'applications_unavailable' }, { status: 503 });
     return NextResponse.json({ applications: data ?? [] }, privateResponse);

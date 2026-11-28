@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
-import { productImageBucket, productImageExtension, productImageMaxBytes } from '@/lib/product-image';
+import { isOwnStoreImage, productImageBucket, productImageExtension, productImageMaxBytes } from '@/lib/product-image';
 
 import { attributeKeys, describeAttributes, options, type Attributes } from '@/lib/garment-attributes';
 
@@ -249,6 +249,13 @@ async function saveProduct(request: NextRequest, editing: boolean) {
       if (error) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
       if (!existing) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
       if (!image && !existing.images?.[0]?.trim()) return NextResponse.json({ error: 'image_required' }, { status: 400 });
+      if (!image) {
+        const kept = product.images[0];
+        if (!kept || kept === existing.images?.[0]) product.images = existing.images ?? [];
+        else if (kept !== existing.images?.[0] && !isOwnStoreImage(kept, access.store.id)) {
+          return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
+        }
+      }
     }
     const bucket = access.supabase.storage.from(productImageBucket);
     let uploadedPath = '';

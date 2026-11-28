@@ -8,7 +8,15 @@ export function parseMapLocation(value: unknown): string | null | false {
   if (raw.length > 1000) return false;
   try {
     const url = new URL(raw);
-    if (url.protocol !== 'https:' || !mapHosts.has(url.hostname.toLowerCase()) || url.username || url.password) return false;
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== 'https:' || !mapHosts.has(host) || url.username || url.password || url.port) return false;
+    // Allow only map paths. Plain google.com also serves redirectors (/url?q=, /amp/) that could point anywhere.
+    const path = url.pathname;
+    const isMapPath = host === 'maps.app.goo.gl' ? /^\/[A-Za-z0-9_-]+\/?$/.test(path)
+      : host === 'goo.gl' ? /^\/maps(\/|$)/.test(path)
+      : host === 'maps.google.com' ? (path === '/' || /^\/maps(\/|$)/.test(path))
+      : /^\/maps(\/|$)/.test(path);
+    if (!isMapPath) return false;
     return url.toString();
   } catch {
     return false;

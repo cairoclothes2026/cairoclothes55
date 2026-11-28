@@ -1,0 +1,4 @@
+Contact: mailto:cairoclothes2026@gmail.com
+Expires: 2027-11-27T00:00:00Z
+Preferred-Languages: ar, en
+Canonical: https://cairoclothes.com/.well-known/security.txt

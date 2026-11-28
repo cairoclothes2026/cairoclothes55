@@ -3,6 +3,20 @@ export const productImageMaxBytes = 5 * 1024 * 1024;
 const productImageTargetBytes = 350 * 1024;
 const productImageMaxDimension = 1400;
 
+/** True when `url` is a public object inside this store's folder of the product-images bucket. */
+export function isOwnStoreImage(url: string, storeId: string) {
+  const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!supabase) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.origin === new URL(supabase).origin
+      && parsed.pathname.startsWith(`/storage/v1/object/public/${productImageBucket}/${storeId}/`)
+      && !parsed.search && !parsed.hash;
+  } catch {
+    return false;
+  }
+}
+
 export function productImageExtension(image: Blob) {
   if (image.size < 1 || image.size > productImageMaxBytes) return null;
   switch (image.type) {

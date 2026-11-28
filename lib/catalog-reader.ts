@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CatalogData, Product, Store } from './catalog';
 import { sharedStoreContact } from './whatsapp';
+import { parseMapLocation } from './map-location';
 import { filterDemoStores, filterDemoProducts, filterDemoCoupons } from './demo-filter';
 
 type AreaRow = { id: string; name_ar: string; name_en: string };
@@ -81,7 +82,7 @@ function assemble(areaRows: AreaRow[], storeRows: StoreRow[], productRows: Produ
       areaId: store.area_id,
       addressAr: store.address_ar,
       addressEn: store.address_en,
-      locationUrl: store.location_url ?? undefined,
+      locationUrl: parseMapLocation(store.location_url) || undefined,
       latitude: store.latitude ?? undefined,
       longitude: store.longitude ?? undefined,
       whatsapp: contact,
