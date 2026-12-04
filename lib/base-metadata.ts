@@ -1,11 +1,9 @@
 import type { Metadata } from 'next';
 import { SITE_ORIGIN } from '@/lib/site-seo';
 
-export function siteIcon(locale: string) {
-  return locale === 'en' ? '/cairo-icon-navy.png' : '/cairo-brand-ar.png';
-}
+export const siteIcon = '/cairo-clothes-sweatshirt.png';
 
-export function baseMetadata(locale: string): Metadata {
+export function baseMetadata(): Metadata {
   return {
     metadataBase: SITE_ORIGIN ? new URL(SITE_ORIGIN) : undefined,
     title: {
@@ -14,7 +12,7 @@ export function baseMetadata(locale: string): Metadata {
     },
     description: 'Discover local fashion, compare pieces, and find your store.',
     applicationName: 'CAIRO CLOTHES',
-    icons: { icon: { url: siteIcon(locale), type: 'image/png', sizes: '384x384' }, apple: siteIcon(locale) },
+    icons: { icon: { url: siteIcon, type: 'image/png', sizes: '384x384' }, apple: siteIcon },
     openGraph: {
       type: 'website',
       siteName: 'CAIRO CLOTHES',

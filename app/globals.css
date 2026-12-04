@@ -52,16 +52,23 @@
   unicode-range: U+0000-024F, U+2000-206F, U+20AC, U+2122;
 }
 
-:root{
-  --navy:#071B35;
-  --burgundy:#6F1029;
-  --cream:#F4EFE3;
-  --gold:#D9A441;
-  --ink:#172435;
-  --muted:#83898d;
-  --line:#e8e4dc;
-  --paper:#fcfbf8;
-  --dark-navy:#071B35;
+
+
+:root {
+  --navy: #0B1B35;
+  --burgundy: #612446;
+  --plum: #753555;
+  --slate: #85819B;
+  --lavender: #A496AD;
+  --border: #BB8396;
+  --gold: #E8C2C1;
+  --cream: #FCE2D3;
+  --paper: #FCF3EF;
+  --ink: var(--navy);
+  --dark-navy: var(--navy);
+  --muted: color-mix(in srgb, var(--navy) 60%, var(--slate));
+  --line: color-mix(in srgb, var(--gold) 70%, var(--paper));
+  --navy-soft: color-mix(in srgb, var(--navy) 62%, var(--burgundy));
 }
 
 html {
@@ -131,15 +138,6 @@ a {
   top: 6px;
 }
 
-/* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #121212;
-    --line: #2d2d2d;
-    --ink: #e0e0e0;
-    --muted: #a0a0a0;
-  }
-}
 :is(.onboarding-header, .store-page-header) {
   display: flex;
   flex-wrap: wrap;
@@ -159,11 +157,10 @@ a {
   white-space: nowrap;
   color: inherit;
 }
-.store-page { --cc-navy: #071b35; --cc-burgundy: #6f1029; --cc-cream: #f4efe3; --cc-line: #e6e1d6; --cc-muted: #56606a; }
+.store-page { --cc-navy: var(--navy); --cc-burgundy: var(--burgundy); --cc-cream: var(--cream); --cc-line: var(--line); --cc-muted: var(--muted); }
 .store-page-header, .onboarding-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px clamp(16px, 5vw, 64px); background: var(--cream); border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: var(--navy); line-height: 1.15; }
-:root { --cc-brand-tile: #071b35 url('/cairo-icon-navy.png'); }
-html:lang(ar) { --cc-brand-tile: #071b35 url('/cairo-brand-ar.png'); }
+:root { --cc-brand-tile: var(--paper) url('/cairo-clothes-sweatshirt.png'); }
 .brand-mark { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 22%; overflow: hidden; background: var(--cc-brand-tile) center / cover no-repeat; color: transparent; font-size: 0; }
 .brand > span:last-child { display: grid; min-width: 0; font-size: 18px; letter-spacing: .04em; white-space: nowrap; }
 .brand > span:last-child b { margin-inline-start: 4px; }
@@ -204,11 +201,11 @@ button.account-sign-out {
   min-width: 0;
 }
 .garment-field { display: grid; gap: .3rem; min-width: 0; }
-.garment-field select { width: 100%; min-width: 0; min-height: 44px; border: 1px solid #abb3be; border-radius: .6rem; padding: .4rem; background: white; color: #0c2139; font: inherit; }
+.garment-field select { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--border); border-radius: .6rem; padding: .4rem; background: white; color: var(--navy); font: inherit; }
 
 .cc-whatsapp { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: .25rem .75rem; border-radius: .7rem; background: #e6f3eb; color: #125832; font-weight: 600; text-decoration: none; }
 .cc-whatsapp svg { flex: none; }
-.product-click-count { margin-block: .6rem; padding: .6rem .85rem; background: #edf2f6; color: #10253d; border-radius: .65rem; }
+.product-click-count { margin-block: .6rem; padding: .6rem .85rem; background: #edf2f6; color: var(--navy); border-radius: .65rem; }
 
 .cc-whatsapp-unavailable { display: inline-grid; justify-items: start; gap: .25rem; }
 .cc-whatsapp-unavailable .cc-whatsapp { border: 1px solid #c4d4ca; font: inherit; cursor: default; }
@@ -221,7 +218,7 @@ button.account-sign-out {
   width: 100%;
 }
 .store-contact-input > span {
-  color: #10243a;
+  color: var(--navy);
   font-weight: 600;
   white-space: nowrap;
 }

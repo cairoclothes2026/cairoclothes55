@@ -80,12 +80,12 @@ const additionalProducts: Product[] = additionalStores.flatMap((store, storeInde
     discountPercent: [5,10,0,15,0][productIndex],
     storeId: store.id,
     areaId: store.areaId,
-    color: '#e5e0d6',
+    color: '#FCE2D3',
     image,
     sizes: category === 'kids' ? ['2Y','4Y','6Y'] : ['S','M','L','XL'],
     available: true,
   })),
 );
-export const products: Product[] = [...raw.map(([id,ar,en,category,price,storeId,areaId,image,available,offer])=>({id,ar,en,category:category as Product['category'],price,storeId,areaId,color:'#e5e0d6',image,sizes:category==='kids'?['2Y','4Y','6Y']:['S','M','L','XL'],available,offer})), ...additionalProducts];
+export const products: Product[] = [...raw.map(([id,ar,en,category,price,storeId,areaId,image,available,offer])=>({id,ar,en,category:category as Product['category'],price,storeId,areaId,color:'#FCE2D3',image,sizes:category==='kids'?['2Y','4Y','6Y']:['S','M','L','XL'],available,offer})), ...additionalProducts];
 export const t = (locale: Locale, ar: string, en: string) => locale === 'ar' ? ar : en;
 export const localName = (locale: Locale, ar: string, en: string) => locale === 'ar' ? ar : en;

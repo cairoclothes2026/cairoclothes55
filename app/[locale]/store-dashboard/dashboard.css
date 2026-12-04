@@ -6,7 +6,7 @@
   grid-template-columns: 252px minmax(0, 1fr);
   min-height: 100svh;
   color: var(--navy);
-  background: #f8f6f1;
+  background: var(--paper);
 }
 
 .merchant-products-page .dash-sidebar {
@@ -23,7 +23,7 @@
 }
 
 .merchant-products-page .brand { color: #fff; }
-.merchant-products-page .brand small { color: #d0d8e3; }
+.merchant-products-page .brand small { color: var(--lavender); }
 .merchant-products-page .merchant-card {
   display: flex;
   align-items: center;
@@ -34,7 +34,7 @@
 }
 .merchant-products-page .merchant-card > div:last-child { display: grid; min-width: 0; }
 .merchant-products-page .merchant-card b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; text-align: start; }
-.merchant-products-page .merchant-card small { color: #d0d8e3; font-size: 12px; }
+.merchant-products-page .merchant-card small { color: var(--lavender); font-size: 12px; }
 .merchant-products-page .merchant-avatar {
   display: grid;
   flex: none;
@@ -71,7 +71,7 @@
 .merchant-products-page :is(.outline-btn, .price-step-btn) { color: var(--navy); background: #fff; border-color: var(--merchant-line); }
 .merchant-products-page :is(.outline-btn, .price-step-btn):hover { border-color: var(--gold); background: var(--cream); }
 .merchant-products-page .primary-btn { color: #fff; background: var(--burgundy); }
-.merchant-products-page .primary-btn:hover { background: #551023; }
+.merchant-products-page .primary-btn:hover { background: var(--burgundy); }
 .merchant-products-page :disabled { cursor: not-allowed; opacity: .62; }
 .merchant-products-page :focus-visible { outline: 2px solid var(--burgundy); outline-offset: 2px; }
 .merchant-products-page .dash-sidebar :focus-visible { outline-color: var(--gold); }
@@ -134,7 +134,7 @@
   width: 100%;
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid #c8c3b8;
+  border: 1px solid var(--border);
   border-radius: 10px;
   color: var(--navy);
   background: #fff;
@@ -198,7 +198,7 @@
   display: grid;
   place-items: center;
   padding: 12px;
-  background: #071b3599;
+  background: #0B1B3599;
 }
 .merchant-products-page .product-modal {
   position: relative;

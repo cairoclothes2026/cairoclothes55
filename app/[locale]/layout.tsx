@@ -11,9 +11,8 @@ import { LegalSiteFooter } from '@/components/LegalSiteFooter';
 
 const supportedLocales = ['ar', 'en'] as const;
 
-export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
-  const { locale } = await params;
-  return { ...baseMetadata(locale), robots: { index: false, follow: true } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { ...baseMetadata(), robots: { index: false, follow: true } };
 }
 
 export default async function LocaleLayout({

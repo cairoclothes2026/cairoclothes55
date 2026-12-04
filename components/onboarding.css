@@ -1,14 +1,14 @@
 /* Shared account and store onboarding. The page owns its theme and controls. */
 .onboarding-page {
-  --auth-bg: #f4efe3;
-  --auth-surface: #fcfbf8;
+  --auth-bg: var(--cream);
+  --auth-surface: var(--paper);
   --auth-input: #fff;
-  --auth-text: #071b35;
-  --auth-muted: #56606a;
-  --auth-accent: #6f1029;
-  --auth-border: #8f8476;
-  --auth-divider: #e6e1d6;
-  --auth-action: #6f1029;
+  --auth-text: var(--navy);
+  --auth-muted: var(--muted);
+  --auth-accent: var(--burgundy);
+  --auth-border: var(--plum);
+  --auth-divider: var(--line);
+  --auth-action: var(--burgundy);
   --auth-action-text: #fff;
   --auth-error: #802c29;
   --auth-error-bg: #fff1ee;
@@ -218,13 +218,13 @@
     --auth-bg: #151820;
     --auth-surface: #202530;
     --auth-input: #171b23;
-    --auth-text: #f7f2ea;
-    --auth-muted: #c5c1bd;
+    --auth-text: var(--cream);
+    --auth-muted: var(--border);
     --auth-accent: #ffb8c4;
-    --auth-border: #8d8b92;
-    --auth-divider: #414754;
+    --auth-border: var(--slate);
+    --auth-divider: var(--muted);
     --auth-action: #f1aab9;
-    --auth-action-text: #300915;
+    --auth-action-text: var(--burgundy);
     --auth-error: #ffccc5;
     --auth-error-bg: #482925;
     --auth-success: #b8ebc7;

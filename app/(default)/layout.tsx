@@ -1,7 +1,7 @@
 import '../globals.css';
 import { baseMetadata } from '@/lib/base-metadata';
 
-export const metadata = baseMetadata('ar');
+export const metadata = baseMetadata();
 
 export default function DefaultRootLayout({ children }: { children: React.ReactNode }) {
   return (

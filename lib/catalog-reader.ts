@@ -43,7 +43,7 @@ function assemble(areaRows: AreaRow[], storeRows: StoreRow[], productRows: Produ
       discountPercent: Number(product.discount_percent ?? 0),
       storeId: product.store_id,
       areaId: store?.area_id ?? '',
-      color: '#e5e0d6',
+      color: '#FCE2D3',
       updatedAt: product.updated_at,
       image: product.images?.[0] ?? undefined,
       sizes: product.sizes ?? [],

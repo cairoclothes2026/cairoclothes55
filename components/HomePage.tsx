@@ -65,7 +65,7 @@ function homeSchema(locale: Locale, catalog: CatalogData | null) {
         name: brand,
         alternateName: arabicBrandNames,
         url: siteUrl,
-        logo: absoluteSiteUrl(siteIcon(locale)),
+        logo: absoluteSiteUrl(siteIcon),
       },
       {
         '@type': 'WebSite',

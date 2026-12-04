@@ -25,7 +25,7 @@ export function CatalogImage({
   sizes = '(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw',
 }: CatalogImageProps) {
   const source = catalogImageUrl(image, width);
-  const imageStyle = { backgroundColor: 'var(--cream, #F4EFE3)' };
+  const imageStyle = { backgroundColor: 'var(--cream, #FCE2D3)' };
 
   if (source.startsWith('https://images.unsplash.com/')) {
     return (

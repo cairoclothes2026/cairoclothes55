@@ -1,11 +1,11 @@
 /* Keep the public catalog on the same light palette as the discovery page. */
 :is(.directory, .store-page, .cc-category-page, .cc-location-page) {
-  --catalog-paper: #fcfbf8;
-  --catalog-cream: #f4efe3;
-  --catalog-navy: #071b35;
-  --catalog-accent: #6f1029;
-  --catalog-muted: #56606a;
-  --catalog-line: #e6e1d6;
+  --catalog-paper: var(--paper);
+  --catalog-cream: var(--cream);
+  --catalog-navy: var(--navy);
+  --catalog-accent: var(--burgundy);
+  --catalog-muted: var(--muted);
+  --catalog-line: var(--line);
   color-scheme: light;
   background: var(--catalog-paper);
   color: var(--catalog-navy);
