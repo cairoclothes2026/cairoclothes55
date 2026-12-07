@@ -55,15 +55,15 @@
 
 
 :root {
-  --navy: #0B1B35;
-  --burgundy: #612446;
-  --plum: #753555;
-  --slate: #85819B;
-  --lavender: #A496AD;
-  --border: #BB8396;
-  --gold: #E8C2C1;
-  --cream: #FCE2D3;
-  --paper: #FCF3EF;
+  --navy: #292536;
+  --burgundy: #76344f;
+  --plum: #90415e;
+  --slate: #716879;
+  --lavender: #a99bad;
+  --border: #b88d9c;
+  --gold: #e4c1c7;
+  --cream: #f6e5de;
+  --paper: #fbf1ed;
   --ink: var(--navy);
   --dark-navy: var(--navy);
   --muted: color-mix(in srgb, var(--navy) 60%, var(--slate));

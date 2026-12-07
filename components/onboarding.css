@@ -2,14 +2,14 @@
 .onboarding-page {
   --auth-bg: var(--cream);
   --auth-surface: var(--paper);
-  --auth-input: #fff;
+  --auth-input: #fff9f6;
   --auth-text: var(--navy);
   --auth-muted: var(--muted);
   --auth-accent: var(--burgundy);
   --auth-border: var(--plum);
   --auth-divider: var(--line);
   --auth-action: var(--burgundy);
-  --auth-action-text: #fff;
+  --auth-action-text: #fff9f6;
   --auth-error: #802c29;
   --auth-error-bg: #fff1ee;
   --auth-success: #235b37;
