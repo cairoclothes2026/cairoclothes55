@@ -21,8 +21,8 @@ function assemble(areaRows: AreaRow[], storeRows: StoreRow[], productRows: Produ
   storeRows = filterDemoStores(storeRows);
   const survivingStoreIds = new Set(storeRows.map((s) => s.id));
   productRows = filterDemoProducts(productRows);
-  const survivingProductIds = new Set(productRows.map((p) => p.id));
-  coupons = filterDemoCoupons(coupons, survivingStoreIds, survivingProductIds);
+  const productStores = new Map(productRows.map((product) => [product.id, product.store_id]));
+  coupons = filterDemoCoupons(coupons, survivingStoreIds, productStores);
 
   const productOffers = new Map(coupons.filter((coupon) => coupon.product_id).map((coupon) => [coupon.product_id, Number(coupon.discount_percent)]));
   const storesById = new Map(storeRows.map((row) => [row.id, row]));
