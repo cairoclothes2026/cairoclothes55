@@ -181,6 +181,16 @@ a {
   inline-size: 100%;
   block-size: auto;
 }
+.wordmark-player { position: relative; display: block; }
+.wordmark-player canvas { display: none; position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+.wordmark-player[data-playback="playing"] canvas { display: block; }
+.wordmark-player[data-playback="playing"] img { visibility: hidden; }
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  /* Avoid showing the completed lettering before its first stroke. The poster
+     becomes visible on its own if the client code cannot start. */
+  .wordmark-player[data-playback="pending"] img { animation: wait-for-wordmark 4s step-end; }
+  @keyframes wait-for-wordmark { from { opacity: 0; } to { opacity: 1; } }
+}
 .brand-signature .brand-signature-caption {
   display: block;
   max-inline-size: 100%;

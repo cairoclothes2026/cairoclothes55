@@ -11,6 +11,9 @@ if (width !== 768 || height !== 258) throw new Error('Retrace the letter paths f
 
 const fps = 120;
 const totalFrames = 4 * fps;
+// Store the approved stroke timing once for the header's Canvas player. Each
+// pixel encodes its start (R:G) and fade duration (B) in 1/64-frame ticks.
+const headerTiming = Buffer.alloc(pixelCount * 3);
 // Seeds identify separate pieces of ink. Durations are frames at 120 fps.
 const words = [
   { name: 'Cairo', start: 0, letters: [
@@ -213,15 +216,31 @@ async function buildLetter(letter, wordLayer, labels, label, start, id) {
     initial[i]=Math.round(4095*(s.start+s.frames*part)/duration);
   }
   const times = makeConnectedField(initial, ink, w, h);
+  for (let i = 0; i < ink.length; i++) {
+    if (!ink[i]) continue;
+    const sourcePixel = (y0 + Math.floor(i / w)) * width + x0 + i % w;
+    const reveal = (255 - times[i]) / 255 * duration * 100 / 101;
+    headerTiming.writeUInt16BE(Math.round((start + reveal) * 64), sourcePixel * 3);
+    headerTiming[sourcePixel * 3 + 2] = Math.max(1, Math.round(duration * 64 / 101));
+  }
   const art = (await sharp(rgba,{raw:{width:w,height:h,channels:4}}).webp({lossless:true,effort:6}).toBuffer()).toString('base64');
-  const field = (await sharp(times,{raw:{width:w,height:h,channels:1}}).toColourspace('b-w').png().toBuffer()).toString('base64');
+  // Keep per-pixel arrival time in red and animation progress in green.
+  // A fixed filter can read both, including in WebKit's SVG image renderer.
+  const arrival = Buffer.alloc(times.length * 3);
+  for (let i = 0; i < times.length; i++) arrival[i * 3] = times[i];
+  const field = (await sharp(arrival, { raw: { width: w, height: h, channels: 3 } })
+    .png({ compressionLevel: 9 }).toBuffer()).toString('base64');
   const size = `x="${x0}" y="${y0}" width="${w}" height="${h}"`;
   return {
     defs: `<filter id="${id}-front" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-  <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1 0 0 0 0"/>
-  <feComponentTransfer><feFuncA type="linear" slope="100" intercept="-100"><animate attributeName="intercept" from="-100" to="1" begin="${start/fps}s" dur="${duration/fps}s" fill="freeze"/></feFuncA></feComponentTransfer>
+  <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  100 101 0 0 -100"/>
 </filter>
-<mask id="${id}" maskUnits="userSpaceOnUse" ${size} style="mask-type:alpha"><image ${size} filter="url(#${id}-front)" href="data:image/png;base64,${field}"/></mask>`,
+<mask id="${id}" maskUnits="userSpaceOnUse" ${size} style="mask-type:alpha">
+  <g filter="url(#${id}-front)">
+    <image ${size} href="data:image/png;base64,${field}"/>
+    <rect ${size} fill="#000000" color-interpolation="sRGB" style="mix-blend-mode:screen"><animate attributeName="fill" from="#000000" to="#00ff00" begin="${start/fps}s" dur="${duration/fps}s" fill="freeze"/></rect>
+  </g>
+</mask>`,
     image: `<image class="ink" ${size} mask="url(#${id})" href="data:image/webp;base64,${art}"/>`,
   };
 }
@@ -248,3 +267,6 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${hei
   ${parts.map(part=>part.image).join('\n')}
 </svg>\n`;
 await writeFile(new URL('cairo-clothes-writing.svg',publicDir), svg);
+const timingPng = await sharp(headerTiming, { raw: { width, height, channels: 3 } })
+  .png({ compressionLevel: 9 }).toBuffer();
+await writeFile(new URL('cairo-clothes-ink-timing-v1.png', publicDir), timingPng);
