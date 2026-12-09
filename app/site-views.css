@@ -35,12 +35,6 @@
 }
 .admin-sidebar .brand { color: #FFFCF2; }
 .admin-sidebar .brand small { color: rgba(255,252,242,.66); }
-.admin-sidebar .brand-page .brand-mark,
-.merchant-products-page .dash-sidebar .brand-page .brand-mark { width: 48px; height: 48px; }
-.admin-sidebar .brand-page .brand-copy .cc-wordmark,
-.merchant-products-page .dash-sidebar .brand-page .brand-copy .cc-wordmark { color: #FFFCF2; font-size: 18px; }
-.admin-sidebar .brand-page .brand-copy small,
-.merchant-products-page .dash-sidebar .brand-page .brand-copy small { color: rgba(255,252,242,.68); font-size: 10px; }
 .admin-user { display:flex; align-items:center; gap:12px; padding:16px 12px; border:1px solid rgba(255,252,242,.14); border-radius:16px; background:rgba(255,252,242,.06); }
 .admin-user > div:last-child { min-width:0; display:grid; }
 .admin-user b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
@@ -124,8 +118,8 @@
   white-space: nowrap;
 }
 
-.onboarding-header > a:last-child,
-.store-page-header > a:last-child {
+.onboarding-header > a:last-child:not(.brand),
+.store-page-header > a:last-child:not(.brand) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -141,8 +135,8 @@
   transition: background-color .18s ease, color .18s ease, border-color .18s ease;
 }
 
-.onboarding-header > a:last-child:hover,
-.store-page-header > a:last-child:hover {
+.onboarding-header > a:last-child:not(.brand):hover,
+.store-page-header > a:last-child:not(.brand):hover {
   color: #FFFCF2;
   background: var(--view-burgundy);
   border-color: var(--view-burgundy);
@@ -1142,8 +1136,8 @@
     letter-spacing: .015em;
   }
 
-  .onboarding-header > a:last-child,
-  .store-page-header > a:last-child {
+  .onboarding-header > a:last-child:not(.brand),
+  .store-page-header > a:last-child:not(.brand) {
     min-height: 38px;
     padding-inline: 10px;
     font-size: 12px;
@@ -1282,12 +1276,6 @@
   .onboarding-header .brand small,
   .store-page-header .brand small {
     display: none;
-  }
-
-  .onboarding-header .brand-mark,
-  .store-page-header .brand-mark {
-    width: 32px;
-    height: 32px;
   }
 
   .onboarding-card {
@@ -1432,24 +1420,6 @@
 
 /* Shared site identity for internal pages that use PageBrand; the homepage has its own untouched header. */
 .brand-page { gap: 12px; color: var(--view-navy); }
-.brand-page .brand-mark { width: 64px; height: 64px; border-radius: 18%; }
-.brand-page .brand-copy { display: grid; gap: 2px; min-width: 0; }
-.brand-page .brand-copy .cc-wordmark {
-  display: block;
-  color: var(--view-navy);
-  font-size: clamp(19px, 2vw, 27px);
-  font-weight: 400;
-  letter-spacing: .065em;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.brand-page .brand-copy small {
-  margin: 0;
-  color: var(--view-muted);
-  font-size: 11px;
-  letter-spacing: 0;
-  line-height: 1.35;
-}
 
 /* Keep sign-in, confirmation, shopper account, and favorites visually tied to the home page. */
 .onboarding-page {
@@ -1478,38 +1448,7 @@
   color: var(--view-navy);
 }
 
-.onboarding-header .brand-mark {
-  width: 68px;
-  height: 68px;
-  border-radius: 18%;
-}
-
-
-.onboarding-header .brand-copy {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.onboarding-header .brand-copy .cc-wordmark {
-  display: block;
-  color: var(--view-navy);
-  font-size: clamp(19px, 2vw, 27px);
-  font-weight: 400;
-  letter-spacing: .065em;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.onboarding-header .brand-copy small {
-  margin: 0;
-  color: var(--view-muted);
-  font-size: 11px;
-  letter-spacing: 0;
-  line-height: 1.35;
-}
-
-.onboarding-header > a:last-child {
+.onboarding-header > a:last-child:not(.brand) {
   min-height: 44px;
   padding-inline: 18px;
   border-radius: 10px;
@@ -1569,15 +1508,9 @@
 
 @media (max-width: 560px) {
   .brand-page { gap: 8px; }
-  .brand-page .brand-mark { width: 48px; height: 48px; }
-  .brand-page .brand-copy .cc-wordmark { font-size: clamp(15px, 4vw, 20px); letter-spacing: .035em; }
-  .brand-page .brand-copy small { font-size: 9px; }
   .onboarding-header { min-height: 68px; padding: 8px 14px; }
   .onboarding-header .brand { gap: 8px; }
-  .onboarding-header .brand-mark { width: 48px; height: 48px; }
-  .onboarding-header .brand-copy .cc-wordmark { font-size: clamp(15px, 4vw, 20px); letter-spacing: .035em; }
-  .onboarding-header .brand-copy small { font-size: 9px; }
-  .onboarding-header > a:last-child { min-height: 40px; padding-inline: 10px; }
+  .onboarding-header > a:last-child:not(.brand) { min-height: 40px; padding-inline: 10px; }
   .onboarding-card { width: calc(100% - 24px); margin-block: 18px 24px; padding: 22px 18px; }
 }
 

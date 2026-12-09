@@ -161,19 +161,65 @@ a {
 .store-page { --cc-navy: var(--navy); --cc-burgundy: var(--burgundy); --cc-cream: var(--cream); --cc-line: var(--line); --cc-muted: var(--muted); }
 .store-page-header, .onboarding-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px clamp(16px, 5vw, 64px); background: var(--cream); border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: var(--navy); line-height: 1.15; }
-:root { --cc-brand-tile: var(--paper) url('/cairo-clothes-sweatshirt.png'); }
-.brand-mark { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 22%; overflow: hidden; background: var(--cc-brand-tile) center / cover no-repeat; color: transparent; font-size: 0; }
+.brand-signature {
+  display: inline-grid;
+  justify-items: center;
+  gap: 3px;
+  max-inline-size: 100%;
+}
+.brand-signature-art {
+  display: block;
+  inline-size: clamp(140px, 14vw, 188px);
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+.brand-signature-image {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+.brand-signature .brand-signature-caption {
+  display: block;
+  max-inline-size: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(10px, .85vw, 12px);
+  letter-spacing: normal;
+  text-align: center;
+  line-height: 1.35;
+  white-space: normal;
+}
+.cc-brand-light .brand-signature-art,
+:is(.admin-sidebar, .merchant-products-page .dash-sidebar, .store-page-header, .cc-catalog-header) .brand-signature-art {
+  background: var(--paper);
+  padding: 5px 8px;
+  border-radius: 8px;
+}
+.cc-brand-light .brand-signature-caption,
+:is(.admin-sidebar, .merchant-products-page .dash-sidebar, .store-page-header, .cc-catalog-header) .brand-signature-caption {
+  color: var(--gold);
+}
+@media (max-width: 600px) {
+  .brand-signature-art { inline-size: clamp(118px, 34vw, 152px); }
+  .cc-mobile-brand .brand-signature-art { inline-size: clamp(142px, 41vw, 178px); }
+  :is(.admin-sidebar, .merchant-products-page .dash-sidebar, .store-page-header, .cc-catalog-header) .brand-signature-art {
+    padding: 0;
+    background: transparent;
+  }
+  :is(.admin-sidebar, .merchant-products-page .dash-sidebar, .store-page-header, .cc-catalog-header) .brand-signature-caption {
+    color: var(--muted);
+  }
+}
 .brand > span:last-child { display: grid; min-width: 0; font-size: 18px; letter-spacing: .04em; white-space: nowrap; }
 .brand > span:last-child b { margin-inline-start: 4px; }
 .brand small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; letter-spacing: .08em; line-height: 1.25; }
-.store-page-header > a:last-child, .onboarding-header > a:last-child { flex: 0 0 auto; color: var(--burgundy); font-weight: 700; white-space: nowrap; }
+.store-page-header > a:last-child:not(.brand), .onboarding-header > a:last-child:not(.brand) { flex: 0 0 auto; color: var(--burgundy); font-weight: 700; white-space: nowrap; }
 @media (max-width: 480px) {
   .store-page-header, .onboarding-header { gap: 8px; padding: 10px 12px; }
   .brand { gap: 6px; }
-  .brand-mark { width: 36px; height: 36px; }
   .brand > span:last-child { font-size: clamp(12px, 4vw, 16px); letter-spacing: .01em; }
   .brand small { font-size: 8px; letter-spacing: .02em; }
-  .store-page-header > a:last-child, .onboarding-header > a:last-child { font-size: 12px; }
+  .store-page-header > a:last-child:not(.brand), .onboarding-header > a:last-child:not(.brand) { font-size: 12px; }
 }
 @media (max-width: 350px) { .brand small { display: none; } }
 

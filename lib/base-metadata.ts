@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { SITE_ORIGIN } from '@/lib/site-seo';
 
-export const siteIcon = '/cairo-clothes-sweatshirt.png';
+const siteIcon = '/cairo-clothes-mark.png';
 
 export function baseMetadata(): Metadata {
   return {
@@ -12,7 +12,7 @@ export function baseMetadata(): Metadata {
     },
     description: 'Discover local fashion, compare pieces, and find your store.',
     applicationName: 'CAIRO CLOTHES',
-    icons: { icon: { url: siteIcon, type: 'image/png', sizes: '384x384' }, apple: siteIcon },
+    icons: { icon: { url: siteIcon, type: 'image/png' }, apple: siteIcon },
     openGraph: {
       type: 'website',
       siteName: 'CAIRO CLOTHES',

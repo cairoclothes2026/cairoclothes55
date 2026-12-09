@@ -1,6 +1,7 @@
 import { CompareScale } from '@/components/CompareScale';
 import { ArrowUpLeft, ArrowUpRight, CalendarCheck, MapPin, MessageCircle, Search, Store as StoreIcon, Footprints, Info } from 'lucide-react';
 import Image from 'next/image';
+import { BrandSignature } from '@/components/BrandSignature';
 import { homePath } from '@/lib/home-path';
 import { t, type Locale } from '@/lib/catalog';
 import { LEGAL_DOCUMENTS, legalUrl, type LegalDocumentId } from '@/lib/legal';
@@ -15,11 +16,7 @@ export function GoIcon({ locale, size = 16 }: { locale: Locale; size?: number })
 export function Brand({ locale, light = false }: { locale: Locale; light?: boolean }) {
   return (
     <a className={`cc-brand ${light ? 'cc-brand-light' : ''}`} href={homePath(locale)} aria-label="CAIRO CLOTHES">
-      <span className="cc-brand-mark" aria-hidden="true" />
-      <span className="cc-brand-text" dir="ltr">
-        <span className="cc-wordmark">CAIRO CLOTHES</span>
-        <small className="cc-brand-tagline">{locale === 'ar' ? 'العالم أقرب مما تتخيل' : 'THE WORLD IS CLOSER'}</small>
-      </span>
+      <BrandSignature caption={locale === 'ar' ? 'العالم أقرب مما تتخيل' : 'THE WORLD IS CLOSER'} animate={!light} />
     </a>
   );
 }

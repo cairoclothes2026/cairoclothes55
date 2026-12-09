@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Discovery } from '@/components/Discovery';
-import { siteIcon } from '@/lib/base-metadata';
 import { JsonLd } from '@/components/JsonLd';
 import type { CatalogData, Locale } from '@/lib/catalog';
 import { getPublicCatalog } from '@/lib/catalog-server';
@@ -65,7 +64,7 @@ function homeSchema(locale: Locale, catalog: CatalogData | null) {
         name: brand,
         alternateName: arabicBrandNames,
         url: siteUrl,
-        logo: absoluteSiteUrl(siteIcon),
+        logo: absoluteSiteUrl('/cairo-clothes-wordmark.webp'),
       },
       {
         '@type': 'WebSite',

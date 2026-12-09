@@ -440,7 +440,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       <section className="cc-mobile-categories" aria-label={t(locale, 'تصفّح حسب الفئة', 'Shop by category')}>
         {CATEGORY_IDS.map((id) => (
           <button key={id} type="button" aria-pressed={category === id} className={category === id ? 'is-active' : ''} onClick={() => { toggleCategory(id); document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' }); }}>
-            <Image src={`/images/category-${id}.webp`} alt="" width={180} height={150} sizes="30vw" />
+            <Image src={`/images/discover-${id}-terracotta.webp`} alt="" width={600} height={400} sizes="30vw" />
             <span>{CATEGORY_LABEL[id][locale]}</span>
           </button>
         ))}

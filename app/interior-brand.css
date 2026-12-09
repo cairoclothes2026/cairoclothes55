@@ -32,7 +32,6 @@
 .merchant-products-page :is(.primary-btn, .outline-btn), .admin-shell :is(.primary-btn, .outline-btn) {
   border-radius: 10px;
 }
-.onboarding-page .onboarding-header .brand-copy small,
 .onboarding-page .onboarding-footer { color: var(--burgundy); }
 .onboarding-page .account-divider > span { color: var(--muted); }
 
@@ -124,6 +123,4 @@ body .store-page-header > a:last-child:not(.brand) {
     background: var(--cream);
     border-radius: 12px;
   }
-  body :is(.admin-sidebar, .merchant-products-page .dash-sidebar) > .brand-page .brand-copy .cc-wordmark { color: var(--navy); }
-  body :is(.admin-sidebar, .merchant-products-page .dash-sidebar) > .brand-page .brand-copy small { color: var(--muted); }
 }
