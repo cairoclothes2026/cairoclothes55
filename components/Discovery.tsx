@@ -397,7 +397,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           {!hasAccountSession && <a className="cc-dashboard-link cc-auth-login" href={`/${locale}/login`}>{t(locale, 'تسجيل الدخول', 'Sign in')}</a>}
           <div className="cc-nav-account-tools">
             <a className={`cc-dashboard-link${hasAccountSession ? '' : ' cc-signup-attention'}`} href={hasAccountSession ? accountPath : `/${locale}/register`}>{hasAccountSession ? t(locale, 'حسابي', 'My account') : t(locale, 'إنشاء حساب', 'Create account')}</a>
-            <a className={hasAccountSession ? 'cc-lang cc-lang-plain' : 'cc-lang'} href={homePath(otherLocale)} lang={otherLocale} hrefLang={otherLocale} aria-label={ar ? 'Switch to English' : 'التبديل إلى العربية'}>
+            <a className="cc-lang" href={homePath(otherLocale)} lang={otherLocale} hrefLang={otherLocale} aria-label={ar ? 'Switch to English' : 'التبديل إلى العربية'}>
               {ar ? 'EN' : 'عربي'}
             </a>
           </div>

@@ -1,0 +1,99 @@
+/* Product cards, linked images, branding and existing action buttons already have a surface. */
+:where(a[href], [role="link"]):not(:where(
+  .brand, .cc-brand, .cc-skip, .cc-btn, .visit-button, .primary-btn, .outline-btn,
+  .cc-whatsapp, .cc-lang, .cc-dashboard-link, .cc-mobile-auth-link,
+  .directory-card, .online-card, .cc-mobile-store-card, .cc-category-product-link,
+  .cc-product-image-link, .product-image-link, .cc-location-page li > a,
+  .account-saved-list li > a:first-child, a:has(img, picture),
+  .cc-browse-links a, .cc-category-empty-links a, .onboarding-header > a, .store-page-header > a,
+  .cc-mobile-tabbar > a
+)) {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: .35em;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: .3em .7em;
+  border: 1px solid color-mix(in srgb, currentColor 56%, transparent);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  @media (hover: hover) {
+    &:hover {
+      border-color: currentColor;
+      background-color: color-mix(in srgb, currentColor 6%, transparent);
+    }
+  }
+}
+
+/* Keep prose and long addresses free to break across lines inside the frame. */
+:is(.legal-consent-control, .cc-legal-footer) a[href],
+:is(p, label) a[href^="mailto:"] {
+  display: inline;
+  padding: .05em .28em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  overflow-wrap: anywhere;
+}
+
+.cc-legal-header > a[lang] {
+  min-inline-size: 5rem;
+  padding-inline: .85rem;
+  border-color: var(--border);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* These controls previously used only an underline or bottom border. */
+.onboarding-card :is(a.onboarding-text-button, .account-register-prompt a[href]),
+.merchant-products-page .merchant-nav .side-link,
+.admin-shell .admin-section-nav button.side-link,
+.cc-home .cc-store-link,
+.cc-home .cc-mobile-tabbar > :is(a, button) {
+  border: 1px solid color-mix(in srgb, currentColor 56%, transparent);
+  border-radius: 8px;
+}
+
+.onboarding-card :is(a.onboarding-text-button, .account-register-prompt a[href]),
+.cc-footer :is(.cc-footer-resources, .cc-footer-legal nav) a[href] {
+  padding-inline: .7em;
+}
+
+.cc-home .cc-mobile-tabbar {
+  align-items: center;
+  gap: clamp(2px, .55vw, 8px);
+}
+
+.cc-home .cc-mobile-tabbar > :is(a, button) {
+  min-block-size: 44px;
+}
+
+.cc-home .cc-mobile-tabbar > :is([aria-current="page"], [aria-expanded="true"]) {
+  background: var(--paper);
+  border-color: currentColor;
+}
+
+.cc-home .cc-mobile-tabbar .is-current::after { display: none; }
+.cc-home .cc-mobile-more { gap: .35rem; }
+
+/* Retain the three-column product layout at the smallest mobile sizes. */
+@media (max-width: 600px) {
+  .cc-home .cc-card .cc-store-line {
+    min-block-size: 28px;
+    padding: 2px 3px;
+  }
+  .cc-home .cc-mobile-tabbar > :is(a, button) { padding-inline: 0; }
+}
+
+:where(a[href], [role="link"]):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :where(a[href], [role="link"]):focus-visible { outline-color: Highlight; }
+}

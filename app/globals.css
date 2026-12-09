@@ -1,3 +1,5 @@
+@import './navigation-links.css';
+
 @font-face {
   font-family: 'Cinzel Brand';
   src: url('/fonts/Cinzel-Regular.otf') format('opentype');
@@ -163,8 +165,9 @@ a {
 .brand { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: var(--navy); line-height: 1.15; }
 .brand-signature {
   display: inline-grid;
-  justify-items: center;
-  gap: 3px;
+  grid-template-columns: minmax(0, auto) minmax(min-content, auto);
+  align-items: center;
+  column-gap: clamp(6px, 1vw, 14px);
   max-inline-size: 100%;
 }
 .brand-signature-art {
@@ -185,7 +188,7 @@ a {
   color: var(--muted);
   font-size: clamp(10px, .85vw, 12px);
   letter-spacing: normal;
-  text-align: center;
+  text-align: start;
   line-height: 1.35;
   white-space: normal;
 }
@@ -198,6 +201,20 @@ a {
 .cc-brand-light .brand-signature-caption,
 :is(.admin-sidebar, .merchant-products-page .dash-sidebar, .store-page-header, .cc-catalog-header) .brand-signature-caption {
   color: var(--gold);
+}
+:is(.admin-sidebar, .merchant-products-page .dash-sidebar) .brand-signature-art {
+  inline-size: 106px;
+}
+/* The signature always sits on the physical left, while companion controls keep their language direction. */
+:is(.onboarding-header, .store-page-header, .cc-catalog-header, .cc-legal-header, .online-market > header):dir(rtl) {
+  flex-direction: row-reverse;
+}
+:is(.admin-sidebar, .merchant-products-page .dash-sidebar, .cc-location-header) > .brand-page {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin-left: 0;
+  margin-right: auto;
 }
 @media (max-width: 600px) {
   .brand-signature-art { inline-size: clamp(118px, 34vw, 152px); }
@@ -216,12 +233,20 @@ a {
 .store-page-header > a:last-child:not(.brand), .onboarding-header > a:last-child:not(.brand) { flex: 0 0 auto; color: var(--burgundy); font-weight: 700; white-space: nowrap; }
 @media (max-width: 480px) {
   .store-page-header, .onboarding-header { gap: 8px; padding: 10px 12px; }
+  :is(.store-page-header, .onboarding-header):has(> .brand + *) { flex-wrap: nowrap; }
+  :is(.store-page-header, .onboarding-header):has(> .brand + *) .brand-signature-art {
+    inline-size: clamp(84px, 25vw, 108px);
+  }
+  :is(.store-page-header, .onboarding-header) > .brand + :is(a, button):last-child {
+    max-inline-size: 43%;
+    white-space: normal;
+    text-align: center;
+  }
   .brand { gap: 6px; }
   .brand > span:last-child { font-size: clamp(12px, 4vw, 16px); letter-spacing: .01em; }
   .brand small { font-size: 8px; letter-spacing: .02em; }
   .store-page-header > a:last-child:not(.brand), .onboarding-header > a:last-child:not(.brand) { font-size: 12px; }
 }
-@media (max-width: 350px) { .brand small { display: none; } }
 
 /* Shape controls that rely on native borders or a filled background. */
 :where(button, select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"])) {

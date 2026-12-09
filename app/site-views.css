@@ -1273,11 +1273,6 @@
     padding-inline: 10px;
   }
 
-  .onboarding-header .brand small,
-  .store-page-header .brand small {
-    display: none;
-  }
-
   .onboarding-card {
     width: calc(100% - 20px);
     padding: 22px 16px;

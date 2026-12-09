@@ -333,6 +333,8 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 /* ---------- header ---------- */
 .cc-header { position: relative; top: 0; z-index: 30; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'brand nav'; align-items: center; gap: 10px 28px; padding: 12px var(--cc-gutter); background: rgba(255, 252, 242, .96); backdrop-filter: blur(8px); border-bottom: 1px solid var(--cc-line); }
 .cc-brand { grid-area: brand; display: inline-flex; align-items: center; gap: 12px; color: var(--cc-navy); }
+.cc-header { direction: ltr; }
+.cc-header .cc-nav:dir(rtl) { direction: rtl; }
 .cc-wordmark { font-family: 'Cinzel Brand', 'Impact English', Arial, sans-serif; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .cc-brand-light { color: #FFFCF2; }
 .cc-brand-light small { color: var(--lavender); }
@@ -342,7 +344,6 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-nav .cc-dashboard-link { min-height: 38px; margin-inline-start: 0; padding: 0 12px; border: 1px solid var(--cc-burgundy); color: var(--cc-burgundy); border-radius: 10px; }
 .cc-nav-account-tools { display: inline-flex; align-items: center; gap: 20px; flex: none; }
 .cc-nav .cc-nav-account-tools .cc-lang { display: grid; place-items: center; min-width: 44px; min-height: 38px; padding: 0; text-align: center; line-height: 1; border: 1px solid var(--cc-navy); border-radius: 10px; }
-.cc-nav .cc-nav-account-tools .cc-lang-plain { display: inline-flex; border: 0; min-width: 0; min-height: 44px; padding: 0; }
 .cc-nav .cc-nav-account-tools .cc-favorites-nav { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 10px; border: 1px solid var(--cc-navy); white-space: nowrap; border-radius: 10px; }
 .cc-nav .cc-dashboard-link:hover { background: var(--terracotta); color: var(--ink); border-color: var(--cc-burgundy); }
 .cc-nav .cc-auth-login:hover { background: transparent; color: var(--cc-burgundy); border-color: var(--cc-burgundy); }
@@ -515,7 +516,9 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 /* ---------- footer ---------- */
 .cc-footer { display: grid; gap: 18px; padding: 40px var(--cc-gutter) 90px; background: var(--navy); color: var(--lavender); font-size: 14px; }
 .cc-footer-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 22px; }
+.cc-footer-main:dir(rtl) { flex-direction: row-reverse; }
 .cc-footer-brand { display: grid; gap: 10px; }
+.cc-footer-brand > .cc-brand { grid-area: auto; justify-self: left; }
 .cc-footer nav { display: flex; flex-wrap: wrap; gap: 4px 8px; }
 .cc-footer nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; color: #FFFCF2; font-weight: 600; }
 .cc-footer nav a:hover { color: var(--cc-gold); }
@@ -706,7 +709,6 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-nav .cc-dashboard-link { min-height: 36px; padding-inline: 6px; }
   .cc-nav-account-tools { gap: 6px; }
   .cc-nav .cc-nav-account-tools .cc-lang { min-width: 34px; min-height: 36px; font-size: 12px; }
-  .cc-nav .cc-nav-account-tools .cc-lang-plain { min-height: 38px; }
   .cc-nav .cc-nav-account-tools .cc-favorites-nav { min-height: 36px; padding-inline: 6px; font-size: 12px; }
   .cc-location-controls { grid-template-columns: 1fr; }
   .cc-location-controls .cc-nearby-tools, .cc-location-controls .cc-nearby-button { height: 64px; }
@@ -1346,8 +1348,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 /* Mobile header alignment only; keep the desktop header untouched. */
 @media (max-width: 600px) {
   .cc-mobile-toolbar .cc-area select { text-align: center; text-align-last: center; }
-  .cc-mobile-brand { justify-content: flex-start; }
-  .cc-home[lang='ar'] .cc-mobile-brand .cc-brand { direction: rtl; }
+  .cc-mobile-brand { justify-content: left; }
 }
 
 @media (max-width: 600px) {
