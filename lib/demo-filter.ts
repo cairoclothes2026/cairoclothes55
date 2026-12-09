@@ -35,12 +35,12 @@ export function filterDemoProducts<T extends { id: string; store_id?: string; st
 export function filterDemoCoupons<T extends { id?: string; store_id?: string; product_id?: string | null }>(
   coupons: T[],
   survivingStoreIds: Set<string>,
-  survivingProductIds: Set<string>
+  productStores: ReadonlyMap<string, string>
 ): T[] {
   return coupons.filter((coupon) =>
     !DEMO_COUPON_IDS.has(coupon.id ?? '') &&
     !DEMO_STORE_IDS.has(coupon.store_id ?? '') &&
     survivingStoreIds.has(coupon.store_id ?? '') &&
-    (coupon.product_id === null || coupon.product_id === undefined || survivingProductIds.has(coupon.product_id))
+    (coupon.product_id == null || productStores.get(coupon.product_id) === coupon.store_id)
   );
 }
