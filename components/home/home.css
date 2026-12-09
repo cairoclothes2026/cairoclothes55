@@ -349,11 +349,11 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-nav .cc-auth-login:hover { background: transparent; color: var(--cc-burgundy); border-color: var(--cc-burgundy); }
 .cc-home .cc-signup-attention { background: #fffcf2; color: #252422; }
 @media (prefers-reduced-motion: no-preference) {
-  .cc-home .cc-signup-attention { animation: cc-signup-color-cycle 4s ease-in-out infinite; }
+  .cc-home .cc-signup-attention { animation: cc-signup-color-cycle 3s steps(1, end) infinite; }
 }
 @keyframes cc-signup-color-cycle {
-  0%, 100% { color: #252422; background-color: #fffcf2; }
-  50% { color: #8e310d; background-color: #ffd4b5; border-color: #c04c17; }
+  0%, 100% { background-color: #fffcf2; color: #252422; }
+  50% { background-color: #eb5e28; color: #252422; }
 }
 .cc-lang { display: inline-grid; place-items: center; min-width: 48px; min-height: 44px; padding: 0 12px; border: 1px solid var(--cc-navy); font: 700 14px 'Impact English', 'Alyamama Arabic', Arial, sans-serif; border-radius: 10px; }
 .cc-lang:hover { background: var(--cc-navy); color: #FFFCF2; }
@@ -1553,4 +1553,34 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home[lang] .cc-hero .cc-hero-media::after { content: none; }
   .cc-home[lang] .cc-hero .cc-hero-copy { background: transparent; }
   .cc-home[lang] .cc-hero .cc-hero-copy :is(h1, .cc-hero-wordmark, .cc-hero-lead, .cc-eyebrow, .cc-hero-title-detail) { color: #fffcf2; }
+}
+
+/* Reserve the desktop navigation's space when sizing the opening screen. */
+@media (min-width: 601px) {
+  html:has(.cc-home) {
+    --cc-dock-height: 55px;
+    scroll-padding-bottom: var(--cc-dock-height);
+  }
+  .cc-home { padding-bottom: var(--cc-dock-height); }
+  .cc-home .cc-mobile-tabbar { height: var(--cc-dock-height); }
+  .cc-home .cc-compare { bottom: var(--cc-dock-height); }
+}
+
+@media (min-width: 861px) {
+  .cc-home-first-screen {
+    height: auto;
+    min-height: calc(100svh - var(--cc-dock-height));
+    grid-template-rows: auto auto auto auto 1fr auto;
+  }
+  .cc-home-first-screen > .cc-hero { height: auto; }
+}
+
+@media (min-width: 861px) and (max-height: 800px) {
+  .cc-home[lang] .cc-hero-copy {
+    gap: 12px;
+    padding-block: 16px;
+  }
+  .cc-home[lang] .cc-hero-copy > :is(.cc-eyebrow, .cc-hero-lead, .cc-hero-actions) {
+    transform: none;
+  }
 }

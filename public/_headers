@@ -4,3 +4,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
   Permissions-Policy: geolocation=(self), camera=(), microphone=()
+
+/downloads/Cairo-Clothes-Connected.apng
+  Content-Type: image/apng
+  Content-Disposition: attachment; filename="Cairo-Clothes-Connected.apng"
