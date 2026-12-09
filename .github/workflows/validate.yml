@@ -16,7 +16,6 @@ jobs:
       - run: npm run typecheck
       - run: npm run build:vinext
 
-
   deploy:
     name: Deploy Cairo Clothes
     needs: validate
@@ -43,15 +42,28 @@ jobs:
           else
             echo "A newer commit is on main. Skipping this deployment."
           fi
-      - name: Publish Worker and assets
+      - name: Build production Worker and assets
         if: steps.head.outputs.current == 'true'
-        run: npm run deploy:vinext
+        run: |
+          npm run predeploy:vinext
+          npm run build:vinext
         env:
-          CLOUDFLARE_ACCOUNT_ID: 6e781d0425cd5be440d74d2bd08ae238
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CAIRO_CLOTHES_DEPLOY_TOKEN }}
           NEXT_PUBLIC_SITE_URL: https://cairoclothes.com
           NEXT_PUBLIC_SUPABASE_URL: https://njngevsrmxecrpwfhzdx.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      - name: Upload and deploy this Worker version
+        if: steps.head.outputs.current == 'true'
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: 6e781d0425cd5be440d74d2bd08ae238
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CAIRO_CLOTHES_DEPLOY_TOKEN }}
+        run: |
+          tag="gh-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          npx --no-install cf workers versions create --prebuilt --tag "$tag" --message "$GITHUB_SHA"
+          versions_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/cairo-clothes-web/versions"
+          versions=$(curl --fail-with-body --silent --show-error --retry 2 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$versions_url")
+          traffic=$(jq -ce --arg tag "$tag" '[.result.items[] | select(.annotations["workers/tag"] == $tag) | {version_id: .id, percentage: 100}] | select(length == 1)' <<< "$versions")
+          npx --no-install cf workers deployments create --worker cairo-clothes-web --strategy percentage --versions "$traffic"
       - name: Verify Arabic and English homepages
         if: steps.head.outputs.current == 'true'
         run: |
