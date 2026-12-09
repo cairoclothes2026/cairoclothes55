@@ -161,6 +161,17 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const [locationFeedback, setLocationFeedback] = useState('');
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const navMarker = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const headers = document.querySelectorAll<HTMLElement>('.cc-home .cc-mobile-header, .cc-home .cc-header');
+    const sync = () => {
+      const height = Math.max(0, ...Array.from(headers, header => header.offsetHeight));
+      if (height) document.documentElement.style.setProperty('--fixed-header-height', height + 'px');
+    };
+    const observer = new ResizeObserver(sync);
+    headers.forEach(header => observer.observe(header));
+    sync();
+    return () => { observer.disconnect(); document.documentElement.style.removeProperty('--fixed-header-height'); };
+  }, []);
   const navContainer = useRef<HTMLDivElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const [navPinned, setNavPinned] = useState(false);
@@ -369,7 +380,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           {showSearch && areaSelect('area-search-mobile', 'cc-area-search-mobile')}
           <div className="cc-mobile-toolbar-actions">
             {!hasAccountSession && <a className="cc-mobile-auth-link" href={`/${locale}/login`}>{t(locale, 'تسجيل الدخول', 'Sign in')}</a>}
-            <a className="cc-mobile-auth-link is-primary" href={hasAccountSession ? accountPath : `/${locale}/register`}>
+            <a className={`cc-mobile-auth-link is-primary${hasAccountSession ? '' : ' cc-signup-attention'}` } href={hasAccountSession ? accountPath : `/${locale}/register`}>
               {hasAccountSession ? t(locale, 'حسابي', 'My account') : t(locale, 'إنشاء حساب', 'Create account')}
             </a>
             <button type="button" className="cc-mobile-notifications" popoverTarget="catalog-updates" aria-label={t(locale, 'جديد المحلات', 'Store updates')}>
@@ -440,7 +451,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       <section className="cc-mobile-categories" aria-label={t(locale, 'تصفّح حسب الفئة', 'Shop by category')}>
         {CATEGORY_IDS.map((id) => (
           <button key={id} type="button" aria-pressed={category === id} className={category === id ? 'is-active' : ''} onClick={() => { toggleCategory(id); document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' }); }}>
-            <Image src={`/images/discover-${id}-terracotta.webp`} alt="" width={600} height={400} sizes="30vw" />
+            <Image src={`/images/discover-${id}-atelier.webp`} alt="" width={600} height={400} sizes="30vw" />
             <span>{CATEGORY_LABEL[id][locale]}</span>
           </button>
         ))}

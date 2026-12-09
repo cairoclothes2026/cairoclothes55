@@ -1,0 +1,36 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import { Home, Search, Heart, Store, ShoppingBag, Menu } from 'lucide-react';
+import { AnimatedWordmark } from './AnimatedWordmark';
+import { homePath } from '@/lib/home-path';
+import type { Locale } from '@/lib/catalog';
+
+export function PageNavigation({ locale }: { locale: Locale }) {
+  const path = usePathname();
+  const home = homePath(locale);
+  if (path === '/' || path === '/en' || path === '/en/') return null;
+  const ar = locale === 'ar';
+  const prefix = '/' + locale;
+  const links = [
+    { href: home, name: ar ? 'الرئيسية' : 'Home', Icon: Home },
+    { href: home + '#discover', name: ar ? 'اكتشف' : 'Discover', Icon: Search },
+    { href: prefix + '/favorites', name: ar ? 'المفضلة' : 'Favorites', Icon: Heart },
+    { href: prefix + '/stores', name: ar ? 'المحلات' : 'Stores', Icon: Store },
+    { href: prefix + '/online-stores', name: ar ? 'أونلاين' : 'Online', Icon: ShoppingBag },
+  ];
+  return <>
+    <div className="persistent-brand"><a href={home} aria-label="Cairo Clothes"><AnimatedWordmark /></a></div>
+    <nav className="persistent-dock" aria-label={ar ? 'أقسام الموقع' : 'Site navigation'}>
+      {links.map(({ href, name, Icon }) => <a href={href} key={href} aria-current={path === href ? 'page' : undefined}><Icon size={20} aria-hidden="true" />{name}</a>)}
+      <button type="button" popoverTarget="page-more"><Menu size={20} aria-hidden="true" />{ar ? 'المزيد' : 'More'}</button>
+      <div id="page-more" popover="auto">
+        <a href={prefix + '/account'}>{ar ? 'حسابي' : 'My account'}</a>
+        <a href={prefix + '/account#wardrobe'}>{ar ? 'دولابي' : 'My wardrobe'}</a>
+        <a href={prefix + '/subscriptions'}>{ar ? 'الاشتراكات' : 'Subscriptions'}</a>
+        <a href={prefix + '/join-store'}>{ar ? 'لأصحاب المحلات' : 'For store owners'}</a>
+        <a href={homePath(ar ? 'en' : 'ar')}>{ar ? 'English' : 'العربية'}</a>
+      </div>
+    </nav>
+  </>;
+}

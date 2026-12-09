@@ -7,6 +7,7 @@ import '../site-views.css';
 import '../legal.css';
 import '../interior-brand.css';
 import { baseMetadata } from '@/lib/base-metadata';
+import { PageNavigation } from '@/components/PageNavigation';
 import { LegalSiteFooter } from '@/components/LegalSiteFooter';
 
 const supportedLocales = ['ar', 'en'] as const;
@@ -31,7 +32,7 @@ export default async function LocaleLayout({
         <link rel="preload" href="/fonts/Impact.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/Alyamama-Regular.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
       </head>
-      <body>{children}<LegalSiteFooter locale={locale as 'ar' | 'en'} /></body>
+      <body><PageNavigation locale={locale as 'ar' | 'en'} />{children}<LegalSiteFooter locale={locale as 'ar' | 'en'} /></body>
     </html>
   );
 }

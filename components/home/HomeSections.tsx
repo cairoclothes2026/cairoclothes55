@@ -51,7 +51,7 @@ export function Hero({ locale }: { locale: Locale }) {
       </div>
       <figure className="cc-hero-media">
         <Image
-          src="/images/cairo-shopping-hero-framed.webp"
+          src="/images/cairo-shopping-atelier.webp"
           alt={t(locale, 'امرأة تحمل حقائب التسوق داخل متجر ملابس', 'A woman carrying shopping bags in a clothing store')}
           width={1400}
           height={788}
