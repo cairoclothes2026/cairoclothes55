@@ -15,3 +15,46 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build:vinext
+
+
+  deploy:
+    name: Deploy Cairo Clothes
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: cairo-clothes-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check current production branch
+        id: head
+        shell: bash
+        run: |
+          remote_ref=$(git ls-remote --exit-code origin refs/heads/main)
+          if [[ "${remote_ref%%[[:space:]]*}" == "$GITHUB_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "A newer commit is on main. Skipping this deployment."
+          fi
+      - name: Publish Worker and assets
+        if: steps.head.outputs.current == 'true'
+        run: npm run deploy:vinext
+        env:
+          CLOUDFLARE_ACCOUNT_ID: 6e781d0425cd5be440d74d2bd08ae238
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CAIRO_CLOTHES_DEPLOY_TOKEN }}
+          NEXT_PUBLIC_SITE_URL: https://cairoclothes.com
+          NEXT_PUBLIC_SUPABASE_URL: https://njngevsrmxecrpwfhzdx.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      - name: Verify Arabic and English homepages
+        if: steps.head.outputs.current == 'true'
+        run: |
+          for page in https://cairoclothes.com/ https://cairoclothes.com/en; do
+            curl --fail --silent --show-error --location --max-time 25 --retry 2 "$page" -o /dev/null
+          done
