@@ -16,7 +16,7 @@
 .online-wrap h2, .online-wrap h3, .online-wrap p { margin: 0; }
 .online-wrap h2 { font-size: clamp(21px, 3vw, 30px); }
 .online-market a:not(.brand):not(.online-card) { color: var(--burgundy); text-decoration: underline; text-underline-offset: .2em; }
-.online-notice { padding: 12px 16px; border-inline-start: 3px solid var(--gold); color: #fff9f6; background: var(--navy-soft); border-radius: 8px; }
+.online-notice { padding: 12px 16px; border-inline-start: 3px solid var(--gold); color: #FFFCF2; background: var(--navy-soft); border-radius: 8px; }
 .online-wrap [role="status"] { margin-bottom: 16px; }
 .online-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 22px 0; }
 .online-market button, .online-market summary { cursor: pointer; }
@@ -33,7 +33,7 @@
 .online-box label { font-weight: 600; }
 .online-box input, .online-box select { min-width: 0; width: 100%; min-height: 44px; border-radius: 9px; border: 1px solid var(--slate); padding: 8px; background: white; color: var(--navy); font: inherit; font-size: max(16px, 1em); }
 .online-box summary { color: var(--burgundy); font-weight: bold; padding-block: 8px; }
-.online-market .online-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--burgundy); color: white; border-color: var(--burgundy); }
+.online-market .online-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--terracotta); color: var(--ink); border-color: var(--burgundy); }
 .online-order { border-top: 1px solid #d9dadd; padding-top: 16px; margin-top: 14px; }
 .online-order button { display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 600px) {

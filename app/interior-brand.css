@@ -43,8 +43,8 @@ body .onboarding-page {
 }
 body .onboarding-page .onboarding-header { background: var(--paper); }
 body .onboarding-page .onboarding-card {
-  border-color: rgba(184, 141, 156, .42);
-  box-shadow: 0 22px 56px rgba(41, 37, 54, .2);
+  border-color: rgba(147, 138, 124, .42);
+  box-shadow: 0 22px 56px rgba(37, 36, 34, .2);
 }
 body .onboarding-page .account-type-choices button {
   border-color: var(--border);
@@ -70,10 +70,10 @@ body .cc-catalog-header {
   padding-inline: clamp(12px, 2vw, 24px);
   border-radius: 12px;
 }
-body :is(.store-page-header, .cc-catalog-header) .brand .cc-wordmark { color: #fff9f6; }
+body :is(.store-page-header, .cc-catalog-header) .brand .cc-wordmark { color: #FFFCF2; }
 body :is(.store-page-header, .cc-catalog-header) .brand small { color: var(--gold); }
 body .store-page-header > a:last-child:not(.brand) {
-  background: #fff9f6;
+  background: #FFFCF2;
   color: var(--burgundy);
 }
 :root body .store-page.product-profile-page {
@@ -85,14 +85,14 @@ body .store-page-header > a:last-child:not(.brand) {
   text-underline-offset: .23em;
 }
 .product-profile-page .cc-product-detail {
-  background: #fff9f6;
+  background: #FFFCF2;
   border: 1px solid var(--lavender);
   border-block-start: 3px solid var(--gold);
   border-radius: 16px;
-  box-shadow: 0 16px 44px rgb(41 37 54 / 18%);
+  box-shadow: 0 16px 44px rgb(37 36 34 / 18%);
 }
 .product-profile-page .cc-product-detail-photo {
-  background: #fff9f6;
+  background: #FFFCF2;
   border-radius: 12px;
 }
 .product-profile-page .cc-product-sizes span {
@@ -108,7 +108,7 @@ body .store-page-header > a:last-child:not(.brand) {
   border-radius: 12px;
 }
 .product-profile-page > .cc-data-message {
-  color: #fff9f6;
+  color: #FFFCF2;
   background: var(--navy-soft);
 }
 

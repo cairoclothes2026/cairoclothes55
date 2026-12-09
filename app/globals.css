@@ -55,20 +55,21 @@
 
 
 :root {
-  --navy: #292536;
-  --burgundy: #76344f;
-  --plum: #90415e;
-  --slate: #716879;
-  --lavender: #a99bad;
-  --border: #b88d9c;
-  --gold: #e4c1c7;
-  --cream: #f6e5de;
-  --paper: #fbf1ed;
+  --navy: #252422;
+  --terracotta: #EB5E28;
+  --burgundy: #403D39;
+  --plum: #403D39;
+  --slate: #655F55;
+  --lavender: #CCC5B9;
+  --border: #938A7C;
+  --gold: #CCC5B9;
+  --cream: #ECE8DF;
+  --paper: #FFFCF2;
   --ink: var(--navy);
   --dark-navy: var(--navy);
   --muted: color-mix(in srgb, var(--navy) 60%, var(--slate));
   --line: color-mix(in srgb, var(--gold) 70%, var(--paper));
-  --navy-soft: color-mix(in srgb, var(--navy) 62%, var(--burgundy));
+  --navy-soft: var(--burgundy);
 }
 
 html {

@@ -2,14 +2,14 @@
 .onboarding-page {
   --auth-bg: var(--cream);
   --auth-surface: var(--paper);
-  --auth-input: #fff9f6;
+  --auth-input: #FFFCF2;
   --auth-text: var(--navy);
   --auth-muted: var(--muted);
   --auth-accent: var(--burgundy);
   --auth-border: var(--plum);
   --auth-divider: var(--line);
-  --auth-action: var(--burgundy);
-  --auth-action-text: #fff9f6;
+  --auth-action: var(--terracotta);
+  --auth-action-text: var(--ink);
   --auth-error: #802c29;
   --auth-error-bg: #fff1ee;
   --auth-success: #235b37;
@@ -220,11 +220,11 @@
     --auth-input: #171b23;
     --auth-text: var(--cream);
     --auth-muted: var(--border);
-    --auth-accent: #ffb8c4;
+    --auth-accent: var(--gold);
     --auth-border: var(--slate);
     --auth-divider: var(--muted);
-    --auth-action: #f1aab9;
-    --auth-action-text: var(--burgundy);
+    --auth-action: var(--terracotta);
+    --auth-action-text: var(--ink);
     --auth-error: #ffccc5;
     --auth-error-bg: #482925;
     --auth-success: #b8ebc7;
