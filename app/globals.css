@@ -237,7 +237,7 @@ a {
   :is(.store-page-header, .onboarding-header):has(> .brand + *) .brand-signature-art {
     inline-size: clamp(84px, 25vw, 108px);
   }
-  :is(.store-page-header, .onboarding-header) > .brand + :is(a, button):last-child {
+  :is(.store-page-header, .onboarding-header) > .brand + :is(a, button):last-child:not(.brand) {
     max-inline-size: 43%;
     white-space: normal;
     text-align: center;
