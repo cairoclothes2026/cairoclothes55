@@ -4,13 +4,13 @@ import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 import frames from './home/wordmark-frames.json';
 
-const FRAME_MS = 1000 / 50;
+const FRAME_MS = 12_000 / frames.length;
 let atlasRequest: Promise<HTMLImageElement> | undefined;
 
 function loadAtlas() {
   if (!atlasRequest) {
     const image = new window.Image();
-    image.src = '/cairo-connected-strokes.webp';
+    image.src = '/cairo-connected-strokes-360.webp';
     atlasRequest = image.decode().then(() => image).catch(error => {
       atlasRequest = undefined;
       throw error;
