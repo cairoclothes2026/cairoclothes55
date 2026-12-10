@@ -162,15 +162,15 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const navMarker = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const headers = document.querySelectorAll<HTMLElement>('.cc-home .cc-mobile-header, .cc-home .cc-header');
+    const toolbar = document.querySelector<HTMLElement>('.cc-home .cc-mobile-toolbar');
+    if (!toolbar) return;
     const sync = () => {
-      const height = Math.max(0, ...Array.from(headers, header => header.offsetHeight));
-      if (height) document.documentElement.style.setProperty('--fixed-header-height', height + 'px');
+      document.documentElement.style.setProperty('--mobile-toolbar-height', toolbar.offsetHeight + 'px');
     };
     const observer = new ResizeObserver(sync);
-    headers.forEach(header => observer.observe(header));
+    observer.observe(toolbar);
     sync();
-    return () => { observer.disconnect(); document.documentElement.style.removeProperty('--fixed-header-height'); };
+    return () => { observer.disconnect(); document.documentElement.style.removeProperty('--mobile-toolbar-height'); };
   }, []);
   const navContainer = useRef<HTMLDivElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);

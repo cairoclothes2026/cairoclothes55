@@ -300,14 +300,13 @@ button.account-sign-out {
   min-width: 0;
   font-size: max(1rem, 16px);
 }
-body:has(.persistent-brand) { padding-top: 48px; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+body:has(.persistent-brand) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 body:has(.persistent-brand) .brand-page .brand-signature-art { display: none; }
-.persistent-brand, .persistent-dock { position: fixed; inset-inline: 0; background: #fffcf2; z-index: 38; }
-.persistent-brand { top: 0; height: 48px; border-bottom: 1px solid #ccc5b9; display: flex; align-items: center; direction: ltr; padding-inline: 14px; }
+.persistent-brand, .persistent-dock { background: #fffcf2; z-index: 38; }
+.persistent-brand { height: 48px; border-bottom: 1px solid #ccc5b9; display: flex; align-items: center; direction: ltr; padding-inline: 14px; }
 .persistent-brand > a { display: block; width: 112px; }
-.persistent-dock { bottom: 0; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); direction: ltr; gap: 2px; border-top: 1px solid #ccc5b9; padding: 4px 3px calc(4px + env(safe-area-inset-bottom)); }
+.persistent-dock { position: fixed; inset-inline: 0; bottom: 0; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); direction: ltr; gap: 2px; border-top: 1px solid #ccc5b9; padding: 4px 3px calc(4px + env(safe-area-inset-bottom)); }
 .persistent-dock > :is(a,button) { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; border: 1px solid #ccc5b9; border-radius: 8px; font: inherit; font-size: clamp(10px,2.8vw,14px); background: transparent; color: #252422; text-decoration: none; }
 .persistent-dock [aria-current="page"] { color: #a53a12; background: #f7ecdf; }
 #page-more:popover-open { position: fixed; inset: auto 8px calc(60px + env(safe-area-inset-bottom)) auto; margin: 0; display: grid; padding: 8px; border: 1px solid #ccc5b9; border-radius: 12px; background: #fffcf2; }
 #page-more a { padding: 8px 16px; }
-body:has(.persistent-brand) :is(.store-page-header,.cc-catalog-header,.onboarding-header,.cc-legal-header) { scroll-margin-top: 48px; }
