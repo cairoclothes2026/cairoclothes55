@@ -5,7 +5,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabase';
 import type { Locale } from '@/lib/catalog';
 
 type Factor = { id: string; friendly_name?: string };
-type Setup = { id: string; secret: string };
+type Setup = { id: string; secret: string; qr: string };
 
 export function AdminAuthenticator({ locale }: { locale: Locale }) {
   const tx = (ar: string, en: string) => locale === 'ar' ? ar : en;
@@ -40,7 +40,7 @@ export function AdminAuthenticator({ locale }: { locale: Locale }) {
       const enrolled = await mfa.enroll({ factorType: 'totp', issuer: 'Cairo Clothes', friendlyName: 'Cairo Clothes ' + new Date().toISOString() });
       if (enrolled.error) throw enrolled.error;
       setSelected(enrolled.data.id);
-      setSetup({ id: enrolled.data.id, secret: enrolled.data.totp.secret });
+      setSetup({ id: enrolled.data.id, secret: enrolled.data.totp.secret, qr: enrolled.data.totp.qr_code });
     } catch {
       setMessage(tx('تعذر فتح إعداد التطبيق. حاول مرة تانية.', 'Could not start authenticator setup. Please retry.'));
     } finally { setBusy(false); }
@@ -67,7 +67,11 @@ export function AdminAuthenticator({ locale }: { locale: Locale }) {
     <h2>{tx('تطبيق المصادقة', 'Authenticator')}</h2>
     {!selected && <button type="button" className="outline-btn" disabled={busy} onClick={() => void start()}>{tx('تسجيل التطبيق أو تأكيده', 'Set up or verify authenticator')}</button>}
     {selected && <form onSubmit={verify}>
-      {setup ? <p>{tx('أضف المفتاح يدويًا في تطبيق المصادقة، ثم أدخل رمز التطبيق هنا.', 'Add this setup key manually in your authenticator, then enter its code here.')} <code dir="ltr">{setup.secret}</code></p> :
+      {setup ? <div><p>{tx('افتح Google Authenticator واضغط + ثم امسح رمز QR الظاهر هنا.', 'In Google Authenticator, tap + and scan this QR code.')}</p>
+        {/* Supabase supplies a private, in-memory SVG data URL. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={setup.qr} alt={tx('رمز إعداد تطبيق المصادقة', 'Authenticator setup QR code')} width={240} height={240} style={{ background: 'white', padding: 12, maxWidth: '100%', height: 'auto' }} />
+        <details><summary>{tx('إدخال المفتاح يدويًا', 'Enter the setup key manually')}</summary><p>{tx('أضف المفتاح يدويًا في تطبيق المصادقة، ثم أدخل رمز التطبيق هنا.', 'Add this setup key manually in your authenticator, then enter its code here.')} <code dir="ltr">{setup.secret}</code></p></details></div> :
         <label>{tx('التطبيق', 'Authenticator')} <select value={selected} disabled={busy} onChange={e => { setSelected(e.target.value); setCode(''); }}>{factors.map(f => <option key={f.id} value={f.id}>{f.friendly_name || tx('تطبيق المصادقة', 'Authenticator')}</option>)}</select></label>}
       <label>{tx('رمز من ٦ أرقام', 'Six digit code')} <input required dir="ltr" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e => setCode(e.target.value)} /></label>
       <button type="submit" className="primary-btn" disabled={busy}>{tx('تأكيد', 'Verify')}</button>
