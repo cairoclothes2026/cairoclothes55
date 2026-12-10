@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminAuthenticator } from './AdminAuthenticator';
 import { ComplaintsInbox } from './ComplaintsInbox';
 import { AdminSearchSettings } from './AdminSearchSettings';
 import { EmailPreference } from './EmailPreference';
@@ -212,6 +213,7 @@ export function AdminReview({ locale }: { locale: Locale }) {
 
           {access === 'admin' && (
             <>
+              <AdminAuthenticator key={userId} locale={locale} />
               {notice && !accountSettingsOpen && <p className={`admin-state ${notice.kind === 'error' ? 'is-error' : notice.kind === 'success' ? 'is-success' : ''}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>}
               {view === 'stores' && <StoreAdminPanel locale={locale} userId={userId} />}
               {view === 'shoppers' && <ShopperAdminPanel locale={locale} />}
