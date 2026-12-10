@@ -182,6 +182,15 @@ a {
   block-size: auto;
 }
 .wordmark-player { position: relative; display: block; }
+.wordmark-player canvas { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .wordmark-player[data-motion="playing"] canvas { visibility: visible; }
+  .wordmark-player[data-motion="playing"] .brand-signature-image { visibility: hidden; }
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .wordmark-player:not([data-motion]) .brand-signature-image { animation: cc-wordmark-loading 1.5s step-end; }
+}
+@keyframes cc-wordmark-loading { from { visibility: hidden; } to { visibility: visible; } }
 .brand-signature .brand-signature-caption {
   display: block;
   max-inline-size: 100%;
