@@ -347,12 +347,12 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-nav .cc-nav-account-tools .cc-favorites-nav { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 10px; border: 1px solid var(--cc-navy); white-space: nowrap; border-radius: 10px; }
 .cc-nav .cc-dashboard-link:hover { background: var(--terracotta); color: var(--ink); border-color: var(--cc-burgundy); }
 .cc-nav .cc-auth-login:hover { background: transparent; color: var(--cc-burgundy); border-color: var(--cc-burgundy); }
-.cc-home .cc-signup-attention { background: #fffcf2; color: #252422; }
+.cc-home .cc-signup-attention { --cc-signup-base: var(--paper); background: var(--cc-signup-base); color: #252422; }
 @media (prefers-reduced-motion: no-preference) {
   .cc-home .cc-signup-attention { animation: cc-signup-color-cycle 3s steps(1, end) infinite; }
 }
 @keyframes cc-signup-color-cycle {
-  0%, 100% { background-color: #fffcf2; color: #252422; }
+  0%, 100% { background-color: var(--cc-signup-base); color: #252422; }
   50% { background-color: var(--terracotta); color: #252422; }
 }
 .cc-lang { display: inline-grid; place-items: center; min-width: 48px; min-height: 44px; padding: 0 12px; border: 1px solid var(--cc-navy); font: 700 14px 'Impact English', 'Alyamama Arabic', Arial, sans-serif; border-radius: 10px; }
@@ -1041,6 +1041,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
     border-radius: 10px;
   }
   .cc-mobile-auth-link.is-primary { border-color: var(--gold); background: var(--gold); color: var(--navy); }
+  .cc-mobile-auth-link.cc-signup-attention { --cc-signup-base: var(--cream); background-color: var(--cc-signup-base); }
   .cc-mobile-notifications { display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 36px; color: #FFFCF2; }
   .cc-mobile-brand { display: flex; justify-content: center; min-width: 0; padding: 6px 14px 10px; background: var(--cream); }
   .cc-mobile-brand .cc-brand { direction: ltr; gap: 10px; max-width: 100%; }

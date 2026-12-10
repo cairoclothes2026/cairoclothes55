@@ -20,6 +20,7 @@ import { formatNumber, numberLocale } from '@/lib/number-format';
 import { mapCoordinates } from '@/lib/map-location';
 import { getCurrentCoordinates } from '@/lib/browser-location';
 import { Brand, DemoNotice, GoIcon, Hero, JourneyStrip, SiteFooter, VisitSection } from '@/components/home/HomeSections';
+import { SearchExampleInput } from '@/components/home/SearchExampleInput';
 import './home/home.css';
 
 type Category = Product['category'];
@@ -360,10 +361,8 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   function searchField(id: string) {
     return <label className="cc-query-field" htmlFor={id} dir={ar ? 'rtl' : 'ltr'}>
       {accountId && <span id={id + '-balance'} className="cc-search-balance" role="status">{balanceText}</span>}
-      <input id={id} type="search" aria-label={t(locale, 'ابحث عن قطعة أو محل', 'Search for a piece or a store')}
-        aria-describedby={accountId ? id + '-balance' : undefined} disabled={!filtersReady} enterKeyHint="search"
-        value={search.draft} onChange={e => search.setDraft(e.target.value)}
-        placeholder={t(locale, 'ابحث عن قطعة أو محل...', 'Search pieces or stores…')} autoComplete="off" />
+      <SearchExampleInput id={id} locale={locale} value={search.draft} onChange={search.setDraft}
+        describedBy={accountId ? id + '-balance' : undefined} disabled={!filtersReady} />
     </label>;
   }
 
