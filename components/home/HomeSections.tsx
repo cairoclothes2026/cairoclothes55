@@ -153,6 +153,7 @@ export function SiteFooter({ locale, isDemo = false }: { locale: Locale; isDemo?
           {footerLegalLinks.map((id) => (
             <a key={id} href={legalUrl(locale, id)}>{LEGAL_DOCUMENTS[id].title[locale]}</a>
           ))}
+          <a href="/garment-credits.txt">{t(locale, 'مصادر صور الملابس', 'Garment photo credits')}</a>
           <a className="cc-footer-contact" href="mailto:CAIROCLOTHES2026@GMAIL.COM">
             {locale === 'ar' ? 'تواصل معنا' : 'Contact us'}: CAIROCLOTHES2026@GMAIL.COM
           </a>
