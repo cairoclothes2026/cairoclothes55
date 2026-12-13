@@ -14,8 +14,8 @@ const dark = [35, 34, 31];
 const orange = [229, 99, 14];
 const garments = [
   { height: 262, contactX: 740.3 }, // T-shirt
-  { height: 275, contactX: 798.1 }, // trousers
-  { height: 250, contactX: 752.6 }, // shirt
+  { height: 225, contactX: 750.75 }, // denim shorts
+  { height: 260, contactX: 756.5 }, // sweatshirt
 ];
 
 function clamp(n: number) {
@@ -71,7 +71,7 @@ function drawPen(ctx: CanvasRenderingContext2D, time: number, front: number) {
     y = inkY + blend(a[1], b[1], fraction);
     diameter = blend(a[2], b[2], fraction);
     orangeAmount = clamp((time - write * 1498 / midpoint) / 120);
-    ctx.globalAlpha = Math.ceil(5 * clamp(1 - (time - write) / 250)) / 5;
+    ctx.globalAlpha = clamp(1 - (time - write) / 250);
   } else {
     const piece = garments[front];
     const hitY = 302 - 0.62 * piece.height;
@@ -84,7 +84,9 @@ function drawPen(ctx: CanvasRenderingContext2D, time: number, front: number) {
     } else {
       const t = (time - contact) / (cycle - contact);
       x = blend(piece.contactX, inkX + pen[0][0], t);
-      y = blend(hitY, inkY + pen[0][1], t);
+      // Reflect the straight return at the bottom, leaving room for the growing dot.
+      const rail = 346;
+      y = rail - Math.abs(blend(rail - hitY, inkY + pen[0][1] - rail, t));
       diameter = blend(12, 38, t);
       orangeAmount = 1 - clamp((time - contact) / 150);
     }
@@ -120,10 +122,13 @@ export function createSignature(ctx: CanvasRenderingContext2D, [atlas, ...images
       carousel(rack, images, front, sinceHit);
       lastTurn = turn;
     }
+    let fraction = 0;
     if (time < launch) {
-      const frame = time < eraseStart
-        ? Math.min(midpoint - 1, Math.floor(time / write * midpoint))
-        : midpoint + Math.floor((time - eraseStart) / (launch - eraseStart) * midpoint);
+      const sample = time < eraseStart
+        ? Math.min(midpoint - 1, time / write * midpoint)
+        : midpoint + (time - eraseStart) / (launch - eraseStart) * midpoint;
+      const frame = Math.floor(sample);
+      fraction = sample - frame;
       if (frame === lastTile && time >= write + 270 && time < eraseStart) return;
       if (frame < lastTile) {
         tiles.clearRect(0, 0, ink.width, ink.height);
@@ -139,7 +144,22 @@ export function createSignature(ctx: CanvasRenderingContext2D, [atlas, ...images
     }
     ctx.clearRect(0, 0, 1170, 360);
     ctx.drawImage(clothes, 0, 0);
-    if (time < launch) ctx.drawImage(ink, inkX, inkY);
+    if (time < launch) {
+      ctx.drawImage(ink, inkX, inkY);
+      // Blend only the changing patch at the screen's actual refresh time.
+      const next = frames[lastTile + 1];
+      if (fraction && next) {
+        const [sx, sy, x, y, w, h] = next;
+        ctx.save();
+        ctx.clearRect(inkX + x, inkY + y, w, h);
+        ctx.globalAlpha = 1 - fraction;
+        ctx.drawImage(ink, x, y, w, h, inkX + x, inkY + y, w, h);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = fraction;
+        ctx.drawImage(atlas, sx, sy, w, h, inkX + x, inkY + y, w, h);
+        ctx.restore();
+      }
+    }
     drawPen(ctx, time, front);
   };
 }
