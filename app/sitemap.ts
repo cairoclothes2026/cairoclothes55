@@ -7,16 +7,9 @@ import { absoluteSiteUrl, canIndexHome, canIndexSite } from '@/lib/site-seo';
 const AREA_SLUGS = ['nasr-city', 'new-cairo', 'heliopolis', 'maadi', 'mohandessin', 'zamalek', 'downtown', '6-october', 'giza'] as const;
 const CATEGORIES = ['women', 'men', 'kids'] as const;
 
-function localizedEntry(arPath: string, enPath: string, lastModified?: string): MetadataRoute.Sitemap[number][] {
-  const arUrl = absoluteSiteUrl(arPath);
-  const enUrl = absoluteSiteUrl(enPath);
-  if (!arUrl || !enUrl) return [];
-  const languages = { ar: arUrl, en: enUrl, 'x-default': arUrl };
-  const entries: MetadataRoute.Sitemap[number][] = [
-    { url: arUrl, alternates: { languages }, lastModified },
-    { url: enUrl, alternates: { languages }, lastModified },
-  ];
-  return entries;
+function entry(path: string): MetadataRoute.Sitemap[number] {
+  // The caller has already checked that the production origin is configured.
+  return { url: absoluteSiteUrl(path)! };
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -26,29 +19,27 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Always include homepage for production origin
   const entries: MetadataRoute.Sitemap = [
-    ...localizedEntry(homePath('ar'), homePath('en')),
-    ...localizedEntry('/ar/about', '/en/about'),
+    entry(homePath('ar')),
+    entry('/ar/about'),
   ];
 
   // If we have real database content, include all dynamic routes
   if (canIndexSite() && catalog?.source === 'database') {
-    if (catalog.stores.length > 0) entries.push(...localizedEntry('/ar/stores', '/en/stores'));
+    if (catalog.stores.length > 0) entries.push(entry('/ar/stores'));
 
     for (const store of catalog.stores) {
-      const path = (locale: 'ar' | 'en') => `/${locale}/stores/${encodeURIComponent(store.slug)}`;
-      entries.push(...localizedEntry(path('ar'), path('en')));
+      entries.push(entry(`/ar/stores/${encodeURIComponent(store.slug)}`));
     }
 
     for (const product of catalog.products) {
-      const path = (locale: 'ar' | 'en') => `/${locale}/products/${encodeURIComponent(product.id)}`;
-      entries.push(...localizedEntry(path('ar'), path('en')));
+      entries.push(entry(`/ar/products/${encodeURIComponent(product.id)}`));
     }
 
     // Only include category pages with published products
     for (const category of CATEGORIES) {
       const productsInCategory = catalog.products.filter(p => p.category === category);
       if (productsInCategory.length > 0) {
-        entries.push(...localizedEntry(`/ar/${category}`, `/en/${category}`));
+        entries.push(entry(`/ar/${category}`));
       }
     }
 
@@ -57,7 +48,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const storesInArea = catalog.stores.filter(s => s.areaId === areaSlug);
       const productsInArea = catalog.products.filter(p => p.areaId === areaSlug);
       if (storesInArea.length > 0 || productsInArea.length > 0) {
-        entries.push(...localizedEntry(`/ar/locations/${areaSlug}`, `/en/locations/${areaSlug}`));
+        entries.push(entry(`/ar/locations/${areaSlug}`));
       }
     }
   }
