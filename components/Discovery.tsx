@@ -16,7 +16,7 @@ import { useWeeklySearch } from '@/lib/use-weekly-search';
 import { useSearchSettings } from '@/lib/search-settings';
 import { homePath } from '@/lib/home-path';
 import { useCatalog } from '@/lib/catalog-client';
-import { formatNumber, numberLocale } from '@/lib/number-format';
+import { formatNumber, numberLocale, salePrice } from '@/lib/number-format';
 import { mapCoordinates } from '@/lib/map-location';
 import { getCurrentCoordinates } from '@/lib/browser-location';
 import { Brand, DemoNotice, GoIcon, Hero, JourneyStrip, SiteFooter, VisitSection } from '@/components/home/HomeSections';
@@ -131,7 +131,6 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const isDemo = catalog?.source === 'demo';
   const nf = useMemo(() => new Intl.NumberFormat(numberLocale(locale)), [locale]);
   const money = (n: number) => `${nf.format(n)} ${ar ? 'ج.م' : 'EGP'}`;
-  const salePrice = (price: number, discount = 0) => Math.round(price * (1 - discount / 100) * 100) / 100;
 
   const storedArea = useSyncExternalStore(subscribeArea, readArea, () => null);
   const validArea = (id: string | null | undefined) => (id && (id === 'all' || areas.some((a) => a.id === id)) ? id : null);
@@ -570,8 +569,8 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                 <li key={p.id} className="cc-card">
                   <div className="cc-card-media">
                     <ProductLink className="cc-product-image-link" href={`/${locale}/products/${p.id}`} aria-label={ar ? `تفاصيل ${name}` : `Details for ${name}`}><CatalogImage image={p.image} width={700} height={525} alt={name} /></ProductLink>
-                    {(p.discountPercent ?? 0) > 0 && <span className="cc-discount-ribbon">{ar ? `خصم ${nf.format(p.discountPercent!)}٪` : `${p.discountPercent}% OFF`}</span>}
-                    {p.offer ? <span className="cc-badge cc-badge-offer"><Tag size={12} aria-hidden="true" />{isDemo ? (ar ? `خصم ${nf.format(p.offer)}٪` : `${p.offer}% off`) : t(locale, 'عرض من المحل', 'Store offer')}</span> : null}
+                    {(p.discountPercent ?? 0) > 0 && <span className="cc-discount-ribbon" data-high-discount={(p.discountPercent ?? 0) > 30 || undefined}>{ar ? `خصم ${nf.format(p.discountPercent!)}٪` : `${p.discountPercent}% OFF`}</span>}
+                    {p.offer ? <span className="cc-badge cc-badge-offer" data-high-discount={isDemo && p.offer > 30 || undefined}><Tag size={12} aria-hidden="true" />{isDemo ? (ar ? `خصم ${nf.format(p.offer)}٪` : `${p.offer}% off`) : t(locale, 'عرض من المحل', 'Store offer')}</span> : null}
                     <button type="button" className={`cc-heart ${isSaved ? 'is-saved' : ''}`} aria-pressed={isSaved} disabled={saveToAccount && (accountFavorites.loading || accountFavorites.loadError || Boolean(accountFavorites.pendingId))} onClick={() => toggleSaved(p.id, isSaved)} aria-label={ar ? `${isSaved ? 'إزالة' : 'حفظ'} ${name} ${isSaved ? 'من المفضلة' : 'في المفضلة'}` : `${isSaved ? 'Remove' : 'Save'} ${name} ${isSaved ? 'from' : 'to'} favourites`}>
                       <Heart size={18} fill={isSaved ? 'currentColor' : 'none'} aria-hidden="true" />
                     </button>

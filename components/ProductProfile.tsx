@@ -7,7 +7,7 @@ import { CatalogImage } from '@/components/CatalogImage';
 import { DemoNotice } from '@/components/home/HomeSections';
 import '@/components/home/home.css';
 import type { CatalogData, Locale } from '@/lib/catalog';
-import { formatNumber } from '@/lib/number-format';
+import { formatNumber, salePrice } from '@/lib/number-format';
 
 export function ProductProfile({ locale, id, initialCatalog = null }: { locale: Locale; id: string; initialCatalog?: CatalogData | null }) {
   const ar = locale === 'ar';
@@ -17,7 +17,7 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
   const store = product && catalog?.stores.find((item) => item.id === product.storeId);
   const area = store && catalog?.areas.find((item) => item.id === store.areaId);
   const discount = Number(product?.discountPercent ?? 0);
-  const currentPrice = product ? Math.round(product.price * (1 - discount / 100)) : 0;
+  const currentPrice = product ? salePrice(product.price, discount) : 0;
   const name = product && (ar ? product.ar : product.en);
   const description = product && (ar ? product.descriptionAr : product.descriptionEn);
   const address = store ? (ar ? store.addressAr : store.addressEn) : '';
@@ -49,7 +49,7 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
             <article className="cc-product-detail">
               <figure className="cc-product-detail-photo">
                 <CatalogImage image={product.image} width={1000} height={750} alt={name} loading="eager" priority />
-                {discount > 0 && <span className="cc-discount-ribbon" aria-label={ar ? `خصم ${formatNumber(discount, locale)}٪` : `${discount}% OFF`}>{ar ? `خصم ${formatNumber(discount, locale)}٪` : `${discount}% OFF`}</span>}
+                {discount > 0 && <span className="cc-discount-ribbon" data-high-discount={discount > 30 || undefined} aria-label={ar ? `خصم ${formatNumber(discount, locale)}٪` : `${discount}% OFF`}>{ar ? `خصم ${formatNumber(discount, locale)}٪` : `${discount}% OFF`}</span>}
               </figure>
               <section className="cc-product-detail-info">
                 <p className="cc-product-category">{category}</p>
