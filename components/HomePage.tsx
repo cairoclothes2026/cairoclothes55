@@ -64,7 +64,7 @@ function homeSchema(locale: Locale, catalog: CatalogData | null) {
         name: brand,
         alternateName: arabicBrandNames,
         url: siteUrl,
-        logo: absoluteSiteUrl('/cairo-clothes-wordmark.webp'),
+        logo: absoluteSiteUrl('/cairo-clothes-mark.png'),
       },
       {
         '@type': 'WebSite',
