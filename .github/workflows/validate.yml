@@ -12,6 +12,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: node --test tests/coupon-ownership.test.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build:vinext
