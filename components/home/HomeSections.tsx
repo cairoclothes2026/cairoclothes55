@@ -16,7 +16,7 @@ export function GoIcon({ locale, size = 16 }: { locale: Locale; size?: number })
 export function Brand({ locale, light = false }: { locale: Locale; light?: boolean }) {
   return (
     <a className={`cc-brand ${light ? 'cc-brand-light' : ''}`} href={homePath(locale)} aria-label="CAIRO CLOTHES">
-      <BrandSignature caption={locale === 'ar' ? 'العالم أقرب مما تتخيل' : 'THE WORLD IS CLOSER'} animate={!light} />
+      <BrandSignature caption={light ? t(locale, 'العالم أقرب مما تتخيل', 'THE WORLD IS CLOSER') : ''} animate={!light} />
     </a>
   );
 }

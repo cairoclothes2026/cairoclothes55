@@ -7,7 +7,7 @@ import { X } from 'lucide-react';
 import { CatalogImage } from '@/components/CatalogImage';
 import type { Locale } from '@/lib/catalog';
 import { filterDemoProducts } from '@/lib/demo-filter';
-import { formatNumber } from '@/lib/number-format';
+import { formatNumber, salePrice } from '@/lib/number-format';
 import { useSavedPieces } from '@/lib/use-saved-pieces';
 
 export function SavedPieces({ locale, profileId }: { locale: Locale; profileId: string }) {
@@ -35,13 +35,13 @@ export function SavedPieces({ locale, profileId }: { locale: Locale; profileId: 
           {pieces.map(({ product_id: id, product }) => {
             const visible = product && filterDemoProducts([product]).length > 0 ? product : null;
             const name = visible ? (ar ? visible.name_ar : visible.name_en) : (ar ? 'قطعة لم تعد متاحة' : 'Item no longer available');
-            const price = visible ? Number(visible.price_egp) * (1 - Number(visible.discount_percent ?? 0) / 100) : 0;
+            const price = visible ? salePrice(Number(visible.price_egp), Number(visible.discount_percent ?? 0)) : 0;
             return (
               <li key={id}>
                 {visible ? (
                   <ProductLink href={'/' + locale + '/products/' + id}>
                     <CatalogImage image={visible.images?.[0]} alt="" width={80} height={96} sizes="72px" />
-                    <span><strong>{name}</strong><small><bdi>{formatNumber(Math.round(price * 100) / 100, locale)} {ar ? 'ج.م' : 'EGP'}</bdi></small></span>
+                    <span><strong>{name}</strong><small><bdi>{formatNumber(price, locale)} {ar ? 'ج.م' : 'EGP'}</bdi></small></span>
                   </ProductLink>
                 ) : <span className="account-saved-unavailable">{name}</span>}
                 <WhatsAppLink compact number={sharedStoreContact(visible?.store)} locale={locale}/>

@@ -1,0 +1,145 @@
+import frames from './wordmark-frames.json';
+import pen from './wordmark-pen.json';
+
+// The original 480 × 161 ink tiles are placed without stretching the lettering.
+const inkX = 42;
+const inkY = 99;
+const write = 6100;
+const eraseStart = write + 1000;
+const launch = eraseStart + 5650;
+const contact = launch + 800;
+const cycle = contact + 1200;
+const midpoint = frames.length / 2;
+const dark = [35, 34, 31];
+const orange = [229, 99, 14];
+const garments = [
+  { height: 262, contactX: 740.3 }, // T-shirt
+  { height: 275, contactX: 798.1 }, // trousers
+  { height: 250, contactX: 752.6 }, // shirt
+];
+
+function clamp(n: number) {
+  return Math.min(1, Math.max(0, n));
+}
+
+function blend(a: number, b: number, t: number) {
+  return a + (b - a) * t;
+}
+
+function carousel(ctx: CanvasRenderingContext2D, images: HTMLImageElement[], front: number, sinceHit: number) {
+  const t = clamp(sinceHit / 900);
+  const turn = t < 0.5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3;
+  const layers = garments.map(({ height }, i) => {
+    const angle = (front - i + turn) * 2 * Math.PI / 3;
+    const depth = Math.cos(angle);
+    const u = clamp((depth + 0.5) / 1.5);
+    const scale = 0.62 + 0.38 * u;
+    const nudge = i === front ? 6 * Math.sin(Math.PI * clamp(sinceHit / 280)) : 0;
+    const x = 860 + 205 * Math.sin(angle) + nudge;
+    const h = height * scale;
+    const image = images[i];
+    const w = h * image.naturalWidth / image.naturalHeight;
+    return { image, x, bottom: 268 + 34 * u, w, h, depth, u, scale };
+  }).sort((a, b) => a.depth - b.depth);
+
+  ctx.clearRect(0, 0, 1170, 360);
+  ctx.save();
+  ctx.filter = 'blur(6px)';
+  for (const { x, bottom, w, u, scale } of layers) {
+    ctx.beginPath();
+    ctx.ellipse(x, bottom + 14 * scale, w * 0.46, 8 + 5 * u, 0, 0, 2 * Math.PI);
+    ctx.fillStyle = `rgba(70,58,40,${0.2 + 0.14 * u})`;
+    ctx.fill();
+  }
+  for (const { image, x, bottom, w, h, u } of layers) {
+    ctx.filter = u > 0.999 ? 'none' : `blur(${2.3 * (1 - u)}px)`;
+    ctx.globalAlpha = 0.9 + 0.1 * u;
+    ctx.drawImage(image, x - w / 2, bottom - h, w, h);
+  }
+  ctx.restore();
+}
+
+function drawPen(ctx: CanvasRenderingContext2D, time: number, front: number) {
+  if (time >= write + 250 && time < launch) return;
+  let x, y, diameter, orangeAmount;
+  if (time < launch) {
+    const sample = clamp(time / write) * (pen.length - 1);
+    const a = pen[Math.floor(sample)];
+    const b = pen[Math.ceil(sample)];
+    const fraction = sample % 1;
+    x = inkX + blend(a[0], b[0], fraction);
+    y = inkY + blend(a[1], b[1], fraction);
+    diameter = blend(a[2], b[2], fraction);
+    orangeAmount = clamp((time - write * 1498 / midpoint) / 120);
+    ctx.globalAlpha = Math.ceil(5 * clamp(1 - (time - write) / 250)) / 5;
+  } else {
+    const piece = garments[front];
+    const hitY = 302 - 0.62 * piece.height;
+    if (time < contact) {
+      const t = (time - launch) / (contact - launch);
+      x = blend(inkX + 407, piece.contactX, t);
+      y = blend(inkY + 126, hitY, t);
+      diameter = 12;
+      orangeAmount = 1;
+    } else {
+      const t = (time - contact) / (cycle - contact);
+      x = blend(piece.contactX, inkX + pen[0][0], t);
+      y = blend(hitY, inkY + pen[0][1], t);
+      diameter = blend(12, 38, t);
+      orangeAmount = 1 - clamp((time - contact) / 150);
+    }
+  }
+  const color = dark.map((channel, i) => Math.round(blend(channel, orange[i], orangeAmount)));
+  ctx.fillStyle = `rgb(${color.join(',')})`;
+  ctx.beginPath();
+  ctx.arc(x, y, diameter / 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+export function createSignature(ctx: CanvasRenderingContext2D, [atlas, ...images]: HTMLImageElement[]) {
+  const ink = document.createElement('canvas');
+  ink.width = 480;
+  ink.height = 161;
+  const tiles = ink.getContext('2d');
+  const clothes = document.createElement('canvas');
+  clothes.width = 1170;
+  clothes.height = 360;
+  const rack = clothes.getContext('2d');
+  if (!tiles || !rack) throw new Error('Canvas unavailable');
+  let lastTile = -1;
+  let lastTurn = -1;
+
+  return (elapsed: number) => {
+    const time = elapsed % cycle;
+    const front = Math.floor(elapsed / cycle) % 3;
+    const sinceHit = time - contact;
+    // Reuse the stationary garments instead of applying blur on every ink frame.
+    const turn = front + clamp(sinceHit / 900);
+    if (lastTurn !== turn) {
+      carousel(rack, images, front, sinceHit);
+      lastTurn = turn;
+    }
+    if (time < launch) {
+      const frame = time < eraseStart
+        ? Math.min(midpoint - 1, Math.floor(time / write * midpoint))
+        : midpoint + Math.floor((time - eraseStart) / (launch - eraseStart) * midpoint);
+      if (frame === lastTile && time >= write + 270 && time < eraseStart) return;
+      if (frame < lastTile) {
+        tiles.clearRect(0, 0, ink.width, ink.height);
+        lastTile = -1;
+      }
+      while (lastTile < frame) {
+        const tile = frames[++lastTile];
+        if (!tile) continue;
+        const [sx, sy, x, y, width, height] = tile;
+        tiles.clearRect(x, y, width, height);
+        tiles.drawImage(atlas, sx, sy, width, height, x, y, width, height);
+      }
+    }
+    ctx.clearRect(0, 0, 1170, 360);
+    ctx.drawImage(clothes, 0, 0);
+    if (time < launch) ctx.drawImage(ink, inkX, inkY);
+    drawPen(ctx, time, front);
+  };
+}

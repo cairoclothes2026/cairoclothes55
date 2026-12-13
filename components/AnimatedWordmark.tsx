@@ -2,21 +2,24 @@
 
 import Image from 'next/image';
 import { useEffect, useRef } from 'react';
-import frames from './home/wordmark-frames.json';
+import { createSignature } from './home/signature-motion';
 
-const FRAME_MS = 12_000 / frames.length;
-let atlasRequest: Promise<HTMLImageElement> | undefined;
+let artwork: Promise<HTMLImageElement[]> | undefined;
 
-function loadAtlas() {
-  if (!atlasRequest) {
-    const image = new window.Image();
-    image.src = '/cairo-connected-strokes-360.webp';
-    atlasRequest = image.decode().then(() => image).catch(error => {
-      atlasRequest = undefined;
+function loadArtwork() {
+  if (!artwork) {
+    const names = ['cairo-connected-strokes-360', 'tee', 'trousers', 'shirt'];
+    artwork = Promise.all(names.map(async name => {
+      const image = new window.Image();
+      image.src = `/${name}.webp`;
+      await image.decode();
+      return image;
+    })).catch(error => {
+      artwork = undefined;
       throw error;
     });
   }
-  return atlasRequest;
+  return artwork;
 }
 
 export function AnimatedWordmark() {
@@ -33,36 +36,20 @@ export function AnimatedWordmark() {
     }
 
     const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
-    let atlas: HTMLImageElement | undefined;
+    let render: ReturnType<typeof createSignature> | undefined;
     let requested = false;
     let disposed = false;
     let visible = false;
     let pending: number | undefined;
     let startedAt: number | undefined;
-    let lastFrame = -1;
 
     function paint(now: number) {
       pending = undefined;
-      if (!atlas || !canvas || !player || !context) return;
+      if (!render || !player) return;
+      const first = startedAt === undefined;
       startedAt ??= now;
-      const frame = Math.floor((now - startedAt) / FRAME_MS);
-      if (frame !== lastFrame) {
-        const phase = frame % frames.length;
-        let next = (lastFrame % frames.length) + 1;
-        if (Math.floor(frame / frames.length) !== Math.floor(lastFrame / frames.length)) {
-          context.clearRect(0, 0, canvas.width, canvas.height);
-          next = 0;
-        }
-        // Tiles replace changed pixels, including transparent ink erased in this frame.
-        for (; next <= phase; next++) {
-          const tile = frames[next];
-          if (!tile) continue;
-          context.clearRect(tile[2], tile[3], tile[4], tile[5]);
-          context.drawImage(atlas, tile[0], tile[1], tile[4], tile[5], tile[2], tile[3], tile[4], tile[5]);
-        }
-        if (lastFrame < 0) player.dataset.motion = 'playing';
-        lastFrame = frame;
-      }
+      render(now - startedAt);
+      if (first) player.dataset.motion = 'playing';
       pending = window.requestAnimationFrame(paint);
     }
 
@@ -74,16 +61,16 @@ export function AnimatedWordmark() {
         if (!motion.matches) {
           player.dataset.motion = 'still';
           startedAt = undefined;
-          lastFrame = -1;
         }
         return;
       }
-      if (atlas) {
+      if (render) {
         if (pending === undefined) pending = window.requestAnimationFrame(paint);
       } else if (!requested) {
         requested = true;
-        loadAtlas().then(image => {
-          atlas = image;
+        loadArtwork().then(images => {
+          if (disposed || !context) return;
+          render = createSignature(context, images);
           syncPlayback();
         }).catch(() => {
           if (!disposed) player.dataset.motion = 'still';
@@ -109,8 +96,8 @@ export function AnimatedWordmark() {
 
   return (
     <span className="wordmark-player">
-      <Image className="brand-signature-image" src="/cairo-connected-still.webp" alt="" width={768} height={258} loading="eager" unoptimized />
-      <canvas ref={canvasRef} width={480} height={161} aria-hidden="true" />
+      <Image className="brand-signature-image" src="/cairo-signature.webp" alt="" width={1170} height={360} loading="eager" unoptimized />
+      <canvas ref={canvasRef} width={1170} height={360} aria-hidden="true" />
     </span>
   );
 }

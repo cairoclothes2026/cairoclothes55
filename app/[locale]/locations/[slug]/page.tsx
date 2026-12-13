@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { getPublicCatalog } from '@/lib/catalog-server';
+import { salePrice } from '@/lib/number-format';
 import { homePath } from '@/lib/home-path';
 import { absoluteSiteUrl, canIndexSite, localizedAlternates, shouldIndexPage, SITE_ORIGIN } from '@/lib/site-seo';
 import { JsonLd } from '@/components/JsonLd';
@@ -160,7 +161,7 @@ export default async function LocationPage({ params }: PageProps) {
                       {product.discountPercent ? (
                         <>
                           <del>{product.price} EGP</del>
-                          <strong>{Math.round(product.price * (1 - product.discountPercent / 100))} EGP</strong>
+                          <strong>{salePrice(product.price, product.discountPercent)} EGP</strong>
                         </>
                       ) : (
                         `${product.price} EGP`

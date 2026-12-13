@@ -4,6 +4,7 @@ import type { CatalogData, Locale } from '@/lib/catalog';
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { getPublicCatalog } from '@/lib/catalog-server';
+import { salePrice } from '@/lib/number-format';
 import { canIndexSite, localizedAlternates, SITE_ORIGIN } from '@/lib/site-seo';
 import { catalogImageUrl } from '@/lib/catalog-image-url';
 import { JsonLd } from '@/components/JsonLd';
@@ -43,7 +44,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const storeName = ar ? store.ar : store.en;
   const area = catalog?.areas.find((item) => item.id === store.areaId);
   const areaName = area ? (ar ? area.ar : area.en) : (ar ? 'القاهرة' : 'Cairo');
-  const price = Math.round(product.price * (1 - Number(product.discountPercent ?? 0) / 100));
+  const price = salePrice(product.price, product.discountPercent);
   const route = `/${locale}/products/${id}`;
   const title = ar ? `${name} في ${storeName}، القاهرة` : `${name} at ${storeName}, Cairo`;
   const description = ar
@@ -77,7 +78,7 @@ export default async function ProductPage({ params }: PageProps) {
   if (catalog?.source === 'database' && (!product || !store)) notFound();
 
   const name = product && (locale === 'ar' ? product.ar : product.en);
-  const price = product ? Math.round(product.price * (1 - Number(product.discountPercent ?? 0) / 100)) : 0;
+  const price = product ? salePrice(product.price, product.discountPercent) : 0;
   const productUrl = SITE_ORIGIN ? new URL(`/${locale}/products/${id}`, `${SITE_ORIGIN}/`).toString() : undefined;
   const storeUrl = store ? (SITE_ORIGIN ? new URL(`/${locale}/stores/${store.slug}`, `${SITE_ORIGIN}/`).toString() : undefined) : undefined;
   const schema = canIndexSite() && catalog?.source === 'database' && product && name && productUrl

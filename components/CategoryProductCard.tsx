@@ -2,7 +2,7 @@ import { ProductLink } from './ProductLink';
 import { WhatsAppLink } from './WhatsAppLink';
 import { CatalogImage } from '@/components/CatalogImage';
 import type { Area, Locale, Product, Store } from '@/lib/catalog';
-import { formatNumber } from '@/lib/number-format';
+import { formatNumber, salePrice } from '@/lib/number-format';
 
 type Props = {
   product: Product;
@@ -17,7 +17,7 @@ export function CategoryProductCard({ product, locale, stores, areas }: Props) {
   const area = areas.find((item) => item.id === store?.areaId);
   const discount = product.discountPercent ?? 0;
   const price = discount > 0
-    ? Math.round(product.price * (1 - discount / 100))
+    ? salePrice(product.price, discount)
     : product.price;
   const currency = ar ? 'ج.م' : 'EGP';
 
@@ -33,7 +33,7 @@ export function CategoryProductCard({ product, locale, stores, areas }: Props) {
             sizes="(max-width: 680px) 50vw, (max-width: 1000px) 33vw, 25vw"
           />
           {discount > 0 && (
-            <span className="cc-category-discount">
+            <span className="cc-category-discount" data-high-discount={discount > 30 || undefined}>
               {ar ? 'خصم ' + formatNumber(discount, locale) + '٪' : formatNumber(discount, locale) + '% OFF'}
             </span>
           )}

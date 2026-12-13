@@ -45,6 +45,7 @@
   "type": "module",
   "overrides": {
     "fflate": "0.8.3",
-    "undici": "7.30.2"
+    "undici": "7.30.2",
+    "ws": "8.23.0"
   }
 }
