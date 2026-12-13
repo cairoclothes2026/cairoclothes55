@@ -29,11 +29,11 @@ export function canIndexSite() {
   return canIndexHome() && hasPublicDatabase;
 }
 
-export function localizedAlternates(arPath: string, enPath: string) {
+// External visits always open Arabic. English is selected within the site.
+export function localizedAlternates(...[arPath]: [arPath: string, enPath: string]) {
   return {
     languages: {
       ar: arPath,
-      en: enPath,
       'x-default': arPath,
     },
   };
