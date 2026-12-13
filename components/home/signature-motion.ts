@@ -12,11 +12,18 @@ const cycle = contact + 1200;
 const midpoint = frames.length / 2;
 const dark = [35, 34, 31];
 const orange = [229, 99, 14];
-const garments = [
-  { height: 262, contactX: 740.3 }, // T-shirt
-  { height: 225, contactX: 750.75 }, // denim shorts
-  { height: 260, contactX: 756.5 }, // sweatshirt
-];
+// Size each cutout so the same point touches the outer shoulder or waistband.
+const heights = [272, 238.2, 287.1];
+const hitX = 768.24;
+const startX = inkX + 407;
+const startY = inkY + 126;
+const endX = inkX + pen[0][0];
+const endY = inkY + pen[0][1];
+const topRail = 8;
+const bottomRail = 345;
+// Unfold both reflections into one straight line. Each segment has the same slope magnitude.
+const slope = (startY - endY + 2 * (bottomRail - topRail)) / (2 * hitX - startX - endX);
+const hitY = 2 * topRail - startY + slope * (hitX - startX);
 
 function clamp(n: number) {
   return Math.min(1, Math.max(0, n));
@@ -29,7 +36,7 @@ function blend(a: number, b: number, t: number) {
 function carousel(ctx: CanvasRenderingContext2D, images: HTMLImageElement[], front: number, sinceHit: number) {
   const t = clamp(sinceHit / 900);
   const turn = t < 0.5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3;
-  const layers = garments.map(({ height }, i) => {
+  const layers = heights.map((height, i) => {
     const angle = (front - i + turn) * 2 * Math.PI / 3;
     const depth = Math.cos(angle);
     const u = clamp((depth + 0.5) / 1.5);
@@ -59,7 +66,7 @@ function carousel(ctx: CanvasRenderingContext2D, images: HTMLImageElement[], fro
   ctx.restore();
 }
 
-function drawPen(ctx: CanvasRenderingContext2D, time: number, front: number) {
+function drawPen(ctx: CanvasRenderingContext2D, time: number) {
   if (time >= write + 250 && time < launch) return;
   let x, y, diameter, orangeAmount;
   if (time < launch) {
@@ -73,20 +80,16 @@ function drawPen(ctx: CanvasRenderingContext2D, time: number, front: number) {
     orangeAmount = clamp((time - write * 1498 / midpoint) / 120);
     ctx.globalAlpha = clamp(1 - (time - write) / 250);
   } else {
-    const piece = garments[front];
-    const hitY = 302 - 0.62 * piece.height;
     if (time < contact) {
       const t = (time - launch) / (contact - launch);
-      x = blend(inkX + 407, piece.contactX, t);
-      y = blend(inkY + 126, hitY, t);
+      x = blend(startX, hitX, t);
+      y = topRail + Math.abs(startY - topRail - slope * (x - startX));
       diameter = 12;
       orangeAmount = 1;
     } else {
       const t = (time - contact) / (cycle - contact);
-      x = blend(piece.contactX, inkX + pen[0][0], t);
-      // Reflect the straight return at the bottom, leaving room for the growing dot.
-      const rail = 346;
-      y = rail - Math.abs(blend(rail - hitY, inkY + pen[0][1] - rail, t));
+      x = blend(hitX, endX, t);
+      y = bottomRail - Math.abs(bottomRail - hitY - slope * (hitX - x));
       diameter = blend(12, 38, t);
       orangeAmount = 1 - clamp((time - contact) / 150);
     }
@@ -160,6 +163,6 @@ export function createSignature(ctx: CanvasRenderingContext2D, [atlas, ...images
         ctx.restore();
       }
     }
-    drawPen(ctx, time, front);
+    drawPen(ctx, time);
   };
 }
