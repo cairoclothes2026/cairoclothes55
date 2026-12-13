@@ -1,7 +1,7 @@
 'use client';
 
 import { EmailPreference } from './EmailPreference';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Eye, EyeOff, ImagePlus, LogOut, Minus, Package, Pencil, Plus, RefreshCw, Settings, Store, Trash2 } from 'lucide-react';
 import type { Locale } from '@/lib/catalog';
 import { attributeKeys, emptyAttributes, type Attributes } from '@/lib/garment-attributes';
@@ -106,6 +106,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [busy, setBusy] = useState(false);
+  const priceRequest = useRef<AbortController | null>(null);
   const [savingPriceId, setSavingPriceId] = useState('');
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [reloadKey, setReloadKey] = useState(0);
@@ -129,7 +130,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         setUserEmail(user.email ?? '');
         setConnectedProviders((user.identities ?? []).map((identity) => identity.provider));
 
-        const response = await fetch('/api/merchant/products', { cache: 'no-store' });
+        const response = await fetch('/api/merchant/products?stores_only=1', { cache: 'no-store' });
         const result = await response.json() as { stores?: StoreRow[] };
         if (!response.ok || !result.stores) throw new Error('stores_unavailable');
         if (!active) return;
@@ -185,8 +186,11 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       }
     }
     void loadProducts();
-    return () => { active = false; };
-  }, [access, selectedStoreId, stores, reloadKey, locale]);
+    return () => {
+      active = false;
+      priceRequest.current?.abort();
+    };
+  }, [access, selectedStoreId, stores, locale]);
 
   async function updateAccountPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -359,66 +363,63 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
     }
   }
 
-  async function adjustProductPrice(product: ProductRow, change: number) {
-    if (savingPriceId) return;
+  async function savePrice(product: ProductRow, value: number | string | undefined) {
+    if (value === undefined || priceRequest.current || product.store_id !== selectedStoreId || loadingProducts) return;
     const previousPrice = Number(product.price_egp);
-    const nextPrice = Math.max(0, previousPrice + change);
-    if (nextPrice === previousPrice) return;
-    setSavingPriceId(product.id);
-    setProducts((current) => current.map((item) => item.id === product.id ? { ...item, price_egp: nextPrice } : item));
-    try {
-      const response = await fetch('/api/merchant/products', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          store_id: product.store_id,
-          product_id: product.id,
-          name_ar: product.name_ar,
-          name_en: product.name_en,
-          description_ar: product.description_ar ?? '',
-          description_en: product.description_en ?? '',
-          category: product.category,
-          price_egp: nextPrice,
-          discount_percent: Number(product.discount_percent ?? 0),
-          sizes: product.sizes ?? [],
-          image_url: product.images?.[0] ?? '',
-          available: product.available,
-        }),
+    const nextPrice = value === '' ? NaN : Number(value);
+    function clearDraft() {
+      setPriceDrafts((current) => {
+        const next = { ...current };
+        delete next[product.id];
+        return next;
       });
-      if (!response.ok) throw new Error('price_save_failed');
-    } catch {
-      setProducts((current) => current.map((item) => item.id === product.id ? { ...item, price_egp: previousPrice } : item));
-      setNotice({ kind: 'error', text: tx('تعذر حفظ السعر. أُعيد السعر السابق؛ حاول مرة أخرى.', 'Could not save the price. The previous price was restored; try again.') });
-    } finally {
-      setSavingPriceId('');
     }
-  }
-
-  async function saveTypedPrice(product: ProductRow) {
-    const raw = priceDrafts[product.id];
-    if (raw === undefined) return;
-    const nextPrice = Number(raw);
-    const previousPrice = Number(product.price_egp);
     if (!Number.isFinite(nextPrice) || nextPrice < 0 || nextPrice > 10000000) {
-      setPriceDrafts((current) => { const next = { ...current }; delete next[product.id]; return next; });
+      clearDraft();
       setNotice({ kind: 'error', text: tx('أدخل سعرًا من صفر إلى 10,000,000 جنيه.', 'Enter a price from 0 to 10,000,000 EGP.') });
       return;
     }
-    setPriceDrafts((current) => { const next = { ...current }; delete next[product.id]; return next; });
-    if (nextPrice === previousPrice || savingPriceId) return;
+    if (nextPrice === previousPrice) {
+      clearDraft();
+      return;
+    }
+
+    const controller = new AbortController();
+    priceRequest.current = controller;
     setSavingPriceId(product.id);
-    setProducts((current) => current.map((item) => item.id === product.id ? { ...item, price_egp: nextPrice } : item));
+    setNotice(null);
+    setPriceDrafts((current) => ({ ...current, [product.id]: String(nextPrice) }));
     try {
       const response = await fetch('/api/merchant/products', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ store_id: product.store_id, product_id: product.id, name_ar: product.name_ar, name_en: product.name_en, description_ar: product.description_ar ?? '', description_en: product.description_en ?? '', category: product.category, price_egp: nextPrice, discount_percent: Number(product.discount_percent ?? 0), sizes: product.sizes ?? [], image_url: product.images?.[0] ?? '', available: product.available }),
+        signal: controller.signal,
+        body: JSON.stringify({
+          action: 'price',
+          store_id: product.store_id,
+          product_id: product.id,
+          price_egp: nextPrice,
+          previous_price_egp: previousPrice,
+        }),
       });
-      if (!response.ok) throw new Error('price_save_failed');
+      const result = await response.json() as { product?: ProductRow; error?: string };
+      if (controller.signal.aborted) return;
+      const changed = response.status === 409 && result.error === 'price_changed';
+      const saved = result.product;
+      if ((!response.ok && !changed) || saved?.id !== product.id || saved.store_id !== product.store_id) {
+        throw new Error('price_save_failed');
+      }
+      setProducts((current) => current.map((item) => item.id === saved.id ? { ...item, ...saved } : item));
+      if (changed) {
+        setNotice({ kind: 'error', text: tx('تغيّر السعر أثناء التعديل. راجع السعر الحالي ثم حاول مرة أخرى.', 'The price changed. Review the current price and try again.') });
+      }
     } catch {
-      setProducts((current) => current.map((item) => item.id === product.id ? { ...item, price_egp: previousPrice } : item));
-      setNotice({ kind: 'error', text: tx('تعذر حفظ السعر. أُعيد السعر السابق؛ حاول مرة أخرى.', 'Could not save the price. The previous price was restored; try again.') });
+      if (!controller.signal.aborted) {
+        setNotice({ kind: 'error', text: tx('تعذر تأكيد حفظ السعر. حدّث الصفحة للتحقق من السعر الحالي.', 'Could not confirm the price change. Refresh to check the current price.') });
+      }
     } finally {
+      priceRequest.current = null;
+      clearDraft();
       setSavingPriceId('');
     }
   }
@@ -486,7 +487,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
           {stores.length === 0 && !loadError && <section className="admin-panel merchant-empty"><h2>{tx('لا يوجد محل مرتبط بهذا الحساب', 'No store is linked to this account')}</h2><p>{tx('استخدم بريد مالك المحل أو مديره. إذا أرسلت طلبًا للتو، سجّل الدخول بالبريد نفسه بعد تأكيده.', 'Sign in with the store owner or manager email. If you just submitted an application, use the same email after confirming it.')}</p></section>}
 
           {stores.length > 0 && <>
-            <div className="merchant-store-picker"><label htmlFor="merchant-store">{tx('المحل', 'Store')}</label><select id="merchant-store" value={selectedStoreId} onChange={(event) => { const nextId = event.target.value; const nextStore = stores.find((store) => store.id === nextId); setSelectedStoreId(nextId); setStoreNameArDraft(nextStore?.name_ar ?? ''); setStoreNameEnDraft(nextStore?.name_en ?? ''); setLocationDraft(nextStore?.location_url ?? ''); }}>{stores.map((store) => <option key={store.id} value={store.id}>{ar ? store.name_ar : store.name_en} · {store.status === 'active' ? tx('معتمد', 'Approved') : store.status === 'pending' ? tx('قيد المراجعة', 'Pending') : store.status === 'paused' ? tx('موقوف', 'Paused') : tx('مرفوض', 'Rejected')}</option>)}</select><button className="outline-btn" type="button" onClick={() => setReloadKey((value) => value + 1)}><RefreshCw size={14}/>{tx('تحديث', 'Refresh')}</button></div>
+            <div className="merchant-store-picker"><label htmlFor="merchant-store">{tx('المحل', 'Store')}</label><select id="merchant-store" value={selectedStoreId} onChange={(event) => { const nextId = event.target.value; const nextStore = stores.find((store) => store.id === nextId); setProducts([]); setPriceDrafts({}); setSelectedStoreId(nextId); setStoreNameArDraft(nextStore?.name_ar ?? ''); setStoreNameEnDraft(nextStore?.name_en ?? ''); setLocationDraft(nextStore?.location_url ?? ''); }}>{stores.map((store) => <option key={store.id} value={store.id}>{ar ? store.name_ar : store.name_en} · {store.status === 'active' ? tx('معتمد', 'Approved') : store.status === 'pending' ? tx('قيد المراجعة', 'Pending') : store.status === 'paused' ? tx('موقوف', 'Paused') : tx('مرفوض', 'Rejected')}</option>)}</select><button className="outline-btn" type="button" onClick={() => setReloadKey((value) => value + 1)}><RefreshCw size={14}/>{tx('تحديث', 'Refresh')}</button></div>
             {dashboardView === 'details' && <>
             {selectedStore?.member_role === 'owner' && <section className="admin-panel merchant-location-panel"><div className="panel-heading"><div><h2>{tx('اسم المحل', 'Store name')}</h2><p>{tx('يمكنك إدخال الاسم بالعربية أو الإنجليزية أو كليهما. اترك إحدى الخانتين فارغة للاحتفاظ باسمها الحالي. خيار التعديل يظهر في مساحة صاحب المحل فقط.', 'Enter the name in Arabic, English, or both. Leave either field blank to keep its current name. This editing option is only available in the store owner space.')}</p></div></div><form className="merchant-location-form" onSubmit={saveStoreName}><label htmlFor="store-name-ar">{tx('اسم المحل بالعربية (اختياري)', 'Store name in Arabic (optional)')}</label><input id="store-name-ar" type="text" maxLength={120} value={storeNameArDraft} onChange={(event) => setStoreNameArDraft(event.target.value)} /><label htmlFor="store-name-en">{tx('اسم المحل بالإنجليزية (اختياري)', 'Store name in English (optional)')}</label><input id="store-name-en" type="text" maxLength={120} value={storeNameEnDraft} onChange={(event) => setStoreNameEnDraft(event.target.value)} /><button className="primary-btn" type="submit" disabled={savingStoreName}>{savingStoreName ? tx('جارٍ الحفظ…', 'Saving…') : tx('حفظ اسم المحل', 'Save store name')}</button></form></section>}
             {selectedStore && <section className="admin-panel merchant-location-panel"><div className="panel-heading"><div><h2>LOCATION · {tx('موقع المحل', 'Store location')}</h2><p>{tx('أضف رابط Google Maps ليصل الزوار إلى موقعك مباشرة.', 'Add your Google Maps link so visitors can open your location directly.')}</p></div></div><form className="merchant-location-form" onSubmit={saveStoreLocation}><label htmlFor="store-location-url">{tx('رابط الموقع', 'Location link')}</label><input id="store-location-url" type="url" inputMode="url" placeholder="https://maps.google.com/..." maxLength={1000} value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} /><small>{tx('يمكنك تحديد الموقع من الجهاز بعد الوقوف داخل المحل، أو لصق رابط المشاركة من Google Maps. اترك الحقل فارغًا لإزالة الموقع.', 'Detect your device location while at the store, or paste a Google Maps share link. Leave it empty to remove the location.')}</small><button className="outline-btn" type="button" disabled={detectingLocation || savingLocation} onClick={() => void detectStoreLocation()}>{detectingLocation ? tx('جارٍ تحديد الموقع…', 'Finding location…') : tx('تحديد موقعي تلقائيًا', 'Detect my location')}</button><button className="primary-btn" type="submit" disabled={savingLocation || detectingLocation}>{savingLocation ? tx('جارٍ الحفظ…', 'Saving…') : tx('حفظ الموقع', 'Save location')}</button></form></section>}
@@ -518,8 +519,8 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
                 const image = product.images?.[0];
                 return <article className="merchant-product-card" key={product.id}>
                   <div className="merchant-product-image" style={image ? { backgroundImage: `url("${image.replace(/["\\]/g, '')}")` } : undefined}>{!image && <ImagePlus size={22}/>}</div>
-                  <div className="merchant-product-copy"><div className="merchant-product-title"><h3>{ar ? product.name_ar : product.name_en}</h3><span className={product.available ? 'merchant-availability' : 'merchant-availability off'}>{product.available ? tx('متاح', 'Available') : tx('غير متاح', 'Unavailable')}</span></div><div className="merchant-price-adjust"><button type="button" className="price-step-btn" aria-label={tx('إنقاص السعر 10 جنيهات', 'Decrease price by 10 EGP')} disabled={Boolean(savingPriceId) || Number(product.price_egp) <= 0} onClick={() => void adjustProductPrice(product, -10)}><Minus size={14}/></button><input className="merchant-price-input" type="number" min="0" max="10000000" step="0.01" aria-label={tx('سعر المنتج بالجنيه', 'Product price in EGP')} value={priceDrafts[product.id] ?? String(product.price_egp)} disabled={Boolean(savingPriceId)} onChange={(event) => setPriceDrafts((current) => ({ ...current, [product.id]: event.target.value }))} onBlur={() => void saveTypedPrice(product)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }}/><span>{tx('جنيه', 'EGP')}</span><button type="button" className="price-step-btn" aria-label={tx('زيادة السعر 10 جنيهات', 'Increase price by 10 EGP')} disabled={Boolean(savingPriceId)} onClick={() => void adjustProductPrice(product, 10)}><Plus size={14}/></button>{savingPriceId === product.id && <small role="status">{tx('حفظ…', 'Saving…')}</small>}</div><div className="merchant-product-size-summary"><small>{tx('المقاسات:', 'Sizes:')}</small>{(product.sizes ?? []).length ? product.sizes.map((size) => <span key={size}>{size}</span>) : <small>{tx('غير محددة', 'Not set')}</small>}</div>{selectedStore.member_role === 'owner' && <section className="product-click-count"><strong>{tx('الإحصائيات', 'Statistics')}</strong><div>{tx('عدد الضغطات على المنتج', 'Product clicks')} · {product.clicks == null ? tx('غير متاح', 'Unavailable') : formatNumber(product.clicks, locale)}</div></section>}<small>{tx('آخر تحديث', 'Updated')} · {dateText(product.updated_at)}</small></div>
-                  <div className="merchant-product-actions"><button type="button" className="outline-btn" disabled={busy} onClick={() => beginEdit(product)}><Pencil size={14}/>{tx('تعديل', 'Edit')}</button><button type="button" className="outline-btn delete-product-btn" disabled={busy} onClick={() => void deleteProduct(product)}><Trash2 size={14}/>{tx('حذف', 'Delete')}</button></div>
+                  <div className="merchant-product-copy"><div className="merchant-product-title"><h3>{ar ? product.name_ar : product.name_en}</h3><span className={product.available ? 'merchant-availability' : 'merchant-availability off'}>{product.available ? tx('متاح', 'Available') : tx('غير متاح', 'Unavailable')}</span></div><div className="merchant-price-adjust"><button type="button" className="price-step-btn" aria-label={tx('إنقاص السعر 10 جنيهات', 'Decrease price by 10 EGP')} disabled={loadingProducts || Boolean(savingPriceId) || Number(product.price_egp) <= 0} onClick={() => void savePrice(product, Math.max(0, Number(product.price_egp) - 10))}><Minus size={14}/></button><input className="merchant-price-input" type="number" min="0" max="10000000" step="0.01" aria-label={tx('سعر المنتج بالجنيه', 'Product price in EGP')} value={priceDrafts[product.id] ?? String(product.price_egp)} disabled={loadingProducts || Boolean(savingPriceId)} onChange={(event) => setPriceDrafts((current) => ({ ...current, [product.id]: event.target.value }))} onBlur={() => void savePrice(product, priceDrafts[product.id])} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }}/><span>{tx('جنيه', 'EGP')}</span><button type="button" className="price-step-btn" aria-label={tx('زيادة السعر 10 جنيهات', 'Increase price by 10 EGP')} disabled={loadingProducts || Boolean(savingPriceId)} onClick={() => void savePrice(product, Number(product.price_egp) + 10)}><Plus size={14}/></button>{savingPriceId === product.id && <small role="status">{tx('حفظ…', 'Saving…')}</small>}</div><div className="merchant-product-size-summary"><small>{tx('المقاسات:', 'Sizes:')}</small>{(product.sizes ?? []).length ? product.sizes.map((size) => <span key={size}>{size}</span>) : <small>{tx('غير محددة', 'Not set')}</small>}</div>{selectedStore.member_role === 'owner' && <section className="product-click-count"><strong>{tx('الإحصائيات', 'Statistics')}</strong><div>{tx('عدد الضغطات على المنتج', 'Product clicks')} · {product.clicks == null ? tx('غير متاح', 'Unavailable') : formatNumber(product.clicks, locale)}</div></section>}<small>{tx('آخر تحديث', 'Updated')} · {dateText(product.updated_at)}</small></div>
+                  <div className="merchant-product-actions"><button type="button" className="outline-btn" disabled={busy || savingPriceId === product.id} onClick={() => beginEdit(product)}><Pencil size={14}/>{tx('تعديل', 'Edit')}</button><button type="button" className="outline-btn delete-product-btn" disabled={busy || savingPriceId === product.id} onClick={() => void deleteProduct(product)}><Trash2 size={14}/>{tx('حذف', 'Delete')}</button></div>
                 </article>;
               })}</div>
             </section>}
