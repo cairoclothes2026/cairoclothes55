@@ -4,7 +4,7 @@ import pen from './wordmark-pen.json';
 // The original 480 × 161 ink tiles are placed without stretching the lettering.
 const inkX = 42;
 const inkY = 99;
-const write = 6100;
+const write = 7600;
 const eraseStart = write + 1000;
 const launch = eraseStart + 5650;
 const contact = launch + 800;
@@ -13,7 +13,7 @@ const midpoint = frames.length / 2;
 const dark = [35, 34, 31];
 const orange = [229, 99, 14];
 // Size each cutout so the same point touches the outer shoulder or waistband.
-const heights = [272, 238.2, 287.1];
+const heights = [267.9, 235.3, 272.5];
 const hitX = 768.24;
 const startX = inkX + 407;
 const startY = inkY + 126;
