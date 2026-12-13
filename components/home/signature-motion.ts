@@ -13,7 +13,7 @@ const midpoint = frames.length / 2;
 const dark = [35, 34, 31];
 const orange = [229, 99, 14];
 // Size each cutout so the same point touches the outer shoulder or waistband.
-const heights = [290.2, 241.6, 295];
+const heights = [300.7, 275.6, 297.9];
 const hitX = 749.3;
 const startX = inkX + 407;
 const startY = inkY + 126;
