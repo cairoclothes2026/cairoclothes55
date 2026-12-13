@@ -34,6 +34,8 @@ export async function GET(request: NextRequest) {
       // Fall back to the safe login page for malformed or external redirect targets.
     }
   }
+  // External returns open in Arabic. Scope the recovery cookie to the final page.
+  safePath = safePath.replace(/^\/en\//, '/ar/');
   const destination = new URL(safePath, request.url);
 
   if (code) {
