@@ -4,7 +4,7 @@ Editable starter repository for the bilingual Cairo Clothes website. The product
 
 ## Run locally
 
-Prerequisites: Node.js 20.9+ and npm. From this folder:
+Prerequisites: Node.js 22.23+ (22.x), 24.22+ (24.x), or 26.12+ (26.x) and npm. From this folder:
 
 ```sh
 npm install
