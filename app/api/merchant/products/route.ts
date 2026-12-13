@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
+import { matchesImageContent } from '@/lib/image-content';
 import { isOwnStoreImage, productImageBucket, productImageExtension, productImageMaxBytes } from '@/lib/product-image';
 
 import { attributeKeys, describeAttributes, options, type Attributes } from '@/lib/garment-attributes';
@@ -9,6 +10,8 @@ const categories = new Set(['women', 'men', 'kids']);
 const productFields = 'id,store_id,name_ar,name_en,description_ar,description_en,category,piece_type,colors,pattern,fabric,price_egp,discount_percent,sizes,images,available,updated_at';
 
 type ProductInput = {
+  action?: unknown;
+  previous_price_egp?: unknown;
   attributes?: unknown;
   store_id?: unknown;
   product_id?: unknown;
@@ -26,6 +29,10 @@ type ProductInput = {
 
 function text(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function validPrice(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 10000000;
 }
 
 function parseProduct(body: ProductInput) {
@@ -53,7 +60,7 @@ function parseProduct(body: ProductInput) {
 
   if (!nameAr || nameAr.length > 120 || !nameEn || nameEn.length > 120
     || descriptionAr.length > 500 || descriptionEn.length > 500
-    || !categories.has(category) || !Number.isFinite(price) || price < 0 || price > 10000000
+    || !categories.has(category) || !validPrice(price)
     || !Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100
     || imageUrl.length > 1000
     || (body.available !== undefined && typeof body.available !== 'boolean')) {
@@ -163,6 +170,9 @@ export async function GET(request: NextRequest) {
     if (requestedStoreId && !storeIds.includes(requestedStoreId)) {
       return NextResponse.json({ error: 'store_access_denied' }, { status: 403 });
     }
+    if (!requestedStoreId && request.nextUrl.searchParams.get('stores_only') === '1') {
+      return NextResponse.json({ stores: storesWithRole, products: [] }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
 
     const selectedIds = requestedStoreId ? [requestedStoreId] : storeIds;
     const activeIds = (stores ?? []).filter((store) => store.status === 'active' && selectedIds.includes(store.id)).map((store) => store.id);
@@ -215,6 +225,30 @@ async function saveProduct(request: NextRequest, editing: boolean) {
   if (!body) return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   const storeId = text(body.store_id);
   const productId = text(body.product_id);
+  if (editing && body.action === 'price') {
+    if (image || !uuidPattern.test(productId) || !validPrice(body.price_egp) || !validPrice(body.previous_price_egp)) {
+      return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
+    }
+    try {
+      const access = await requireStoreManager(storeId, session);
+      if (!('store' in access)) return access.response;
+      // Match the displayed price in the same update so a newer price wins.
+      const { data, error } = await access.supabase.from('products')
+        .update({ price_egp: body.price_egp })
+        .eq('id', productId).eq('store_id', access.store.id).eq('price_egp', body.previous_price_egp)
+        .select(productFields).maybeSingle();
+      if (error) return NextResponse.json({ error: 'product_update_failed' }, { status: 400 });
+      if (data) return NextResponse.json({ product: data });
+
+      const latest = await access.supabase.from('products').select(productFields)
+        .eq('id', productId).eq('store_id', access.store.id).maybeSingle();
+      if (latest.error) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
+      if (!latest.data) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
+      return NextResponse.json({ error: 'price_changed', product: latest.data }, { status: 409 });
+    } catch {
+      return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
+    }
+  }
   if (!editing && !image) return NextResponse.json({ error: 'image_required' }, { status: 400 });
   const product = parseProduct(body);
   const supplied = body.attributes;
@@ -260,6 +294,7 @@ async function saveProduct(request: NextRequest, editing: boolean) {
     const bucket = access.supabase.storage.from(productImageBucket);
     let uploadedPath = '';
     if (image) {
+      if (!await matchesImageContent(image)) return NextResponse.json({ error: 'invalid_image' }, { status: 400 });
       const path = `${access.store.id}/${crypto.randomUUID()}.${productImageExtension(image)}`;
       const { error } = await bucket.upload(path, image, { cacheControl: '3600', contentType: image.type, upsert: false });
       if (error) return NextResponse.json({ error: 'image_upload_failed' }, { status: 502 });

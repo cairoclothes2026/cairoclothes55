@@ -103,7 +103,7 @@ function homeSchema(locale: Locale, catalog: CatalogData | null) {
 
 export async function HomePage({ locale }: { locale: Locale }) {
   await connection();
-  const catalog = await getPublicCatalog();
+  const catalog = await getPublicCatalog(undefined, 'discovery');
   const schema = homeSchema(locale, catalog);
 
   return (

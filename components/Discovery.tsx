@@ -124,7 +124,7 @@ const serverReady = () => false;
 export function Discovery({ locale, initialArea, initialCatalog = null }: { locale: Locale; initialArea?: string; initialCatalog?: CatalogData | null }) {
   const ar = locale === 'ar';
   const filtersReady = useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
-  const { data: catalog, loading: catalogLoading, error: catalogError } = useCatalog(initialCatalog);
+  const { data: catalog, loading: catalogLoading, error: catalogError, loadNext, retry } = useCatalog(initialCatalog, 'discovery');
   const areas = catalog?.areas ?? EMPTY_AREAS;
   const products = catalog?.products ?? EMPTY_PRODUCTS;
   const stores = catalog?.stores ?? EMPTY_STORES;
@@ -295,8 +295,8 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       if (onlyAvailable && !p.available) return false;
       if (!q) return true;
       const s = stores.find((x) => x.id === p.storeId)!;
-      const a = areas.find((x) => x.id === p.areaId)!;
-      const hay = normalize(`${p.ar} ${p.en} ${s.ar} ${s.en} ${a.ar} ${a.en} ${CATEGORY_LABEL[p.category].ar} ${CATEGORY_LABEL[p.category].en}`);
+      const a = areas.find((x) => x.id === p.areaId);
+      const hay = normalize(`${p.ar} ${p.en} ${s.ar} ${s.en} ${a?.ar ?? ''} ${a?.en ?? ''} ${CATEGORY_LABEL[p.category].ar} ${CATEGORY_LABEL[p.category].en}`);
       return q.split(/\s+/).every((w) => hay.includes(w));
     });
   }, [area, areas, attributes, category, max, nearbyLocation, nearbyStoreIds, onlyAvailable, products, query, stores]);
@@ -319,6 +319,15 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const publishedAreas = areas.filter(a => stores.some(store => store.areaId === a.id) || products.some(product => product.areaId === a.id));
 
   const hasActiveFilters = Boolean(nearbyLocation || Object.values(attributes).some(Boolean) || query || category || max < MAX_PRICE || onlyAvailable);
+  const hasMore = Boolean(catalog?.nextPage);
+  const loadingMore = hasMore && !catalogError && (hasActiveFilters || area !== 'all' || visible.length < visibleProductLimit);
+  useEffect(() => {
+    if (!loadingMore) return;
+    const controller = new AbortController();
+    void loadNext(controller.signal);
+    return () => controller.abort();
+  }, [loadingMore, loadNext]);
+
   const resetFilters = () => { clearNearby(); setAttributes(emptyAttributes); search.clear(); setCategory(null); setPriceText(String(MAX_PRICE)); setOnlyAvailable(false); };
   const toggleCategory = (id: Category) => setCategory((c) => (c === id ? null : id));
   function toggleSaved(id: string, isSaved: boolean) {
@@ -371,7 +380,10 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       <div className="cc-home-first-screen">
       <DemoNotice locale={locale} isDemo={isDemo} />
       {catalogLoading && <p className="cc-data-message" role="status">{t(locale, 'جارٍ تحميل بيانات المحلات والمنتجات…', 'Loading stores and products…')}</p>}
-      {catalogError && <p className="cc-data-message is-error" role="alert">{t(locale, 'تعذر تحميل البيانات من قاعدة البيانات. حاول تحديث الصفحة بعد قليل.', 'We could not load the database catalog. Please refresh the page shortly.')}</p>}
+      {catalogError && !catalog && <p className="cc-data-message is-error" role="alert">
+        {t(locale, 'تعذر تحميل بيانات المحلات والمنتجات.', 'Could not load stores and products.')}
+        {' '}<button type="button" className="cc-chip-clear" onClick={retry}>{t(locale, 'إعادة المحاولة', 'Retry')}</button>
+      </p>}
 
       <div className="cc-mobile-header">
         <div className="cc-mobile-toolbar">
@@ -393,7 +405,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                 <ul>{products.slice(0, 3).map(product => (
                   <li key={product.id}><ProductLink href={`/${locale}/products/${encodeURIComponent(product.id)}`}>{ar ? product.ar : product.en}</ProductLink></li>
                 ))}</ul>
-              ) : <p>{catalogLoading ? t(locale, 'جارٍ التحميل…', 'Loading…') : catalogError ? t(locale, 'تعذر تحميل القطع.', 'Unable to load arrivals.') : t(locale, 'لا توجد قطع منشورة حاليًا.', 'No pieces have been published yet.')}</p>}
+              ) : <p>{catalogLoading || loadingMore ? t(locale, 'جارٍ التحميل…', 'Loading…') : catalogError ? t(locale, 'تعذر تحميل القطع.', 'Unable to load arrivals.') : t(locale, 'لا توجد قطع منشورة حاليًا.', 'No pieces have been published yet.')}</p>}
             </section>
           </div>
         </div>
@@ -538,8 +550,9 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         </div>
 
         <p className="cc-count" role="status" aria-live="polite">
-          {isDemo
-            ? ar ? `${nf.format(visible.length)} قطعة` : `${formatNumber(visible.length, locale)} piece${visible.length === 1 ? '' : 's'}`
+          {!catalog ? null : loadingMore
+            ? t(locale, 'جارٍ تحميل بقية النتائج…', 'Loading more results…')
+            : hasMore ? t(locale, `تم تحميل ${nf.format(visible.length)} قطعة حتى الآن`, `${formatNumber(visible.length, locale)} pieces loaded so far`)
             : ar ? `${nf.format(visible.length)} قطعة` : `${formatNumber(visible.length, locale)} piece${visible.length === 1 ? '' : 's'}`}
           {nearbyLocation ? <> · {t(locale, 'في نطاق 25 كم', 'Within 25 km')}</> : area !== 'all' && <> · {areaName(area)}</>}
         </p>
@@ -610,21 +623,30 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               );
             })}
           </ul>
-        ) : (
+        ) : catalog && !hasMore && (
           <div className="cc-empty">
             <p><b>{t(locale, 'لا توجد قطع تطابق اختياراتك.', 'No pieces match your choices.')}</b></p>
             <p>{t(locale, 'جرّب منطقة أو فئة أخرى، أو ارفع حد السعر.', 'Try another area or category, or raise the price limit.')}</p>
             <button type="button" className="cc-btn cc-btn-primary" onClick={() => { resetFilters(); writeArea('all'); }}>{t(locale, 'عرض كل القطع', 'Show everything')}</button>
           </div>
         )}
-        {visible.length > visibleProductLimit && (
+        {catalogError && hasMore && (
+          <p className="cc-data-message is-error" role="alert">
+            {t(locale, 'تعذر تحميل بقية النتائج.', 'Could not load the remaining results.')}
+            {' '}<button type="button" className="cc-chip-clear" onClick={retry}>{t(locale, 'إعادة المحاولة', 'Retry')}</button>
+          </p>
+        )}
+        {(visible.length > visibleProductLimit || (hasMore && !catalogError)) && (
           <div className="cc-load-more-wrap">
             <button
               type="button"
               className="cc-btn cc-btn-ghost cc-btn-dark"
+              disabled={loadingMore && visible.length <= visibleProductLimit}
               onClick={() => setProductPage({ key: productFilterKey, limit: visibleProductLimit + 20 })}
             >
-              {t(locale, 'عرض المزيد من القطع', 'Load more pieces')}
+              {loadingMore && visible.length <= visibleProductLimit
+                ? t(locale, 'جارٍ التحميل…', 'Loading…')
+                : t(locale, 'عرض المزيد من القطع', 'Load more pieces')}
             </button>
           </div>
         )}
@@ -673,11 +695,11 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                   <p className="cc-store-desc">{ar ? s.descriptionAr : s.descriptionEn}</p>
                   <p className="cc-store-addr"><MapPin size={14} aria-hidden="true" />{address}</p>
                   {nearbyLocation && storeDistances.has(s.id) && <p className="cc-store-distance">{t(locale, `على بُعد ${nf.format(Math.round(storeDistances.get(s.id)! * 10) / 10)} كم`, `${formatNumber(Math.round(storeDistances.get(s.id)! * 10) / 10, locale)} km away`)}</p>}
-                  <p className="cc-store-count">{n > 0
+                  {!hasMore && <p className="cc-store-count">{n > 0
                     ? t(locale, `${nf.format(n)} من نتائجك`, `${formatNumber(n, locale)} of your results`)
                     : isDemo
                       ? t(locale, 'محل في المنطقة', 'Store in this area')
-                      : t(locale, `${nf.format(s.products)} قطعة منشورة`, `${formatNumber(s.products, locale)} published pieces`)}</p>
+                      : t(locale, `${nf.format(s.products)} قطعة منشورة`, `${formatNumber(s.products, locale)} published pieces`)}</p>}
                   <div className="cc-store-actions">
                     <a href={`/${locale}/stores/${s.slug}`}>{t(locale, 'عرض المحل', 'View store')}<GoIcon locale={locale} size={15} /></a>
                     <a href={s.locationUrl || `https://maps.google.com/?q=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer">

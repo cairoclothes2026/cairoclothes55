@@ -14,20 +14,13 @@ const storeFields = 'id,slug,name_ar,name_en,description_ar,description_en,area_
 const productFields = 'id,store_id,name_ar,name_en,description_ar,description_en,category,piece_type,colors,pattern,fabric,price_egp,discount_percent,sizes,images,available,updated_at';
 const couponFields = 'id,store_id,product_id,title_ar,title_en,description_ar,description_en,code,discount_percent';
 
-function assemble(areaRows: AreaRow[], storeRows: StoreRow[], productRows: ProductRow[], coupons: CouponRow[]): CatalogData {
-  const areas = areaRows.map((area) => ({ id: area.id, ar: area.name_ar, en: area.name_en }));
-
-  // Exclude fictional demo seed records
-  storeRows = filterDemoStores(storeRows);
-  const survivingStoreIds = new Set(storeRows.map((s) => s.id));
+function mapProducts(productRows: ProductRow[], coupons: CouponRow[], storeAreas: Map<string, string>) {
   productRows = filterDemoProducts(productRows);
   const productStores = new Map(productRows.map((product) => [product.id, product.store_id]));
-  coupons = filterDemoCoupons(coupons, survivingStoreIds, productStores);
+  coupons = filterDemoCoupons(coupons, new Set(storeAreas.keys()), productStores);
 
   const productOffers = new Map(coupons.filter((coupon) => coupon.product_id).map((coupon) => [coupon.product_id, Number(coupon.discount_percent)]));
-  const storesById = new Map(storeRows.map((row) => [row.id, row]));
   const products: Product[] = productRows.map((product) => {
-    const store = storesById.get(product.store_id);
     return {
       id: product.id,
       ar: product.name_ar,
@@ -42,7 +35,7 @@ function assemble(areaRows: AreaRow[], storeRows: StoreRow[], productRows: Produ
       price: Number(product.price_egp),
       discountPercent: Number(product.discount_percent ?? 0),
       storeId: product.store_id,
-      areaId: store?.area_id ?? '',
+      areaId: storeAreas.get(product.store_id) ?? '',
       color: '#FCE2D3',
       updatedAt: product.updated_at,
       image: product.images?.[0] ?? undefined,
@@ -51,13 +44,24 @@ function assemble(areaRows: AreaRow[], storeRows: StoreRow[], productRows: Produ
       offer: productOffers.get(product.id),
     };
   }).filter((product) => product.areaId);
+  return { products, coupons };
+}
 
+function inventory(products: Product[]) {
   const storeInventory = new Map<string, { count: number; image?: string }>();
   for (const product of products) {
     const existing = storeInventory.get(product.storeId);
     if (existing) existing.count++;
     else storeInventory.set(product.storeId, { count: 1, image: product.image });
   }
+  return storeInventory;
+}
+
+function assemble(areaRows: AreaRow[], storeRows: StoreRow[], productRows: ProductRow[], couponRows: CouponRow[]): CatalogData {
+  const areas = areaRows.map((area) => ({ id: area.id, ar: area.name_ar, en: area.name_en }));
+  storeRows = filterDemoStores(storeRows);
+  const { products, coupons } = mapProducts(productRows, couponRows, new Map(storeRows.map((s) => [s.id, s.area_id])));
+  const storeInventory = inventory(products);
   const firstCoupon = new Map<string, CouponRow>();
   for (const coupon of coupons) {
     if (!firstCoupon.has(coupon.store_id)) firstCoupon.set(coupon.store_id, coupon);
@@ -113,14 +117,69 @@ async function readPages<T>(fetchPage: (offset: number, end: number, first: bool
   return rows;
 }
 
-export async function readCatalog(db: SupabaseClient): Promise<CatalogData> {
-  const [areas, stores, products, coupons] = await Promise.all([
+export function logCatalogFailure(operation: 'coupons' | 'catalog' | 'product' | 'next page', error: unknown) {
+  // Database messages can contain URLs, parameters or identifiers.
+  console.warn('[catalog]', operation, error instanceof TypeError ? 'TypeError' : error instanceof Error ? 'Error' : 'Unknown');
+}
+
+async function readCoupons(db: SupabaseClient, productIds?: string[], signal?: AbortSignal) {
+  if (productIds?.length === 0) return [];
+  return readPages<CouponRow>((a, b, first) => {
+    const query = db.from('coupons').select(couponFields, first ? { count: 'exact' } : {}).eq('active', true).order('id').range(a, b);
+    if (productIds) query.in('product_id', productIds);
+    if (signal) query.abortSignal(signal);
+    return query;
+  }).catch((error: unknown) => {
+    if (!signal?.aborted) logCatalogFailure('coupons', error);
+    return [];
+  });
+}
+
+const PAGE_SIZE = 40;
+
+async function readProductPage(db: SupabaseClient, cursor?: CatalogData['nextPage'], signal?: AbortSignal) {
+  const query = db.from('products').select(`${productFields},created_at`).eq('active', true)
+    .order('created_at', { ascending: false }).order('id').limit(PAGE_SIZE + 1);
+  if (cursor) query.or(`created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.gt.${cursor.id})`);
+  if (signal) query.abortSignal(signal);
+  const { data, error } = await query;
+  if (error) throw new Error('products_unavailable');
+  const rows = data.slice(0, PAGE_SIZE);
+  // Advance by raw rows, even when an entire page consists of excluded demo records.
+  const last = rows[PAGE_SIZE - 1];
+  const nextPage = data.length > PAGE_SIZE ? { createdAt: last.created_at, id: last.id } : undefined;
+  const coupons = await readCoupons(db, rows.map((row) => row.id), signal);
+  return { rows, coupons, nextPage };
+}
+
+export async function readMoreProducts(db: SupabaseClient, catalog: CatalogData, signal: AbortSignal): Promise<CatalogData> {
+  if (!catalog.nextPage) return catalog;
+  const { rows, coupons, nextPage } = await readProductPage(db, catalog.nextPage, signal);
+  const storeAreas = new Map(catalog.stores.map((store) => [store.id, store.areaId]));
+  const page = mapProducts(rows, coupons, storeAreas);
+  const loaded = new Set(catalog.products.map((product) => product.id));
+  const additions = page.products.filter((product) => !loaded.has(product.id));
+  const addedInventory = inventory(additions);
+  const stores = catalog.stores.map((store) => {
+    const added = addedInventory.get(store.id);
+    if (!added) return store;
+    return { ...store, products: store.products + added.count, image: store.products ? store.image : added.image ?? store.image };
+  });
+  return { ...catalog, stores, products: [...catalog.products, ...additions], nextPage };
+}
+
+export async function readCatalog(db: SupabaseClient, mode: 'all' | 'discovery' = 'all'): Promise<CatalogData> {
+  const [areas, stores, page] = await Promise.all([
     readPages<AreaRow>((a, b, first) => db.from('areas').select(areaFields, first ? { count: 'exact' } : {}).eq('active', true).order('name_en').order('id').range(a, b)),
     readPages<StoreRow>((a, b, first) => db.from('stores').select(storeFields, first ? { count: 'exact' } : {}).eq('status', 'active').order('name_en').order('id').range(a, b)),
-    readPages<ProductRow>((a, b, first) => db.from('products').select(productFields, first ? { count: 'exact' } : {}).eq('active', true).order('created_at', { ascending: false }).order('id').range(a, b)),
-    readPages<CouponRow>((a, b, first) => db.from('coupons').select(couponFields, first ? { count: 'exact' } : {}).eq('active', true).order('id').range(a, b)).catch(() => []),
+    mode === 'discovery' ? readProductPage(db) : Promise.all([
+      readPages<ProductRow>((a, b, first) => db.from('products').select(productFields, first ? { count: 'exact' } : {}).eq('active', true).order('created_at', { ascending: false }).order('id').range(a, b)),
+      readCoupons(db),
+    ]).then(([rows, coupons]) => ({ rows, coupons, nextPage: undefined })),
   ]);
-  return assemble(areas, stores, products, coupons);
+  const catalog = assemble(areas, stores, page.rows, page.coupons);
+  if (page.nextPage) catalog.nextPage = page.nextPage;
+  return catalog;
 }
 
 export async function readProduct(db: SupabaseClient, id: string): Promise<CatalogData> {
