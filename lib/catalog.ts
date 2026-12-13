@@ -3,7 +3,7 @@ export type Area = { id: string; ar: string; en: string };
 export type StoreOffer = { titleAr: string; titleEn: string; descriptionAr: string; descriptionEn: string; code: string; discountPercent: number };
 export type Store = { id: string; slug: string; ar: string; en: string; areaId: string; addressAr: string; addressEn: string; locationUrl?: string; products: number; image: string; descriptionAr: string; descriptionEn: string; offer?: StoreOffer; whatsapp?: string; phone?: string; latitude?: number; longitude?: number; openingHoursSpecification?: unknown };
 export type Product = { updatedAt?: string; piece_type?: string; colors?: string[]; pattern?: string; fabric?: string; id: string; ar: string; en: string; descriptionAr?: string; descriptionEn?: string; category: 'women'|'men'|'kids'; price: number; discountPercent?: number; storeId: string; areaId: string; color: string; image: string; sizes: string[]; available: boolean; offer?: number };
-export type CatalogData = { areas: Area[]; stores: Store[]; products: Product[]; source: 'demo' | 'database' };
+export type CatalogData = { areas: Area[]; stores: Store[]; products: Product[]; source: 'demo' | 'database'; nextPage?: { createdAt: string; id: string } };
 export const areas: Area[] = [
  {id:'nasr-city',ar:'مدينة نصر',en:'Nasr City'},{id:'new-cairo',ar:'التجمع',en:'New Cairo'},{id:'heliopolis',ar:'مصر الجديدة',en:'Heliopolis'},{id:'maadi',ar:'المعادي',en:'Maadi'},{id:'mohandessin',ar:'المهندسين',en:'Mohandessin'},{id:'zamalek',ar:'الزمالك',en:'Zamalek'},{id:'downtown',ar:'وسط البلد',en:'Downtown'},{id:'6-october',ar:'6 أكتوبر',en:'6th of October'},{id:'giza',ar:'الهرم',en:'Haram'}
 ];
