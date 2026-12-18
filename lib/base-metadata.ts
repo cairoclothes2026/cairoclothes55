@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { SITE_ORIGIN } from '@/lib/site-seo';
 
-const siteIcon = '/cairo-clothes-mark.png';
+// Permanent URL for the shirt mark. Keep the previous URL available for existing clients.
+const siteIcon = '/cairo-clothes-shirt.png';
 
 export function baseMetadata(): Metadata {
   return {
@@ -12,7 +13,7 @@ export function baseMetadata(): Metadata {
     },
     description: 'Discover local fashion, compare pieces, and find your store.',
     applicationName: 'CAIRO CLOTHES',
-    icons: { icon: { url: siteIcon, type: 'image/png' }, apple: siteIcon },
+    icons: { icon: { url: siteIcon, type: 'image/png', sizes: '384x384' }, apple: siteIcon },
     openGraph: {
       type: 'website',
       siteName: 'CAIRO CLOTHES',

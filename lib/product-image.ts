@@ -39,27 +39,34 @@ export async function compressProductImage(file: File): Promise<File> {
     throw new Error('invalid_image');
   }
 
+  const canvas = document.createElement('canvas');
   try {
     const scale = Math.min(1, productImageMaxDimension / Math.max(bitmap.width, bitmap.height));
     const width = Math.max(1, Math.round(bitmap.width * scale));
     const height = Math.max(1, Math.round(bitmap.height * scale));
-    const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    const context = canvas.getContext('2d');
-    if (!context) return file;
-    context.drawImage(bitmap, 0, 0, width, height);
+    try {
+      const context = canvas.getContext('2d');
+      if (!context) return file;
+      if (scale < 1) context.imageSmoothingQuality = 'high';
+      context.drawImage(bitmap, 0, 0, width, height);
+    } finally {
+      // The phone camera's decoded bitmap can dwarf the resized canvas.
+      // Release it before waiting for any WebP encodes.
+      bitmap.close();
+    }
 
+    let smallest: Blob = file;
     for (const quality of [0.82, 0.72, 0.62, 0.52]) {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
-      if (!blob || blob.type !== 'image/webp') return file;
-      if (blob.size <= productImageTargetBytes || quality === 0.52) {
-        if (blob.size >= file.size) return file;
-        return new File([blob], `${file.name.replace(/\.[^.]+$/, '')}.webp`, { type: 'image/webp', lastModified: file.lastModified });
-      }
+      if (!blob?.size || blob.type !== 'image/webp') break;
+      if (blob.size < smallest.size) smallest = blob;
+      if (smallest.size <= productImageTargetBytes) break;
     }
-    return file;
+    if (smallest === file) return file;
+    return new File([smallest], `${file.name.replace(/\.[^.]+$/, '')}.webp`, { type: 'image/webp', lastModified: file.lastModified });
   } finally {
-    bitmap.close();
+    canvas.width = canvas.height = 0;
   }
 }

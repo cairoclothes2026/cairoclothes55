@@ -1,18 +1,21 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CatalogData, Product, Store } from './catalog';
-import { sharedStoreContact } from './whatsapp';
+import { whatsappNumber, storeContactNumber } from './whatsapp';
 import { parseMapLocation } from './map-location';
 import { filterDemoStores, filterDemoProducts, filterDemoCoupons } from './demo-filter';
 
 type AreaRow = { id: string; name_ar: string; name_en: string };
 type StoreRow = { id: string; slug: string; name_ar: string; name_en: string; description_ar: string | null; description_en: string | null; area_id: string; address_ar: string; address_en: string; location_url: string | null; whatsapp: string | null; phone: string | null; latitude: number | null; longitude: number | null };
-type ProductRow = { updated_at: string; piece_type: string | null; colors: string[]; pattern: string | null; fabric: string | null; id: string; store_id: string; name_ar: string; name_en: string; description_ar: string | null; description_en: string | null; category: Product['category']; price_egp: number | string; discount_percent: number | string; sizes: string[]; images: string[]; available: boolean };
-type CouponRow = { id: string; store_id: string; product_id: string | null; title_ar: string; title_en: string; description_ar: string | null; description_en: string | null; code: string; discount_percent: number | string };
+type ProductRow = { updated_at?: string; piece_type: string | null; colors: string[]; pattern: string | null; fabric: string | null; id: string; store_id: string; name_ar: string; name_en: string; description_ar?: string | null; description_en?: string | null; category: Product['category']; price_egp: number | string; discount_percent: number | string; sizes: string[]; images: string[]; available: boolean };
+type CouponRow = { id: string; store_id: string; product_id: string | null; title_ar?: string; title_en?: string; description_ar?: string | null; description_en?: string | null; code?: string; discount_percent: number | string };
 
 const areaFields = 'id,name_ar,name_en';
 const storeFields = 'id,slug,name_ar,name_en,description_ar,description_en,area_id,address_ar,address_en,location_url,phone,whatsapp,latitude,longitude';
-const productFields = 'id,store_id,name_ar,name_en,description_ar,description_en,category,piece_type,colors,pattern,fabric,price_egp,discount_percent,sizes,images,available,updated_at';
-const couponFields = 'id,store_id,product_id,title_ar,title_en,description_ar,description_en,code,discount_percent';
+// Discovery searches names and garment attributes. Copy and coupon codes belong on detail pages.
+const cardFields = 'id,store_id,name_ar,name_en,category,piece_type,colors,pattern,fabric,price_egp,discount_percent,sizes,images,available';
+const productFields = `${cardFields},description_ar,description_en,updated_at`;
+const badgeFields = 'id,store_id,product_id,discount_percent';
+const couponFields = `${badgeFields},title_ar,title_en,description_ar,description_en,code`;
 
 function mapProducts(productRows: ProductRow[], coupons: CouponRow[], storeAreas: Map<string, string>) {
   productRows = filterDemoProducts(productRows);
@@ -36,7 +39,7 @@ function mapProducts(productRows: ProductRow[], coupons: CouponRow[], storeAreas
       discountPercent: Number(product.discount_percent ?? 0),
       storeId: product.store_id,
       areaId: storeAreas.get(product.store_id) ?? '',
-      color: '#FCE2D3',
+      color: '#F7F3E6',
       updatedAt: product.updated_at,
       image: product.images?.[0] ?? undefined,
       sizes: product.sizes ?? [],
@@ -68,11 +71,11 @@ function assemble(areaRows: AreaRow[], storeRows: StoreRow[], productRows: Produ
   }
   const stores: Store[] = storeRows.map((store) => {
     const storeProducts = storeInventory.get(store.id);
-    const contact = sharedStoreContact(store);
+    const digits = whatsappNumber(store.whatsapp ?? '');
     const sampleCoupon = firstCoupon.get(store.id);
-    const offer = sampleCoupon ? {
-      titleAr: sampleCoupon.title_ar,
-      titleEn: sampleCoupon.title_en,
+    const offer = sampleCoupon?.code != null ? {
+      titleAr: sampleCoupon.title_ar ?? '',
+      titleEn: sampleCoupon.title_en ?? '',
       descriptionAr: sampleCoupon.description_ar ?? '',
       descriptionEn: sampleCoupon.description_en ?? '',
       code: sampleCoupon.code,
@@ -89,8 +92,8 @@ function assemble(areaRows: AreaRow[], storeRows: StoreRow[], productRows: Produ
       locationUrl: parseMapLocation(store.location_url) || undefined,
       latitude: store.latitude ?? undefined,
       longitude: store.longitude ?? undefined,
-      whatsapp: contact,
-      phone: contact ?? store.phone ?? undefined,
+      whatsapp: digits ? '+' + digits : undefined,
+      phone: storeContactNumber(store.phone ?? '') || undefined,
       products: storeProducts?.count ?? 0,
       image: storeProducts?.image ?? '/images/store-placeholder.svg',
       descriptionAr: store.description_ar ?? '',
@@ -104,12 +107,18 @@ function assemble(areaRows: AreaRow[], storeRows: StoreRow[], productRows: Produ
 
 type Page<T> = { data: T[] | null; error: { message: string } | null; count: number | null };
 
-async function readPages<T>(fetchPage: (offset: number, end: number, first: boolean) => PromiseLike<Page<T>>) {
+type PageQuery<T> = PromiseLike<Page<T>> & { abortSignal(signal: AbortSignal): unknown };
+
+async function readPages<T>(fetchPage: (offset: number, end: number, first: boolean) => PageQuery<T>, signal?: AbortSignal) {
   const rows: T[] = [];
   let total = Infinity;
   while (rows.length < total) {
-    const page = await fetchPage(rows.length, rows.length + 499, rows.length === 0);
-    if (page.error) throw new Error(page.error.message);
+    signal?.throwIfAborted();
+    const query = fetchPage(rows.length, rows.length + 499, rows.length === 0);
+    if (signal) query.abortSignal(signal);
+    const page = await query;
+    signal?.throwIfAborted();
+    if (page.error) throw new Error('catalog_unavailable');
     if (!page.data?.length) break;
     if (page.count !== null) total = page.count;
     rows.push(...page.data);
@@ -122,15 +131,19 @@ export function logCatalogFailure(operation: 'coupons' | 'catalog' | 'product' |
   console.warn('[catalog]', operation, error instanceof TypeError ? 'TypeError' : error instanceof Error ? 'Error' : 'Unknown');
 }
 
-async function readCoupons(db: SupabaseClient, productIds?: string[], signal?: AbortSignal) {
-  if (productIds?.length === 0) return [];
+async function readCoupons(db: SupabaseClient, filter: { productIds?: string[]; storeId?: string } = {}, signal?: AbortSignal) {
+  if (filter.productIds?.length === 0) return [];
   return readPages<CouponRow>((a, b, first) => {
-    const query = db.from('coupons').select(couponFields, first ? { count: 'exact' } : {}).eq('active', true).order('id').range(a, b);
-    if (productIds) query.in('product_id', productIds);
-    if (signal) query.abortSignal(signal);
+    const options = first ? { count: 'exact' as const } : {};
+    const table = db.from('coupons');
+    const query = (filter.productIds ? table.select(badgeFields, options) : table.select(couponFields, options))
+      .eq('active', true).order('id').range(a, b);
+    if (filter.productIds) query.in('product_id', filter.productIds);
+    if (filter.storeId) query.eq('store_id', filter.storeId);
     return query;
-  }).catch((error: unknown) => {
-    if (!signal?.aborted) logCatalogFailure('coupons', error);
+  }, signal).catch((error: unknown) => {
+    signal?.throwIfAborted();
+    logCatalogFailure('coupons', error);
     return [];
   });
 }
@@ -138,17 +151,19 @@ async function readCoupons(db: SupabaseClient, productIds?: string[], signal?: A
 const PAGE_SIZE = 40;
 
 async function readProductPage(db: SupabaseClient, cursor?: CatalogData['nextPage'], signal?: AbortSignal) {
-  const query = db.from('products').select(`${productFields},created_at`).eq('active', true)
+  signal?.throwIfAborted();
+  const query = db.from('products').select(`${cardFields},created_at`).eq('active', true)
     .order('created_at', { ascending: false }).order('id').limit(PAGE_SIZE + 1);
   if (cursor) query.or(`created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.gt.${cursor.id})`);
   if (signal) query.abortSignal(signal);
   const { data, error } = await query;
+  signal?.throwIfAborted();
   if (error) throw new Error('products_unavailable');
   const rows = data.slice(0, PAGE_SIZE);
   // Advance by raw rows, even when an entire page consists of excluded demo records.
   const last = rows[PAGE_SIZE - 1];
   const nextPage = data.length > PAGE_SIZE ? { createdAt: last.created_at, id: last.id } : undefined;
-  const coupons = await readCoupons(db, rows.map((row) => row.id), signal);
+  const coupons = await readCoupons(db, { productIds: rows.map((row) => row.id) }, signal);
   return { rows, coupons, nextPage };
 }
 
@@ -168,18 +183,46 @@ export async function readMoreProducts(db: SupabaseClient, catalog: CatalogData,
   return { ...catalog, stores, products: [...catalog.products, ...additions], nextPage };
 }
 
-export async function readCatalog(db: SupabaseClient, mode: 'all' | 'discovery' = 'all'): Promise<CatalogData> {
+function readProducts(db: SupabaseClient, filter: { storeId?: string; category?: Product['category'] }, signal?: AbortSignal) {
+  return readPages<ProductRow>((a, b, first) => {
+    const options = first ? { count: 'exact' as const } : {};
+    const table = db.from('products');
+    const query = (filter.category ? table.select(cardFields, options) : table.select(productFields, options))
+      .eq('active', true).order('created_at', { ascending: false }).order('id').range(a, b);
+    if (filter.category) query.eq('category', filter.category);
+    if (filter.storeId) query.eq('store_id', filter.storeId);
+    return query;
+  }, signal);
+}
+
+export async function readCatalog(db: SupabaseClient, mode: 'all' | 'discovery' | Product['category'] = 'all', signal?: AbortSignal): Promise<CatalogData> {
+  const category = mode === 'all' || mode === 'discovery' ? undefined : mode;
   const [areas, stores, page] = await Promise.all([
-    readPages<AreaRow>((a, b, first) => db.from('areas').select(areaFields, first ? { count: 'exact' } : {}).eq('active', true).order('name_en').order('id').range(a, b)),
-    readPages<StoreRow>((a, b, first) => db.from('stores').select(storeFields, first ? { count: 'exact' } : {}).eq('status', 'active').order('name_en').order('id').range(a, b)),
-    mode === 'discovery' ? readProductPage(db) : Promise.all([
-      readPages<ProductRow>((a, b, first) => db.from('products').select(productFields, first ? { count: 'exact' } : {}).eq('active', true).order('created_at', { ascending: false }).order('id').range(a, b)),
-      readCoupons(db),
+    readPages<AreaRow>((a, b, first) => db.from('areas').select(areaFields, first ? { count: 'exact' } : {}).eq('active', true).order('name_en').order('id').range(a, b), signal),
+    readPages<StoreRow>((a, b, first) => db.from('stores').select(storeFields, first ? { count: 'exact' } : {}).eq('status', 'active').order('name_en').order('id').range(a, b), signal),
+    mode === 'discovery' ? readProductPage(db, undefined, signal) : Promise.all([
+      readProducts(db, { category }, signal),
+      category ? [] : readCoupons(db, {}, signal),
     ]).then(([rows, coupons]) => ({ rows, coupons, nextPage: undefined })),
   ]);
   const catalog = assemble(areas, stores, page.rows, page.coupons);
   if (page.nextPage) catalog.nextPage = page.nextPage;
   return catalog;
+}
+
+/** A store page never needs another shop's products, coupon descriptions or contact details. */
+export async function readStore(db: SupabaseClient, slug: string): Promise<CatalogData> {
+  const store = await db.from('stores').select(storeFields).eq('slug', slug).eq('status', 'active').maybeSingle<StoreRow>();
+  if (store.error) throw new Error('store_unavailable');
+  if (!store.data || !filterDemoStores([store.data]).length) return assemble([], [], [], []);
+  const filter = { storeId: store.data.id };
+  const [area, products, coupons] = await Promise.all([
+    db.from('areas').select(areaFields).eq('id', store.data.area_id).eq('active', true).maybeSingle<AreaRow>(),
+    readProducts(db, filter),
+    readCoupons(db, filter),
+  ]);
+  if (area.error) throw new Error('area_unavailable');
+  return assemble(area.data ? [area.data] : [], [store.data], products, coupons);
 }
 
 export async function readProduct(db: SupabaseClient, id: string): Promise<CatalogData> {
