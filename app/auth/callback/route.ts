@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { recoveryCookie, recoveryPath, recoverySession } from '@/lib/recovery-session';
+import { isAuthRateLimit } from '@/lib/auth-feedback';
 import { SOCIAL_AUTH_PROVIDERS } from '@/lib/auth-providers';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
 
 export async function GET(request: NextRequest) {
-  const code = request.nextUrl.searchParams.get('code');
-  const requestedPath = request.nextUrl.searchParams.get('next');
+  const query = request.nextUrl.searchParams;
+  const code = query.getAll('code').length === 1 && !query.has('error') && !query.has('error_code') ? query.get('code') : null;
+  const requestedPath = query.getAll('next').length === 1 ? query.get('next') : null;
   const allowedPaths = new Set([
     '/ar/join-store', '/en/join-store', '/ar/admin', '/en/admin',
     '/ar/store-dashboard', '/en/store-dashboard', '/ar/account', '/en/account',
@@ -12,11 +15,13 @@ export async function GET(request: NextRequest) {
     '/ar/auth/continue', '/en/auth/continue',
   ]);
   let safePath = '/ar/login';
-  if (requestedPath) {
+  if (requestedPath?.startsWith('/') && !requestedPath.startsWith('//') && !requestedPath.includes('\\')) {
     try {
       const requested = new URL(requestedPath, request.nextUrl.origin);
       const isContinue = requested.pathname === '/ar/auth/continue' || requested.pathname === '/en/auth/continue';
-      const validContinueParams = [...requested.searchParams.keys()].every((key) => ['emailOtp', 'googleOtp', 'accountType', 'legalIntent'].includes(key));
+      const validContinueParams = [...requested.searchParams.keys()].every((key) =>
+        ['emailOtp', 'googleOtp', 'accountType', 'legalIntent'].includes(key) && requested.searchParams.getAll(key).length === 1,
+      ) && !(requested.searchParams.has('emailOtp') && requested.searchParams.has('googleOtp'));
       const validAccountType = !requested.searchParams.has('accountType') || ['customer', 'merchant'].includes(requested.searchParams.get('accountType') ?? '');
       const validGoogleOtp = !requested.searchParams.has('googleOtp') || requested.searchParams.get('googleOtp') === '1';
       const otpProvider = requested.searchParams.get('emailOtp');
@@ -36,23 +41,36 @@ export async function GET(request: NextRequest) {
   }
   // External returns open in Arabic. Scope the recovery cookie to the final page.
   safePath = safePath.replace(/^\/en\//, '/ar/');
-  const destination = new URL(safePath, request.url);
+  const destination = new URL(safePath, request.nextUrl.origin);
+  const redirect = () => NextResponse.redirect(destination, {
+    headers: { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' },
+  });
 
-  if (code) {
-    const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      const response = NextResponse.redirect(destination);
-      if (safePath.endsWith('/reset-password') && 'redirectType' in data && data.redirectType === 'recovery' && data.user) {
-        response.cookies.set('cc-recovery-account', data.user.id, {
-          httpOnly: true, secure: request.nextUrl.protocol === 'https:', sameSite: 'lax',
-          path: safePath, maxAge: 600,
-        });
+  try {
+    if (code) {
+      const supabase = await createSupabaseServerClient();
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+      if (error) throw error;
+      if (safePath !== recoveryPath) return redirect();
+      if ('redirectType' in data && data.redirectType === 'recovery' && data.user && data.session) {
+        const session = await recoverySession(supabase.auth, data.user.id, data.session.access_token);
+        if (session) {
+          const response = redirect();
+          response.cookies.set(recoveryCookie, session, {
+            httpOnly: true, secure: destination.protocol === 'https:', sameSite: 'lax',
+            path: recoveryPath, maxAge: 600,
+          });
+          return response;
+        }
       }
-      return response;
+    }
+  } catch (error) {
+    if (isAuthRateLimit(error) && safePath === recoveryPath) {
+      destination.searchParams.set('auth', 'limited');
+      return redirect();
     }
   }
 
   destination.searchParams.set('auth', 'error');
-  return NextResponse.redirect(destination);
+  return redirect();
 }
