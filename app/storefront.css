@@ -6,11 +6,11 @@
   }
 }
 html body:has(.persistent-brand),html body .cc-home {
-  background-color: var(--cream);
+  background-color: var(--paper);
 }
 html body .persistent-brand,html body .cc-home .cc-header,html body .cc-home .cc-mobile-toolbar,html body .cc-home .cc-mobile-tabbar,html body .persistent-dock,html body .cc-legal-site-footer,html body .cc-home .cc-footer {
   background: var(--green) !important;
-  color: var(--cream);
+  color: var(--paper);
   border-color: var(--green);
 }
 html body .persistent-brand {
@@ -27,18 +27,18 @@ html body :is(.persistent-brand,.cc-header,.cc-mobile-brand) a:has(.wordmark-pla
   opacity: .9;
 }
 html body .cc-header .cc-nav :is(a,button):not(.cc-dashboard-link):not(.cc-btn-primary):not(.cc-signup-attention) {
-  color: var(--cream);
+  color: var(--paper);
   border-color: currentColor;
   background: transparent;
 }
 html body :is(.cc-home .cc-mobile-tabbar,.persistent-dock) {
   border-radius: 0;
   border-top: 1px solid var(--green);
-  box-shadow: 0 -3px 12px rgba(11,61,50,.1);
+  box-shadow: 0 -3px 12px rgba(37,36,34,.1);
 }
 html body :is(.cc-home .cc-mobile-tabbar,.persistent-dock)>:is(a,button) {
   border: 1px solid transparent !important;
-  color: var(--cream) !important;
+  color: var(--paper) !important;
   background: transparent !important;
   box-shadow: none !important;
   border-radius: 8px;
@@ -56,7 +56,7 @@ html body :is(.cc-home .cc-mobile-tabbar,.persistent-dock)>:is(a,button):is(:hov
   outline-color: currentColor;
 }
 html body .cc-legal-site-footer :is(h2,p,nav,a) {
-  color: var(--cream);
+  color: var(--paper);
   border-color: var(--stone);
   background: transparent;
 }
@@ -74,11 +74,11 @@ html body .cc-legal-site-footer a:hover {
 :root {
   --cc-shell-green: var(--green);
   --cc-shell-accent: var(--orange);
-  --cc-shell-base: var(--cream);
+  --cc-shell-base: var(--paper);
   --cc-bottom: calc(58px + env(safe-area-inset-bottom,0px));
 }
 html body {
-  background: var(--cream);
+  background: var(--paper);
   color: var(--green);
 }
 html body .persistent-brand,html body .cc-home .cc-header {
@@ -105,7 +105,7 @@ html body .cc-header .cc-brand :is(.brand-signature,.brand-signature-art) {
   max-width: 100%;
 }
 html body .cc-header .cc-nav .cc-auth-login {
-  color: var(--cream);
+  color: var(--paper);
   border: 1px solid var(--cream);
   background: transparent;
 }
@@ -119,7 +119,7 @@ html body .cc-header .cc-nav .cc-auth-login {
 .cc-site-tools>a {
   box-sizing: border-box;
   padding: 6px 13px;
-  color: var(--cream);
+  color: var(--paper);
   background: transparent;
   border: 1px solid currentColor;
   border-radius: 10px;
@@ -153,7 +153,7 @@ body:has(.cc-site-tools) :is(.cc-legal-header,.cc-legal-footer,.onboarding-foote
   display: none !important;
 }
 body:has(.cc-site-tools) :is(.cc-legal-page,.onboarding-page,.directory,.cc-category-page,.store-page,.online-market,.cc-location-page) {
-  background: var(--cream) !important;
+  background: var(--paper) !important;
   color: var(--green);
   min-height: 55svh;
 }
@@ -258,7 +258,7 @@ html body .cc-home .cc-compare {
     height: 60px;
     gap: clamp(3px,1vw,8px);
     background: var(--green) !important;
-    color: var(--cream);
+    color: var(--paper);
     padding: 10px 14px;
     border-bottom: 0;
   }
@@ -272,7 +272,7 @@ html body .cc-home .cc-compare {
     display: inline-flex;
     gap: 5px;
     margin-right: auto;
-    border-color: rgba(247, 243, 230, 0.322);
+    border-color: rgba(255, 252, 242, 0.322);
     border-radius: 999px;
     min-width: 0;
   }
@@ -314,8 +314,11 @@ html body :is(.cc-legal-document,.cc-about,.cc-legal-document section,.cc-about 
   box-shadow: none;
 }
 html body :is(.directory-card,.simple-product,.online-card,.cc-category-page .cc-product-card,.cc-home .cc-card,.cc-home .cc-mobile-categories button,.cc-store-card,.cc-mobile-store-card,.account-saved-list li,.onboarding-step,.admin-review-card,.cc-location-page section>ul>li) {
-  background: rgba(11,61,50,.055);
+  background: var(--cream);
   border-radius: 15px;
+}
+html body :is(.cc-home[lang] .cc-card,.simple-product,.cc-category-page .cc-product-card) {
+  background: var(--paper);
 }
 html body :is(.cc-legal-document,.onboarding-card,.cc-about) {
   width: min(100% - 32px,49rem);
@@ -341,7 +344,7 @@ html body :is(.cc-legal-document,.onboarding-card,.cc-about,.directory,.cc-categ
   gap: 9px;
   padding: 18px clamp(17px,4vw,32px) 4px;
   background: var(--green);
-  color: var(--cream);
+  color: var(--paper);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.6;
@@ -359,7 +362,7 @@ html body :is(.cc-legal-document,.onboarding-card,.cc-about,.directory,.cc-categ
 html body :is(.cc-legal-document,.onboarding-card,.cc-about,.directory,.cc-category-page,.cc-location-page,.online-market,.online-wrap,.customer-account-details)>h1 {
   position: relative;
   background: var(--green);
-  color: var(--cream);
+  color: var(--paper);
   border-radius: 19px;
   font-size: clamp(25px,4.2vw,38px);
   font-weight: 700;
@@ -443,7 +446,7 @@ html body :is(.cc-legal-document,.cc-about)>section>p {
   text-wrap: pretty;
 }
 html body .cc-contents {
-  background: rgba(11,61,50,.065);
+  background: rgba(37,36,34,.065);
   padding: 3px 16px;
   border-radius: 14px;
   margin: 19px 0 6px;
@@ -473,7 +476,7 @@ html body .cc-contents nav a {
 html body .cc-legal-links>a,html body .cc-about section>a {
   margin-block: 10px;
   color: var(--green);
-  background: rgba(11, 61, 50, 0.063);
+  background: rgba(37, 36, 34, 0.063);
   padding: 8px 14px;
   border-radius: 12px;
 }
@@ -483,7 +486,7 @@ html body .onboarding-card .account-type-choices {
 }
 html body .onboarding-card .account-type-choices button {
   border: 0;
-  background: rgba(11, 61, 50, 0.071);
+  background: rgba(37, 36, 34, 0.071);
   border-radius: 17px;
   align-items: center;
   align-content: center;
@@ -493,12 +496,12 @@ html body .onboarding-card .account-type-choices button {
   gap: 4px 12px;
 }
 html body .onboarding-card .account-type-choices button:last-child {
-  background: rgba(255, 107, 0, 0.106);
+  background: rgba(235, 94, 40, 0.106);
 }
 html body .onboarding-card .account-type-choices button svg {
   border-radius: 50%;
   background: var(--green);
-  color: var(--cream);
+  color: var(--paper);
   align-self: center;
 }
 html body .onboarding-card .account-type-choices button:last-child svg {
@@ -515,9 +518,9 @@ html body .account-type-choices button small {
   align-self: start;
 }
 html body .onboarding-card .account-social-buttons button,html body .legal-consent-control {
-  --cc-provider: rgba(11, 61, 50, 0.071);
+  --cc-provider: rgba(37, 36, 34, 0.071);
   border: 0;
-  background: rgba(11, 61, 50, 0.071);
+  background: rgba(37, 36, 34, 0.071);
   border-radius: 13px;
 }
 html body .onboarding-card :is(.onboarding-text-button,.account-register-prompt a[href]) {
@@ -527,10 +530,10 @@ html body .onboarding-card :is(.onboarding-text-button,.account-register-prompt 
 }
 html body .onboarding-card :is(.onboarding-form input:not([type=checkbox],[type=radio]),.onboarding-form select,textarea) {
   border: 0;
-  background-color: rgba(11, 61, 50, 0.063);
+  background-color: rgba(37, 36, 34, 0.063);
   min-height: 49px;
   border-radius: 12px;
-  box-shadow: inset 0 -2px 0 rgba(11, 61, 50, 0.239);
+  box-shadow: inset 0 -2px 0 rgba(37, 36, 34, 0.239);
 }
 html body .onboarding-card .onboarding-form :is(input,select,textarea):focus-visible {
   outline: 2px solid var(--green);
@@ -568,7 +571,7 @@ html body .onboarding-card .primary-btn:not(:disabled) {
   }
   html body .cc-site-tools>a.cc-site-places {
     display: inline-flex;
-    background: rgba(247, 243, 230, 0.071);
+    background: rgba(255, 252, 242, 0.071);
     border: 0;
     padding-inline: 12px;
   }
@@ -611,7 +614,7 @@ html body :is(footer.cc-footer,footer.cc-legal-site-footer) {
   border-top: 4px solid var(--orange);
   padding: 0;
   margin: 0;
-  color: var(--cream);
+  color: var(--paper);
 }
 html body .cc-site-foot {
   box-sizing: border-box;
@@ -619,7 +622,7 @@ html body .cc-site-foot {
   margin: auto;
   padding: clamp(24px,4vw,42px) clamp(18px,5vw,48px) 28px;
   text-align: start;
-  color: var(--cream);
+  color: var(--paper);
   font-size: 15px;
 }
 html body .cc-site-foot .cc-foot-head,html body .cc-site-foot .cc-foot-meta {
@@ -664,7 +667,7 @@ html body .cc-site-foot .cc-foot-cols h2 {
   font-size: 17px;
   line-height: 1.6;
   margin: 0 0 8px;
-  color: var(--cream);
+  color: var(--paper);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -678,7 +681,7 @@ html body .cc-site-foot .cc-foot-cols h2::before {
   flex: none;
 }
 html body .cc-site-foot a[href] {
-  color: var(--cream);
+  color: var(--paper);
   background: none;
   border: 0;
   border-radius: 8px;
@@ -701,7 +704,7 @@ html body .cc-site-foot p {
   font-size: 13px;
   margin: 10px 0 0;
   line-height: 1.8;
-  color: var(--cream);
+  color: var(--paper);
 }
 @media(max-width:640px) {
   html body .cc-site-foot .cc-foot-cols {
@@ -742,8 +745,8 @@ html body .cc-site-tools .cc-site-lang {
 }
 html body .cc-site-tools>a.cc-site-login,html body .cc-home .cc-header .cc-nav .cc-auth-login,html body .cc-home .cc-mobile-auth-link:not(.is-primary) {
   border: 0;
-  background: rgba(247, 243, 230, 0.082);
-  color: var(--cream);
+  background: rgba(255, 252, 242, 0.082);
+  color: var(--paper);
 }
 html body .cc-site-tools>a.cc-site-action {
   border: 0;
@@ -768,7 +771,7 @@ html body .cc-site-tools .cc-site-places {
   min-block-size: 34px;
 }
 html body .cc-site-foot .cc-foot-meta .cc-wordmark {
-  color: var(--cream);
+  color: var(--paper);
 }
 html body .cc-legal-document .cc-contents summary {
   border-radius: 9px;
@@ -800,7 +803,7 @@ html body :is(.cc-product-detail-info,.store-profile-body,.store-profile-body>di
 html body :is(.online-wrap,.store-profile-body,.cc-product-detail-info,.customer-account-details,.cc-legal-document) :is(.online-notice,.online-box,.onboarding-message:not(.error),.onboarding-step,.cc-legal-links,.account-saved-list li,.cc-product-store) {
   border: 0;
   border-radius: 14px;
-  background-color: rgba(11, 61, 50, 0.063);
+  background-color: rgba(37, 36, 34, 0.063);
 }
 html body .cc-legal-document .cc-legal-links {
   background: none;
@@ -808,15 +811,15 @@ html body .cc-legal-document .cc-legal-links {
 }
 html body :is(.cc-legal-page,.onboarding-page,.online-market,.directory,.cc-category-page,.cc-location-page,.store-page) :is(.cc-catalog-header,.store-page-header,.onboarding-header)>a:not(.brand) {
   border: 0;
-  background: rgba(11, 61, 50, 0.071);
+  background: rgba(37, 36, 34, 0.071);
   color: var(--green);
 }
 html body #page-more:popover-open {
   border: 0;
   border-radius: 14px;
-  box-shadow: 0 4px 24px rgba(11, 61, 50, 0.149);
+  box-shadow: 0 4px 24px rgba(37, 36, 34, 0.149);
   color: var(--green);
-  background: var(--cream);
+  background: var(--paper);
 }
 html body #page-more:popover-open a {
   border: none;
@@ -826,7 +829,7 @@ html body .cc-site-tools,.cc-site-foot {
   font-family: inherit;
 }
 html body .cc-legal-document section:target h2::before {
-  box-shadow: 0 0 0 4px rgba(255, 107, 0, 0.2);
+  box-shadow: 0 0 0 4px rgba(235, 94, 40, 0.2);
 }
 html body .onboarding-header:has(.account-sign-out) {
   justify-content: flex-end;
@@ -835,7 +838,7 @@ html body .onboarding-header:has(.account-sign-out) {
   border: 0;
 }
 html body .account-sign-out {
-  background: rgba(11, 61, 50, 0.071);
+  background: rgba(37, 36, 34, 0.071);
   color: var(--green);
   border: 0;
 }

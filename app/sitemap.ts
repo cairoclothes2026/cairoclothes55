@@ -1,6 +1,5 @@
 import type { MetadataRoute } from 'next';
 import { connection } from 'next/server';
-import { areas } from '@/lib/catalog';
 import { getPublicCatalog } from '@/lib/catalog-server';
 import { homePath } from '@/lib/home-path';
 import { absoluteSiteUrl, canIndexHome, canIndexSite, categoryLabels } from '@/lib/site-seo';
@@ -40,8 +39,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const category of Object.keys(categoryLabels)) {
     if (categories.has(category)) entries.push(entry(`/ar/${category}`));
   }
-  for (const area of areas) {
-    if (locations.has(area.id)) entries.push(entry(`/ar/locations/${area.id}`));
+  for (const area of catalog.areas) {
+    if (locations.has(area.id)) entries.push(entry(`/ar/locations/${encodeURIComponent(area.id)}`));
   }
   return entries;
 }
