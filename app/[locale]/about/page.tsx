@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Brand, SiteFooter } from '@/components/home/HomeSections';
 import { homePath } from '@/lib/home-path';
-import { absoluteSiteUrl, canIndexHome, localizedAlternates, SITE_ORIGIN } from '@/lib/site-seo';
+import { absoluteSiteUrl, canIndexHome, localizedAlternates } from '@/lib/site-seo';
 import '@/components/home/home.css';
 
 type PageProps = { params: Promise<{ locale: string }> };
@@ -37,9 +37,9 @@ export async function generateMetadata({ params }: PageProps) {
   return {
     title: { absolute: locale === 'ar' ? 'عن كايرو كلوثز | CAIRO CLOTHES' : text.title },
     description: text.summary,
-    alternates: SITE_ORIGIN ? { canonical: route, ...localizedAlternates('/ar/about', '/en/about') } : undefined,
+    alternates: localizedAlternates(locale, route),
     openGraph: { type: 'website' as const, siteName: 'CAIRO CLOTHES', title: text.title, description: text.summary, url: absoluteSiteUrl(route) },
-    robots: { index: canIndexHome(), follow: true },
+    robots: { index: locale === 'ar' && canIndexHome(), follow: true },
   };
 }
 
