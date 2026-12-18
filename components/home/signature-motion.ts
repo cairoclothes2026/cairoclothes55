@@ -22,7 +22,7 @@ const eraseStart = write + 1000;
 const launch = eraseStart + 5650;
 const contact = launch + 800;
 const cycle = contact + 1200;
-const dark = [11, 61, 50];
+const cream = [247, 243, 230];
 const orange = [255, 107, 0];
 const heights = [300.7, 275.6, 297.9];
 const hitX = 761 + 0.8 * 749.3;
@@ -131,7 +131,7 @@ function drawBall(ctx: CanvasRenderingContext2D, time: number) {
     diameter = blend(12, 22, t);
     orangeAmount = 1 - clamp((time - contact) / 150);
   }
-  const color = dark.map((channel, i) => Math.round(blend(channel, orange[i], orangeAmount)));
+  const color = cream.map((channel, i) => Math.round(blend(channel, orange[i], orangeAmount)));
   ctx.fillStyle = `rgb(${color.join(',')})`;
   ctx.beginPath();
   ctx.arc(x, y, diameter / 2, 0, Math.PI * 2);
@@ -172,7 +172,7 @@ export function createSignature(ctx: CanvasRenderingContext2D, [source, ...image
     } else if (time < launch) {
       const tip = trace(mask, source, time);
       ctx.drawImage(ink, inkX, inkY);
-      ctx.fillStyle = tip.dot || time > eraseStart ? '#FF6B00' : '#0B3D32';
+      ctx.fillStyle = tip.dot || time > eraseStart ? '#FF6B00' : '#F7F3E6';
       ctx.beginPath();
       ctx.arc(tip.x, tip.y, time > eraseStart ? 6 : 11, 0, 2 * Math.PI);
       ctx.fill();

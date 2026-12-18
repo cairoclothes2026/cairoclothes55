@@ -945,7 +945,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-compare-panel tbody th { width: auto; white-space: normal; }
   .cc-home-first-screen > .cc-header { display: none; }
   .cc-mobile-header {
-    --cc-mobile-brand-surface: var(--cream);
+    --cc-mobile-brand-surface: var(--green);
     display: grid;
     gap: 0;
     padding: 0;

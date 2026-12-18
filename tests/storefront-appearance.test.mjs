@@ -51,16 +51,26 @@ test('the canvas and reduced-motion fallback share the approved one-line signatu
   const player = read('components/AnimatedWordmark.tsx').toString();
   const artwork = player.match(/const names\s*=\s*\[\s*['"]([^'"]+)['"]/)?.[1];
   const fallback = player.match(/<Image\b[^>]*\bsrc="([^"]+)"/)?.[1];
-  assert.equal(fallback, '/cairo-signature-line.webp');
+  assert.equal(fallback, '/cairo-signature-cream.webp');
   assert.equal('/' + artwork + '.webp', fallback);
   assert.match(player, /prefers-reduced-motion:\s*no-preference/);
   assert.match(player, /<Image\b[^>]*width=\{1695\}\s+height=\{288\}/);
   assert.match(player, /<canvas\b[^>]*width=\{1695\}\s+height=\{288\}/);
   const webp = read('public' + fallback);
-  assert.equal(webp.toString('ascii', 8, 16), 'WEBPVP8 ');
+  assert.equal(webp.toString('ascii', 8, 16), 'WEBPVP8X');
   assert.equal(webp.readUInt32LE(4) + 8, webp.length);
-  assert.equal(webp.readUInt16LE(26) & 0x3fff, 1695);
-  assert.equal(webp.readUInt16LE(28) & 0x3fff, 288);
+  assert.equal(webp[20] & 0x10, 0x10, 'the animated and still logo must preserve alpha');
+  assert.equal(webp.readUIntLE(24, 3) + 1, 1695);
+  assert.equal(webp.readUIntLE(27, 3) + 1, 288);
+});
+
+test('header artwork sits directly on the green surface on mobile and desktop', () => {
+  const shell = read('app/storefront.css').toString();
+  const motion = read('components/home/signature-motion.ts').toString();
+  assert.match(shell, /\.persistent-brand>a,html body \.cc-header \.cc-brand,html body \.cc-mobile-brand \.cc-brand\s*\{[^}]*background: transparent;/);
+  assert.match(shell, /\.persistent-brand,html body \.cc-home \.cc-mobile-brand\s*\{[^}]*background: var\(--green\) !important;/);
+  assert.match(home, /--cc-mobile-brand-surface: var\(--green\)/);
+  assert.match(motion, /'#FF6B00' : '#F7F3E6'/);
 });
 
 function luminance(hex) {
