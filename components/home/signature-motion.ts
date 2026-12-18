@@ -22,8 +22,8 @@ const eraseStart = write + 1000;
 const launch = eraseStart + 5650;
 const contact = launch + 800;
 const cycle = contact + 1200;
-const cream = [247, 243, 230];
-const orange = [255, 107, 0];
+const cream = [255, 252, 242];
+const orange = [235, 94, 40];
 const heights = [300.7, 275.6, 297.9];
 const hitX = 761 + 0.8 * 749.3;
 const startX = inkX + 847;
@@ -68,7 +68,7 @@ function carousel(ctx: CanvasRenderingContext2D, images: HTMLImageElement[], fro
   for (const { x, bottom, w, u, scale } of layers) {
     ctx.beginPath();
     ctx.ellipse(x, bottom + 14 * scale, w * 0.46, 8 + 5 * u, 0, 0, 2 * Math.PI);
-    ctx.fillStyle = `rgba(11,61,50,${0.2 + 0.14 * u})`;
+    ctx.fillStyle = `rgba(37,36,34,${0.2 + 0.14 * u})`;
     ctx.fill();
   }
   for (const { image, x, bottom, w, h, u } of layers) {
@@ -172,7 +172,7 @@ export function createSignature(ctx: CanvasRenderingContext2D, [source, ...image
     } else if (time < launch) {
       const tip = trace(mask, source, time);
       ctx.drawImage(ink, inkX, inkY);
-      ctx.fillStyle = tip.dot || time > eraseStart ? '#FF6B00' : '#F7F3E6';
+      ctx.fillStyle = tip.dot || time > eraseStart ? '#EB5E28' : '#FFFCF2';
       ctx.beginPath();
       ctx.arc(tip.x, tip.y, time > eraseStart ? 6 : 11, 0, 2 * Math.PI);
       ctx.fill();
