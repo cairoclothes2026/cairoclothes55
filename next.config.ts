@@ -18,6 +18,7 @@ const accountRoutes = [
 ];
 
 const nextConfig: NextConfig = {
+  experimental: { globalNotFound: true },
   reactStrictMode: true,
   poweredByHeader: false,
   redirects: () => [
