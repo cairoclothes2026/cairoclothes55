@@ -8,6 +8,7 @@ import '@/components/onboarding.css';
 import '../site-views.css';
 import '../legal.css';
 import '../interior-brand.css';
+import '../storefront.css';
 import { baseMetadata } from '@/lib/base-metadata';
 import { PageNavigation } from '@/components/PageNavigation';
 import { LegalSiteFooter } from '@/components/LegalSiteFooter';
