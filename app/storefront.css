@@ -16,12 +16,15 @@ html body .persistent-brand,html body .cc-home .cc-header,html body .cc-home .cc
 html body .persistent-brand {
   padding-block: 6px;
 }
-html body .persistent-brand>a,html body .cc-header .cc-brand {
-  background: var(--cream);
-  border-radius: 12px;
-  padding-inline: 8px;
+html body .persistent-brand>a,html body .cc-header .cc-brand,html body .cc-mobile-brand .cc-brand {
+  /* Keep the artwork on the header itself, including when the home link is hovered. */
+  --cc-interactive-surface: transparent;
+  background: transparent;
   box-sizing: border-box;
   max-width: 100%;
+}
+html body :is(.persistent-brand,.cc-header,.cc-mobile-brand) a:has(.wordmark-player):hover {
+  opacity: .9;
 }
 html body .cc-header .cc-nav :is(a,button):not(.cc-dashboard-link):not(.cc-btn-primary):not(.cc-signup-attention) {
   color: var(--cream);
@@ -228,8 +231,9 @@ html body .cc-home .cc-compare {
     justify-content: left;
     align-items: center;
     box-sizing: border-box;
-    background: var(--cream) !important;
+    background: var(--green) !important;
     border: 0;
+    border-bottom: 2px solid var(--orange);
     direction: ltr;
     padding: 6px 14px 10px;
     min-height: 0;
@@ -256,7 +260,7 @@ html body .cc-home .cc-compare {
     background: var(--green) !important;
     color: var(--cream);
     padding: 10px 14px;
-    border-bottom: 2px solid var(--orange);
+    border-bottom: 0;
   }
   html body .cc-site-tools>a,html body .cc-home .cc-mobile-auth-link {
     font-size: clamp(10.5px,2.85vw,13px);
