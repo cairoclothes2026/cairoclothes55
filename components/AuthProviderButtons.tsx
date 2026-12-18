@@ -1,5 +1,6 @@
 'use client';
 
+import { authFailure } from '@/lib/auth-feedback';
 import { useState } from 'react';
 import type { Locale } from '@/lib/catalog';
 import { createSupabaseBrowserClient } from '@/lib/supabase';
@@ -48,12 +49,12 @@ export function AuthProviderButtons({ locale, mode, accountType = 'customer', re
         ? await supabase.auth.linkIdentity({ provider, options })
         : await supabase.auth.signInWithOAuth({ provider, options });
       if (authError) throw authError;
-    } catch {
+    } catch (reason) {
       clearRegistrationIntent(intentId);
       setBusyProvider(null);
-      setError(mode === 'link'
+      setError(authFailure(locale, reason, mode === 'link'
         ? (ar ? 'تعذر ربط الحساب. حاول مرة أخرى أو تواصل مع الدعم.' : 'Could not link this account. Try again or contact support.')
-        : (ar ? `تعذر فتح ${providerConfig.label}. حاول مرة أخرى.` : `Could not open ${providerConfig.label}. Please try again.`));
+        : (ar ? `تعذر فتح ${providerConfig.label}. حاول مرة أخرى.` : `Could not open ${providerConfig.label}. Please try again.`)));
     }
   }
 

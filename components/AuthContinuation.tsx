@@ -1,6 +1,6 @@
 'use client';
 
-import { isAuthApiError } from '@supabase/supabase-js';
+import { authFailure } from '@/lib/auth-feedback';
 import { PageBrand } from '@/components/PageBrand';
 import { LegalConsentControl } from '@/components/LegalConsentControl';
 
@@ -103,11 +103,7 @@ export function AuthContinuation({ locale, emailOtpProvider, requestedAccountTyp
       setNotice(tx(`تحقق من ${address} وأدخل الرمز هنا. إذا لم تجد الرسالة، افحص البريد غير المرغوب فيه.`, `Check ${address} and enter the code here. If you do not see the email, check your spam folder.`));
     } catch (error) {
       setNoticeKind('error');
-      if (isAuthApiError(error) && error.status === 429) {
-        setNotice(tx('طلبات الإرسال متقاربة. انتظر قليلًا ثم أعد المحاولة.', 'Too many email requests. Wait a moment before trying again.'));
-      } else {
-        setNotice(tx('تعذر إرسال رمز البريد. أعد المحاولة أو تواصل مع دعم الموقع إذا استمرت المشكلة.', 'We could not send your email code. Try again or contact site support if the problem persists.'));
-      }
+      setNotice(authFailure(locale, error, tx('تعذّر إرسال رمز البريد. أعد المحاولة أو تواصل مع الدعم إذا استمرت المشكلة.', 'We could not send your email code. Try again or contact site support if the problem persists.')));
     } finally {
       setSending(false);
     }
@@ -179,18 +175,19 @@ export function AuthContinuation({ locale, emailOtpProvider, requestedAccountTyp
     setNotice('');
     try {
       const { data: { user }, error } = await createSupabaseBrowserClient().auth.verifyOtp({ email, token: code, type: 'email' });
-      if (error || !user) throw new Error('invalid_email_code');
+      if (error) throw error;
+      if (!user) throw new Error('invalid_email_code');
       window.history.replaceState(window.history.state, '', registrationContinuationPath(locale, requestedAccountType, intentId));
       await continueToAccount();
     } catch (error) {
       setNoticeKind('error');
-      setNotice(error instanceof Error && error.message === 'account_type_conflict'
+      setNotice(authFailure(locale, error, error instanceof Error && error.message === 'account_type_conflict'
         ? conflictMessage
         : error instanceof Error && error.message.startsWith('legal_')
           ? tx('تم التحقق من البريد. أعد تحميل الصفحة لإكمال الموافقة.', 'Your email was verified. Reload to finish accepting the terms.')
         : error instanceof Error && error.message === 'account_type_unavailable'
           ? tx('تعذر التحقق من نوع الحساب. حاول تسجيل الدخول مجددًا.', 'Could not verify the account type. Try signing in again.')
-          : tx('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزًا جديدًا.', 'The code is incorrect or expired. Request a new one.'));
+          : tx('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزًا جديدًا.', 'The code is incorrect or expired. Request a new one.')));
     } finally {
       setVerifying(false);
     }

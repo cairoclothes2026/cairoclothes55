@@ -10,7 +10,7 @@ export function LegalSiteFooter({ locale }: { locale: Locale }) {
   const ar = locale === 'ar';
   const pathname = usePathname()?.replace(/\/+$/, '') || '/';
 
-  if (pathname === '/ar' || pathname === '/en') return null;
+  if (pathname === '/' || pathname === '/ar' || pathname === '/en') return null;
 
   return (
     <footer className="cc-legal-site-footer" dir={ar ? 'rtl' : 'ltr'}>
@@ -20,6 +20,11 @@ export function LegalSiteFooter({ locale }: { locale: Locale }) {
           {documentIds.map((id) => (
             <a key={id} href={legalUrl(locale, id)}>{LEGAL_DOCUMENTS[id].title[locale]}</a>
           ))}
+        </nav>
+        <nav aria-label={ar ? 'المحلات والتواصل' : 'Stores and contact'}>
+          <a href={`/${locale}/stores`}>{ar ? 'دليل المحلات' : 'Store directory'}</a>
+          <a href={`/${locale}/join-store`}>{ar ? 'أضف محلك' : 'List your store'}</a>
+          <a href="mailto:cairoclothes2026@gmail.com">{ar ? 'تواصل معنا' : 'Contact us'}</a>
         </nav>
         <p>{ar ? '© 2026 CAIRO CLOTHES · جميع الحقوق محفوظة' : '© 2026 CAIRO CLOTHES · All rights reserved'}</p>
       </div>

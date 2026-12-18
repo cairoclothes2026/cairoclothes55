@@ -9,6 +9,7 @@ import { GarmentSelect } from '@/components/GarmentSelect';
 import { formatDate, formatNumber, salePrice } from '@/lib/number-format';
 import { getCurrentMapLocation } from '@/lib/browser-location';
 import { compressProductImage, productImageExtension } from '@/lib/product-image';
+import { countListingImages, storeImageLimit } from '@/lib/store-image-quota';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase';
 import { AuthProviderButtons } from '@/components/AuthProviderButtons';
 import { AccountDeletion } from '@/components/AccountDeletion';
@@ -98,6 +99,18 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [editingId, setEditingId] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [pause, setPause] = useState<{ until: number; upload: boolean; seconds: number } | null>(null);
+  const paused = pause && (!pause.upload || imageFile) ? pause.seconds : 0;
+
+  useEffect(() => {
+    if (!pause) return;
+    const timer = window.setTimeout(() => {
+      const seconds = Math.ceil((pause.until - Date.now()) / 1000);
+      setPause(seconds > 0 ? { ...pause, seconds } : null);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [pause]);
+
   const [dashboardView, setDashboardView] = useState<'manage' | 'details' | 'preview'>('manage');
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
   const [newPassword, setNewPassword] = useState('');
@@ -110,10 +123,17 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const [savingPriceId, setSavingPriceId] = useState('');
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [reloadKey, setReloadKey] = useState(0);
+  const [productRefresh, setProductRefresh] = useState(0);
 
   const tx = (arabic: string, english: string) => ar ? arabic : english;
   const selectedStore = stores.find((store) => store.id === selectedStoreId);
   const activeStores = useMemo(() => stores.filter((store) => store.status === 'active'), [stores]);
+  const imageCount = countListingImages(products);
+  const imageLimitReached = imageCount >= storeImageLimit;
+  const imageLimitMessage = tx(
+    `وصل المحل إلى حدّ الصور المسموح به (${storeImageLimit} صورة). يمكنك تعديل المنتجات واستبدال صورها الحالية.`,
+    `This store has reached its ${storeImageLimit}-image limit. You can still edit products and replace existing images.`,
+  );
 
   useEffect(() => {
     let active = true;
@@ -190,7 +210,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       active = false;
       priceRequest.current?.abort();
     };
-  }, [access, selectedStoreId, stores, locale]);
+  }, [access, selectedStoreId, stores, locale, productRefresh]);
 
   async function updateAccountPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -313,7 +333,11 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedStoreId) return;
+    if (!selectedStoreId || busy || paused) return;
+    if (!editingId && imageLimitReached) {
+      setNotice({ kind: 'error', text: imageLimitMessage });
+      return;
+    }
     setBusy(true);
     setNotice(null);
     try {
@@ -338,16 +362,27 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         headers: form ? undefined : { 'Content-Type': 'application/json' },
         body: form ?? json,
       });
-      const result = await response.json() as { error?: string };
+      const result = await response.json() as { error?: string; retry_after?: number };
+      if (response.status === 429 && result.error === 'product_write_rate_limit') {
+        const wait = Number(response.headers.get('Retry-After') ?? result.retry_after);
+        const seconds = Number.isInteger(wait) && wait > 0 && wait <= 60 ? wait : 60;
+        setPause({ until: Date.now() + seconds * 1000, seconds, upload: Boolean(uploadImage) });
+        return;
+      }
       if (!response.ok) throw new Error(result.error ?? 'save_failed');
       setNotice({ kind: 'success', text: editingId ? tx('تم تحديث المنتج.', 'Product updated.') : tx('تمت إضافة المنتج.', 'Product added.') });
       setShowForm(false);
       setEditingId('');
       setDraft(blankDraft);
       setImageFile(null);
-      setReloadKey((value) => value + 1);
+      setProductRefresh((value) => value + 1);
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
+      if (code === 'store_image_limit') {
+        setNotice({ kind: 'error', text: imageLimitMessage });
+        setProductRefresh((value) => value + 1);
+        return;
+      }
       const message = code === 'store_not_active'
         ? tx('يمكن إضافة المنتجات بعد اعتماد المحل.', 'Products can be added after the store is approved.')
         : code === 'invalid_image'
@@ -436,7 +471,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       });
       if (!response.ok) throw new Error('delete_failed');
       setNotice({ kind: 'success', text: tx('تم حذف المنتج.', 'Product deleted.') });
-      setReloadKey((value) => value + 1);
+      setProductRefresh((value) => value + 1);
     } catch {
       setNotice({ kind: 'error', text: tx('تعذر حذف المنتج. حاول مرة أخرى.', 'Could not delete the product. Try again.') });
     } finally {
@@ -479,7 +514,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
           {dashboardView === 'preview' ? <section className="merchant-preview-section"><div className="eyebrow dark"><span/> {tx('معاينة للعرض فقط', 'READ-ONLY PREVIEW')}</div><h1>{selectedStore ? (ar ? selectedStore.name_ar : selectedStore.name_en) : tx('معاينة صفحة المحل', 'Store page preview')}</h1><p>{tx('هكذا ستظهر المنتجات للزوار في صفحة المحل.', 'This is how the products appear to visitors on your store page.')}</p>{!products.length ? <p className="admin-state">{tx('لا توجد منتجات لعرضها بعد.', 'No products to preview yet.')}</p> : <div className="merchant-preview-grid">{products.map((product) => { const discount = Number(product.discount_percent ?? 0); const price = Number(product.price_egp); const image = product.images?.[0]; return <article className="merchant-preview-card" key={product.id}><div className="merchant-preview-photo">{image ? <div role="img" aria-label={ar ? product.name_ar : product.name_en} style={{ backgroundImage: `url("${image.replace(/["\\]/g, "")}")` }} /> : <ImagePlus size={24}/>} {discount > 0 && <span data-high-discount={discount > 30 || undefined}>{ar ? `خصم ${formatNumber(discount, locale)}٪` : `${formatNumber(discount, locale)}% OFF`}</span>}</div><div className="merchant-preview-info"><small>{tx(product.category === 'men' ? 'رجال' : product.category === 'women' ? 'نساء' : 'أطفال', product.category === 'men' ? 'Men' : product.category === 'women' ? 'Women' : 'Kids')}</small><h2>{ar ? product.name_ar : product.name_en}</h2><div className="merchant-preview-price">{discount > 0 ? <><del>{formatNumber(price, locale)} {tx('جنيه', 'EGP')}</del><b>{formatNumber(salePrice(price, discount), locale)} {tx('جنيه', 'EGP')}</b></> : <b>{formatNumber(price, locale)} {tx('جنيه', 'EGP')}</b>}</div>{product.sizes?.length > 0 && <div className="merchant-preview-sizes">{product.sizes.map((size) => <span key={size}>{size}</span>)}</div>}<span className={product.available ? 'merchant-availability' : 'merchant-availability off'}>{product.available ? tx('متاح', 'Available') : tx('غير متاح', 'Unavailable')}</span></div></article>; })}</div>}</section> : <>
           <div className="dash-title-row"><div><h1>{dashboardView === 'details' ? tx('بيانات المحل', 'Store details') : tx('إدارة المنتجات', 'Manage products')}</h1>{dashboardView === 'manage' && <p>{tx('أضف القطع المتاحة في محلك أو حدّث أسعارها ومقاساتها.', 'Add the pieces available in your store or update their prices and sizes.')}</p>}</div>
             {dashboardView === 'details' && <button className="outline-btn" type="button" onClick={() => { setNotice(null); setAccountSettingsOpen(true); }}><Settings size={16}/>{tx('تغيير كلمة مرور الحساب', 'Change account password')}</button>}
-            {dashboardView === 'manage' && activeStores.length > 0 && selectedStore?.status === 'active' && <button className="primary-btn" type="button" onClick={beginCreate}><Plus size={16}/>{tx('أضف منتجًا', 'Add a product')}</button>}
+            {dashboardView === 'manage' && activeStores.length > 0 && selectedStore?.status === 'active' && <button className="primary-btn" type="button" disabled={busy || loadingProducts || Boolean(loadError) || imageLimitReached} onClick={beginCreate}><Plus size={16}/>{tx('أضف منتجًا', 'Add a product')}</button>}
           </div>
 
           {notice && <div className={`onboarding-message ${notice.kind}`}>{notice.text}</div>}
@@ -512,9 +547,15 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
             {selectedStore?.status === 'paused' && <div className="admin-state">{tx('المحل موقوف ومخفي من الموقع حاليًا. تواصل مع مدير المنصة إذا كنت تعتقد أن هذا خطأ.', 'This store is paused and currently hidden from the site. Contact the platform administrator if you think this is a mistake.')}</div>}
             {selectedStore?.status === 'rejected' && <div className="admin-state is-error">{tx('تم رفض طلب المحل. تواصل مع مدير المنصة للمساعدة.', 'This store application was rejected. Contact the platform administrator for help.')}</div>}
             {dashboardView === 'manage' && selectedStore?.status === 'active' && <section className="admin-panel merchant-products-panel">
-              <div className="panel-heading"><div><h2>{ar ? selectedStore.name_ar : selectedStore.name_en}</h2><p>{tx(`${formatNumber(products.length, locale)} منتج`, `${formatNumber(products.length, locale)} products`)}</p></div></div>
+              <div className="panel-heading"><div><h2>{ar ? selectedStore.name_ar : selectedStore.name_en}</h2>
+                {!loadingProducts && !loadError && <p role="status">{tx(
+                  `${formatNumber(products.length, locale)} منتج · ${formatNumber(imageCount, locale)} من ${storeImageLimit} صورة`,
+                  `${formatNumber(products.length, locale)} products · ${formatNumber(imageCount, locale)} of ${storeImageLimit} images`,
+                )}</p>}
+              </div></div>
+              {!loadingProducts && !loadError && imageLimitReached && <p className="admin-state">{imageLimitMessage}</p>}
               {loadingProducts && <p className="admin-state" role="status">{tx('جارٍ تحميل المنتجات…', 'Loading products…')}</p>}
-              {!loadingProducts && products.length === 0 && <p className="admin-state">{tx('لا توجد منتجات بعد. أضف أول منتج ليظهر في ملف المحل.', 'No products yet. Add the first product to show it on the store profile.')}</p>}
+              {!loadingProducts && !loadError && products.length === 0 && <p className="admin-state">{tx('لا توجد منتجات بعد. أضف أول منتج ليظهر في ملف المحل.', 'No products yet. Add the first product to show it on the store profile.')}</p>}
               <div className="merchant-product-list">{products.map((product) => {
                 const image = product.images?.[0];
                 return <article className="merchant-product-card" key={product.id}>
@@ -549,7 +590,12 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
           onChange={value => setDraft({ ...draft, attributes: { ...draft.attributes, [field]: value } })} />)}</div>
         <label className="onboarding-consent"><input type="checkbox" checked={draft.available} onChange={(event) => setDraft({ ...draft, available: event.target.checked })}/>{tx('المنتج متاح حاليًا في المحل', 'The product is currently available in store')}</label>
         {notice?.kind === 'error' && <p className="onboarding-message error" role="alert">{notice.text}</p>}
-        <button className="primary-btn" type="submit" disabled={busy}>{busy ? tx('جارٍ الحفظ…', 'Saving…') : <><Check size={15}/>{editingId ? tx('حفظ التعديلات', 'Save changes') : tx('إضافة المنتج', 'Add product')}</>}</button>
+        {paused > 0 && <p role="status" className="onboarding-message">
+          {tx('وصلت إلى حدّ المحاولات خلال دقيقة. احتفظنا باختياراتك في النموذج.', 'Too many saves in one minute. Your entries are still in this form.')}
+        </p>}
+        <button className="primary-btn" type="submit" disabled={busy || paused > 0}>{paused > 0
+          ? tx(`إعادة المحاولة بعد ${formatNumber(paused, locale)} ث`, `Try again in ${paused}s`)
+          : busy ? tx('جارٍ الحفظ…', 'Saving…') : <><Check size={15}/>{editingId ? tx('حفظ التعديلات', 'Save changes') : tx('إضافة المنتج', 'Add product')}</>}</button>
       </form></div>}
     </main>
   );

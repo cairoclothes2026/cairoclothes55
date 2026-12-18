@@ -2,6 +2,7 @@
 
 import { AdminAuthenticator } from './AdminAuthenticator';
 import { ComplaintsInbox } from './ComplaintsInbox';
+import { AdminHealth } from './AdminHealth';
 import { AdminSearchSettings } from './AdminSearchSettings';
 import { EmailPreference } from './EmailPreference';
 import { useEffect, useState } from 'react';
@@ -14,9 +15,9 @@ import { LegalAdminPanel } from '@/components/LegalAdminPanel';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase';
 import { PageBrand } from '@/components/PageBrand';
 
-type Access = 'checking' | 'not-configured' | 'signed-out' | 'denied' | 'admin';
+type Access = 'checking' | 'not-configured' | 'signed-out' | 'denied' | 'verify' | 'admin';
 type Notice = { kind: 'info' | 'error' | 'success'; text: string } | null;
-type AdminView = 'search' | 'complaints' | 'stores' | 'shoppers' | 'customer' | 'merchant' | 'privacy';
+type AdminView = 'health' | 'search' | 'complaints' | 'stores' | 'shoppers' | 'customer' | 'merchant' | 'privacy';
 
 function translate(locale: Locale, arabic: string, english: string) {
   return locale === 'ar' ? arabic : english;
@@ -42,6 +43,7 @@ export function AdminReview({ locale }: { locale: Locale }) {
 
   const tx = (arabic: string, english: string) => ar ? arabic : english;
   const sections: Record<AdminView, string> = {
+    health: tx('حالة الموقع', 'Site health'),
     search: tx('إعدادات البحث', 'Search settings'),
     stores: tx('حسابات المحلات', 'Store accounts'),
     complaints: tx('الرسائل والشكاوى', 'Messages and complaints'),
@@ -70,7 +72,19 @@ export function AdminReview({ locale }: { locale: Locale }) {
           .select('role')
           .eq('id', user.id)
           .maybeSingle();
-        if (active) setAccess(!profileError && profile?.role === 'admin' ? 'admin' : 'denied');
+        if (!active) return;
+        if (profileError || profile?.role !== 'admin') {
+          setAccess('denied');
+          return;
+        }
+        const level = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (!active) return;
+        if (level.error || level.data.currentLevel !== 'aal2') {
+          setAccess('verify');
+          return;
+        }
+        const result = await supabase.rpc('is_platform_admin');
+        if (active) setAccess(!result.error && result.data === true ? 'admin' : 'denied');
       } catch {
         if (active) setAccess('signed-out');
       }
@@ -166,7 +180,7 @@ export function AdminReview({ locale }: { locale: Locale }) {
           <button type="button" className={view === 'stores' ? 'side-link current' : 'side-link'} aria-pressed={view === 'stores'} onClick={() => setView('stores')}><Store size={17} />{tx('إدارة المحلات', 'Manage stores')}</button>
           <button type="button" className={view === 'complaints' ? 'side-link current' : 'side-link'} aria-pressed={view === 'complaints'} onClick={() => setView('complaints')}>{sections.complaints}</button>
           <button type="button" className={view === 'shoppers' ? 'side-link current' : 'side-link'} aria-pressed={view === 'shoppers'} onClick={() => setView('shoppers')}><Users size={17} />{tx('إدارة المتسوقين', 'Manage shoppers')}</button>
-          {(['merchant', 'customer', 'privacy', 'search'] as const).map((item) => <button key={item} type="button" className={view === item ? 'side-link current' : 'side-link'} aria-pressed={view === item} onClick={() => setView(item)}>{sections[item]}</button>)}
+          {(['merchant', 'customer', 'privacy', 'search', 'health'] as const).map((item) => <button key={item} type="button" className={view === item ? 'side-link current' : 'side-link'} aria-pressed={view === item} onClick={() => setView(item)}>{sections[item]}</button>)}
         </nav>}
          <a className="side-link" href={`/${locale}`}>{tx('العودة إلى الموقع', 'Back to the website')}</a>
       </aside>
@@ -202,6 +216,13 @@ export function AdminReview({ locale }: { locale: Locale }) {
               </form>
             </section>
           )}
+          {access === 'verify' && (
+            <div className="admin-auth-card">
+              <p>{tx('أكّد رمز تطبيق المصادقة لفتح لوحة الإدارة.', 'Verify your authenticator code to open the dashboard.')}</p>
+              <AdminAuthenticator key={userId} locale={locale} onVerified={() => window.location.reload()} />
+              <button type="button" className="outline-btn" onClick={signOut}>{tx('تسجيل الخروج', 'Sign out')}</button>
+            </div>
+          )}
           {access === 'denied' && (
             <section className="admin-auth-card is-error">
               <ShieldAlert size={22}/>
@@ -218,6 +239,7 @@ export function AdminReview({ locale }: { locale: Locale }) {
               {view === 'stores' && <StoreAdminPanel locale={locale} userId={userId} />}
               {view === 'shoppers' && <ShopperAdminPanel locale={locale} />}
               {view === 'complaints' && <ComplaintsInbox locale={locale} />}
+              {view === 'health' && <AdminHealth locale={locale} />}
               {view === 'search' && <AdminSearchSettings locale={locale} />}
               {(view === 'merchant' || view === 'customer' || view === 'privacy') && <LegalAdminPanel key={view} locale={locale} view={view} />}
             </>

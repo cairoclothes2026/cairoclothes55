@@ -1,6 +1,5 @@
 'use client';
 
-import { sharedStoreContact } from '@/lib/whatsapp';
 import { WhatsAppLink } from './WhatsAppLink';
 import { ProductLink } from './ProductLink';
 import { X } from 'lucide-react';
@@ -44,7 +43,9 @@ export function SavedPieces({ locale, profileId }: { locale: Locale; profileId: 
                     <span><strong>{name}</strong><small><bdi>{formatNumber(price, locale)} {ar ? 'ج.م' : 'EGP'}</bdi></small></span>
                   </ProductLink>
                 ) : <span className="account-saved-unavailable">{name}</span>}
-                <WhatsAppLink compact number={sharedStoreContact(visible?.store)} locale={locale}/>
+                {visible && <WhatsAppLink compact number={visible.store?.whatsapp ?? undefined}
+                  phone={visible.store?.phone ?? undefined} locale={locale}
+                  product={{ id, ar: visible.name_ar, en: visible.name_en }} />}
                 <button type="button" disabled={Boolean(pendingId)} onClick={() => void setSaved(id, false)} aria-label={ar ? 'إزالة ' + name : 'Remove ' + name}>
                   <X size={18} aria-hidden="true" />
                 </button>

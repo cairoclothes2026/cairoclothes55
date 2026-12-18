@@ -39,7 +39,8 @@ export function CategoryProductCard({ product, locale, stores, areas }: Props) {
           )}
         </div>
         <div className="cc-category-card-body">
-          <h2>{ar ? product.ar : product.en}</h2>
+          <h2><bdi>{ar ? product.ar : product.en}</bdi></h2>
+          {!product.available && <small>{ar ? 'غير متاح حاليًا' : 'Currently unavailable'}</small>}
           <p className="cc-category-product-price">
             {discount > 0 && (
               <del><bdi dir="ltr">{formatNumber(product.price, locale)} {currency}</bdi></del>
@@ -54,6 +55,7 @@ export function CategoryProductCard({ product, locale, stores, areas }: Props) {
           {area && <small>{ar ? area.ar : area.en}</small>}
         </a>
       )}
-    <WhatsAppLink number={store?.whatsapp} locale={locale} /></article>
+      <WhatsAppLink number={store?.whatsapp} phone={store?.phone} product={product} locale={locale} />
+    </article>
   );
 }
