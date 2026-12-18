@@ -42,7 +42,9 @@ test('tab and home-screen icons share a square PNG asset', () => {
   const size = png.readUInt32BE(16);
   assert.ok(source.includes(`sizes: '${size}x${size}'`));
   assert.ok(read('components/HomePage.tsx').toString().includes(`logo: absoluteSiteUrl('${url}')`));
-  assert.deepEqual(png, read('public/cairo-clothes-mark.png'));
+  for (const url of ['cairo-clothes-mark.png', 'favicon.png', 'icon.png', 'apple-icon.png', 'apple-touch-icon.png']) {
+    assert.deepEqual(png, read('public/' + url));
+  }
 });
 
 function luminance(hex) {
@@ -91,7 +93,9 @@ test('public palette preserves contrast for prices, buttons, footer and status m
 
 test('the family hero and three category panels use the approved wide images', () => {
   const sections = read('components/home/HomeSections.tsx').toString();
-  assert.ok(sections.includes('media="(max-width: 600px)" srcSet="/images/cairo-shopping-family-mobile.webp"'));
+  assert.ok(sections.includes('media="(max-width: 600px)" srcSet="data:image/gif;'));
+  assert.ok(!sections.includes('cairo-shopping-family-mobile.webp'));
+  assert.match(read('app/storefront.css').toString(), /@media\s*\(max-width:\s*600px\)\s*\{\s*[^{}]*section\.cc-hero\s*\{\s*display:\s*none/);
   assert.ok(sections.includes('src="/images/cairo-shopping-family.webp"'));
   assert.ok(home.includes('/images/cairo-terrace-781.webp'));
   for (const [name, width] of [['cairo-shopping-family', 2172], ['cairo-shopping-family-mobile', 1248], ['cairo-terrace-781', 2172]]) {
