@@ -47,6 +47,22 @@ test('tab and home-screen icons share a square PNG asset', () => {
   }
 });
 
+test('the canvas and reduced-motion fallback share the approved one-line signature', () => {
+  const player = read('components/AnimatedWordmark.tsx').toString();
+  const artwork = player.match(/const names\s*=\s*\[\s*['"]([^'"]+)['"]/)?.[1];
+  const fallback = player.match(/<Image\b[^>]*\bsrc="([^"]+)"/)?.[1];
+  assert.equal(fallback, '/cairo-signature-line.webp');
+  assert.equal('/' + artwork + '.webp', fallback);
+  assert.match(player, /prefers-reduced-motion:\s*no-preference/);
+  assert.match(player, /<Image\b[^>]*width=\{1695\}\s+height=\{288\}/);
+  assert.match(player, /<canvas\b[^>]*width=\{1695\}\s+height=\{288\}/);
+  const webp = read('public' + fallback);
+  assert.equal(webp.toString('ascii', 8, 16), 'WEBPVP8 ');
+  assert.equal(webp.readUInt32LE(4) + 8, webp.length);
+  assert.equal(webp.readUInt16LE(26) & 0x3fff, 1695);
+  assert.equal(webp.readUInt16LE(28) & 0x3fff, 288);
+});
+
 function luminance(hex) {
   const [r, g, b] = hex.slice(1).match(/../g).map(n => {
     const s = parseInt(n, 16) / 255;
