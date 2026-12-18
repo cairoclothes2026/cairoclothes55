@@ -1,29 +1,42 @@
-import frames from './wordmark-frames.json';
-import pen from './wordmark-pen.json';
-
-// The original 480 × 161 ink tiles are placed without stretching the lettering.
-const inkX = 42;
-const inkY = 99;
+// The same 1695 × 288 artwork is used for the still and the pen mask.
+// Paths below are in the 912 × 158 wordmark region, excluding the emblem.
+const inkX = 270;
+const inkY = 65;
+const strokes = [
+  [[126,40],[106,29],[82,27],[53,37],[32,59],[24,89],[29,111],[48,127],[77,130],[99,120]],
+  [[150,71],[171,65],[189,72],[186,102],[181,129]],
+  [[183,95],[151,97],[138,109],[142,124],[160,127],[178,114]],
+  [[226,63],[217,129]], [[229,35],[229,35.5]],
+  [[261,63],[251,129]], [[258,99],[273,72],[290,63]],
+  [[340,64],[323,68],[308,91],[307,111],[317,127],[339,128],[358,107],[362,87],[357,72],[340,64]],
+  [[510,40],[493,29],[470,27],[440,37],[419,59],[411,89],[416,111],[435,127],[464,130],[487,120]],
+  [[541,32],[528,130]],
+  [[596,64],[579,68],[564,91],[563,111],[573,127],[595,128],[614,107],[618,87],[613,72],[596,64]],
+  [[658,42],[648,115],[652,127],[667,128]], [[639,65],[673,65]],
+  [[704,32],[691,130]], [[695,97],[707,75],[722,65],[739,68],[746,81],[740,130]],
+  [[778,95],[826,95],[824,76],[811,65],[793,67],[777,83],[775,107],[781,122],[796,129],[819,123]],
+  [[890,69],[870,64],[857,70],[855,85],[866,96],[883,103],[888,116],[880,128],[859,130],[847,124]],
+];
 const write = 7600;
 const eraseStart = write + 1000;
 const launch = eraseStart + 5650;
 const contact = launch + 800;
 const cycle = contact + 1200;
-const midpoint = frames.length / 2;
 const dark = [11, 61, 50];
 const orange = [255, 107, 0];
-// Size each cutout so the same point touches the outer shoulder or waistband.
 const heights = [300.7, 275.6, 297.9];
-const hitX = 749.3;
-const startX = inkX + 407;
-const startY = inkY + 126;
-const endX = inkX + pen[0][0];
-const endY = inkY + pen[0][1];
+const hitX = 761 + 0.8 * 749.3;
+const startX = inkX + 847;
+const startY = inkY + 124;
+const endX = inkX + 126;
+const endY = inkY + 40;
 const topRail = 8;
-const bottomRail = 345;
-// Unfold both reflections into one straight line. Each segment has the same slope magnitude.
-const slope = (startY - endY + 2 * (bottomRail - topRail)) / (2 * hitX - startX - endX);
-const hitY = 2 * topRail - startY + slope * (hitX - startX);
+const bottomRail = 280;
+// The contact point is on the front garment. Reflect at equal angles at
+// each rail; impact with the rotating rack changes the return trajectory.
+const hitY = 44.91;
+const outSlope = (startY + hitY - 2 * topRail) / (hitX - startX);
+const backSlope = (2 * bottomRail - hitY - endY) / (hitX - endX);
 
 function clamp(n: number) {
   return Math.min(1, Math.max(0, n));
@@ -66,33 +79,57 @@ function carousel(ctx: CanvasRenderingContext2D, images: HTMLImageElement[], fro
   ctx.restore();
 }
 
-function drawPen(ctx: CanvasRenderingContext2D, time: number) {
-  if (time >= write + 250 && time < launch) return;
+// Trace and erase through the original ink pixels so the finished letters match
+// the still exactly. The slash cut-outs in both C's remain transparent.
+const segments = strokes.flatMap((stroke, glyph) => stroke.slice(1).map(([x,y], i) => {
+  const [fromX, fromY] = stroke[i];
+  return { x, y, fromX, fromY, length: Math.max(18, Math.hypot(x - fromX, y - fromY)), glyph };
+}));
+const distance = segments.reduce((total, step) => total + step.length, 0);
+
+function trace(mask: CanvasRenderingContext2D, source: HTMLImageElement, time: number) {
+  const writing = time < write;
+  let remaining = (writing ? time / write : (time - eraseStart) / (launch - eraseStart)) * distance;
+  mask.clearRect(0, 0, 912, 158);
+  mask.save();
+  mask.lineCap = 'round';
+  mask.lineJoin = 'round';
+  let tipX = 0, tipY = 0, dot = false;
+  for (const {x, y, fromX, fromY, length, glyph} of segments) {
+    const t = clamp(remaining / length);
+    tipX = blend(fromX, x, t);
+    tipY = blend(fromY, y, t);
+    dot = glyph === 4;
+    mask.beginPath();
+    mask.lineWidth = glyph === 0 || glyph === 8 ? 54 : dot ? 34 : 41;
+    mask.moveTo(fromX, fromY);
+    mask.lineTo(tipX, tipY);
+    mask.stroke();
+    remaining -= length;
+    if (remaining <= 0) break;
+  }
+  // Cover serif tips as the last letter finishes.
+  if (time >= launch - 16 || (writing && time >= write - 16)) mask.fillRect(0, 0, 912, 158);
+  mask.globalCompositeOperation = writing ? 'source-in' : 'source-out';
+  mask.drawImage(source, inkX, inkY, 912, 158, 0, 0, 912, 158);
+  mask.restore();
+  return { x: inkX + tipX, y: inkY + tipY, dot };
+}
+
+function drawBall(ctx: CanvasRenderingContext2D, time: number) {
   let x, y, diameter, orangeAmount;
-  if (time < launch) {
-    const sample = clamp(time / write) * (pen.length - 1);
-    const a = pen[Math.floor(sample)];
-    const b = pen[Math.ceil(sample)];
-    const fraction = sample % 1;
-    x = inkX + blend(a[0], b[0], fraction);
-    y = inkY + blend(a[1], b[1], fraction);
-    diameter = blend(a[2], b[2], fraction);
-    orangeAmount = clamp((time - write * 1498 / midpoint) / 120);
-    ctx.globalAlpha = clamp(1 - (time - write) / 250);
+  if (time < contact) {
+    const t = (time - launch) / (contact - launch);
+    x = blend(startX, hitX, t);
+    y = topRail + Math.abs(startY - topRail - outSlope * (x - startX));
+    diameter = 12;
+    orangeAmount = 1;
   } else {
-    if (time < contact) {
-      const t = (time - launch) / (contact - launch);
-      x = blend(startX, hitX, t);
-      y = topRail + Math.abs(startY - topRail - slope * (x - startX));
-      diameter = 12;
-      orangeAmount = 1;
-    } else {
-      const t = (time - contact) / (cycle - contact);
-      x = blend(hitX, endX, t);
-      y = bottomRail - Math.abs(bottomRail - hitY - slope * (hitX - x));
-      diameter = blend(12, 38, t);
-      orangeAmount = 1 - clamp((time - contact) / 150);
-    }
+    const t = (time - contact) / (cycle - contact);
+    x = blend(hitX, endX, t);
+    y = bottomRail - Math.abs(bottomRail - hitY - backSlope * (hitX - x));
+    diameter = blend(12, 22, t);
+    orangeAmount = 1 - clamp((time - contact) / 150);
   }
   const color = dark.map((channel, i) => Math.round(blend(channel, orange[i], orangeAmount)));
   ctx.fillStyle = `rgb(${color.join(',')})`;
@@ -102,96 +139,45 @@ function drawPen(ctx: CanvasRenderingContext2D, time: number) {
   ctx.globalAlpha = 1;
 }
 
-// Recolour the two inks once per decoded sheet. Preserve the original stroke
-// alpha and leave the garment cutouts on their own, unmodified layer.
-const inkSheets = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
-
-function tintedSheet(source: HTMLImageElement) {
-  const cached = inkSheets.get(source);
-  if (cached) return cached;
-  const sheet = document.createElement('canvas');
-  sheet.width = source.naturalWidth;
-  sheet.height = source.naturalHeight;
-  const brush = sheet.getContext('2d');
-  if (!brush) throw new Error('Canvas unavailable');
-  brush.drawImage(source, 0, 0);
-  const pixels = brush.getImageData(0, 0, sheet.width, sheet.height);
-  const { data } = pixels;
-  for (let i = 0; i < data.length; i += 4) {
-    if (!data[i + 3]) continue;
-    // The warm ink has a strong red component. Neutral strokes do not.
-    const ink = data[i] - data[i + 1] > 60 ? orange : dark;
-    data[i] = ink[0];
-    data[i + 1] = ink[1];
-    data[i + 2] = ink[2];
-  }
-  brush.putImageData(pixels, 0, 0);
-  inkSheets.set(source, sheet);
-  return sheet;
-}
-
 export function createSignature(ctx: CanvasRenderingContext2D, [source, ...images]: HTMLImageElement[]) {
-  const atlas = tintedSheet(source);
   const ink = document.createElement('canvas');
-  ink.width = 480;
-  ink.height = 161;
-  const tiles = ink.getContext('2d');
+  ink.width = 912;
+  ink.height = 158;
+  const mask = ink.getContext('2d');
   const clothes = document.createElement('canvas');
   clothes.width = 1170;
   clothes.height = 360;
   const rack = clothes.getContext('2d');
-  if (!tiles || !rack) throw new Error('Canvas unavailable');
-  let lastTile = -1;
+  if (!mask || !rack) throw new Error('Canvas unavailable');
   let lastTurn = -1;
-
+  let holding = false;
   return (elapsed: number) => {
     const time = elapsed % cycle;
     const front = Math.floor(elapsed / cycle) % 3;
     const sinceHit = time - contact;
-    // Reuse the stationary garments instead of applying blur on every ink frame.
     const turn = front + clamp(sinceHit / 900);
+    const steady = time >= write && time < eraseStart;
+    if (steady && holding && lastTurn === turn) return;
+    holding = steady;
     if (lastTurn !== turn) {
       carousel(rack, images, front, sinceHit);
       lastTurn = turn;
     }
-    let fraction = 0;
-    if (time < launch) {
-      const sample = time < eraseStart
-        ? Math.min(midpoint - 1, time / write * midpoint)
-        : midpoint + (time - eraseStart) / (launch - eraseStart) * midpoint;
-      const frame = Math.floor(sample);
-      fraction = sample - frame;
-      if (frame === lastTile && time >= write + 270 && time < eraseStart) return;
-      if (frame < lastTile) {
-        tiles.clearRect(0, 0, ink.width, ink.height);
-        lastTile = -1;
-      }
-      while (lastTile < frame) {
-        const tile = frames[++lastTile];
-        if (!tile) continue;
-        const [sx, sy, x, y, width, height] = tile;
-        tiles.clearRect(x, y, width, height);
-        tiles.drawImage(atlas, sx, sy, width, height, x, y, width, height);
-      }
-    }
-    ctx.clearRect(0, 0, 1170, 360);
-    ctx.drawImage(clothes, 0, 0);
-    if (time < launch) {
+
+    ctx.clearRect(0, 0, 1695, 288);
+    ctx.drawImage(source, 0, 0, 246, 288, 0, 0, 246, 288);
+    ctx.drawImage(clothes, 761, 0, 936, 288);
+    if (steady) {
+      ctx.drawImage(source, inkX, inkY, 912, 158, inkX, inkY, 912, 158);
+    } else if (time < launch) {
+      const tip = trace(mask, source, time);
       ctx.drawImage(ink, inkX, inkY);
-      // Blend only the changing patch at the screen's actual refresh time.
-      const next = frames[lastTile + 1];
-      if (fraction && next) {
-        const [sx, sy, x, y, w, h] = next;
-        ctx.save();
-        ctx.clearRect(inkX + x, inkY + y, w, h);
-        ctx.globalAlpha = 1 - fraction;
-        ctx.drawImage(ink, x, y, w, h, inkX + x, inkY + y, w, h);
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = fraction;
-        ctx.drawImage(atlas, sx, sy, w, h, inkX + x, inkY + y, w, h);
-        ctx.restore();
-      }
+      ctx.fillStyle = tip.dot || time > eraseStart ? '#FF6B00' : '#0B3D32';
+      ctx.beginPath();
+      ctx.arc(tip.x, tip.y, time > eraseStart ? 6 : 11, 0, 2 * Math.PI);
+      ctx.fill();
+    } else {
+      drawBall(ctx, time);
     }
-    drawPen(ctx, time);
   };
 }
