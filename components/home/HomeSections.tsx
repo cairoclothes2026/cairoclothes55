@@ -50,14 +50,18 @@ export function Hero({ locale }: { locale: Locale }) {
         </div>
       </div>
       <figure className="cc-hero-media">
-        <Image
-          src="/images/cairo-shopping-atelier.webp"
-          alt={t(locale, 'امرأة تحمل حقائب التسوق داخل متجر ملابس', 'A woman carrying shopping bags in a clothing store')}
-          width={1400}
-          height={788}
-          priority
-          sizes="(max-width: 860px) 100vw, 54vw"
-        />
+        <picture>
+          <source media="(max-width: 600px)" srcSet="/images/cairo-shopping-family-mobile.webp" />
+          <Image
+            src="/images/cairo-shopping-family.webp"
+            alt={t(locale, 'رجل وسيدة تتوسطهما طفلة بفستان برتقالي في شارع محلات ملابس بالقاهرة', 'A man and woman walking with a girl in an orange dress between them, outside Cairo clothing shops')}
+            width={2172}
+            height={724}
+            loading="eager"
+            fetchPriority="high"
+            unoptimized
+          />
+        </picture>
       </figure>
     </section>
   );

@@ -1,0 +1,35 @@
+.cc-home .cc-size-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0; font-size:14px; }
+.cc-size-row select, .cc-size-row button { font:inherit; min-height:42px; border-radius:10px; padding:0 12px; color:inherit; border:1px solid var(--border, #0B3D32); background:var(--cream); max-width:100%; }
+.cc-size-row :is(select, button):hover { background:var(--stone); color:var(--green); }
+.cc-home .cc-size-row button { display:none; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.cc-home .cc-size-row .cc-load-sizes { display:inline-block; cursor:pointer; }
+.cc-visit-faq { max-width:980px; width:92%; margin:32px auto 46px; color:var(--cc-navy); }
+.cc-visit-faq h2 { font-size:clamp(20px,3vw,28px); margin-bottom:14px; }
+.cc-visit-faq details { border-block-start:1px solid var(--cc-line,#D0D5CF); }
+.cc-visit-faq summary { cursor:pointer; padding:15px 2px; font-size:16px; font-weight:700; }
+.cc-visit-faq details[open] summary { text-decoration:underline var(--orange) 2px; text-underline-offset:4px; }
+.cc-visit-faq details p { margin:0; max-width:72ch; padding:0 6px 16px; line-height:1.8; }
+.cc-visit-faq a { color:inherit; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+.cc-compare-bar small { flex:1 1 100%; font-size:13px; line-height:1.45; }
+.cc-compare-scroll:focus-visible, .cc-visit-faq summary:focus-visible, .cc-size-row select:focus-visible { outline:3px solid var(--green); outline-offset:2px; }
+.cc-comparison-loading { min-height:160px; background:var(--cream); border-radius:12px; }
+.cc-loading-cards i { width:70%; margin:14px 8%; display:block; height:12px; border-radius:6px; background:var(--stone); }
+.cc-loading-cards i:last-child { width:42%; }
+.cc-loading-cards .cc-card-media { background:var(--stone); }
+@media (prefers-reduced-motion:no-preference){
+  .cc-loading-cards .cc-card-media, .cc-comparison-loading { animation:cc-wait 1.5s alternate infinite; }
+  @keyframes cc-wait { to { opacity:.55; } }
+}
+@media(max-width:600px) {
+  .cc-home .cc-size-row button { display:inline-block; }
+  .cc-home .cc-size-row { gap:6px; margin-block:10px; padding-inline:2px; }
+  .cc-size-row select { min-width:0; max-width:100%; flex:1 1 7em; }
+  .cc-size-row #cc-price-order { flex-basis:9em; }
+  .cc-size-row select, .cc-size-row button { min-height:40px; padding-inline:8px; }
+  .cc-visit-faq { margin-block:24px; }
+  .cc-home .cc-compare-scroll { max-height:min(42dvh,360px); }
+  .cc-loading-cards .cc-card:nth-child(n+4) { display:none; }
+}
+@media(max-width:360px) {
+  .cc-home #discover .cc-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+}
