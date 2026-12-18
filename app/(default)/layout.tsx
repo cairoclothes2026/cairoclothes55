@@ -2,6 +2,7 @@ import { SignatureInks } from '@/components/BrandSignature';
 import type { Viewport } from 'next';
 import '../globals.css';
 import '../mobile-controls.css';
+import '../storefront.css';
 import { baseMetadata } from '@/lib/base-metadata';
 
 export const viewport: Viewport = { themeColor: '#0B3D32' };
