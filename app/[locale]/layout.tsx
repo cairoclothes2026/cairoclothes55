@@ -1,6 +1,8 @@
+import { SignatureInks } from '@/components/BrandSignature';
 import { notFound } from 'next/navigation';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import '../globals.css';
+import '../mobile-controls.css';
 import '../catalog-pages.css';
 import '@/components/onboarding.css';
 import '../site-views.css';
@@ -11,6 +13,8 @@ import { PageNavigation } from '@/components/PageNavigation';
 import { LegalSiteFooter } from '@/components/LegalSiteFooter';
 
 const supportedLocales = ['ar', 'en'] as const;
+
+export const viewport: Viewport = { themeColor: '#0B3D32' };
 
 export async function generateMetadata(): Promise<Metadata> {
   return { ...baseMetadata(), robots: { index: false, follow: true } };
@@ -32,7 +36,10 @@ export default async function LocaleLayout({
         <link rel="preload" href="/fonts/Impact.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/Alyamama-Regular.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
       </head>
-      <body><PageNavigation locale={locale as 'ar' | 'en'} />{children}<LegalSiteFooter locale={locale as 'ar' | 'en'} /></body>
+      <body>
+        <SignatureInks />
+        <PageNavigation locale={locale as 'ar' | 'en'} />{children}<LegalSiteFooter locale={locale as 'ar' | 'en'} />
+      </body>
     </html>
   );
 }
