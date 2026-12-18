@@ -8,7 +8,7 @@ let artwork: Promise<HTMLImageElement[]> | undefined;
 
 function loadArtwork() {
   if (!artwork) {
-    const names = ['cairo-connected-strokes-clean', 'sage-tee-3d', 'taupe-shorts-3d', 'ivory-sweatshirt-3d'];
+    const names = ['cairo-signature-line', 'sage-tee-3d', 'taupe-shorts-3d', 'ivory-sweatshirt-3d'];
     artwork = Promise.all(names.map(async name => {
       const image = new window.Image();
       image.src = `/${name}.webp`;
@@ -96,8 +96,8 @@ export function AnimatedWordmark() {
 
   return (
     <span className="wordmark-player">
-      <Image className="brand-signature-image" src="/cairo-signature-sage-3d.webp" alt="" width={1170} height={360} loading="eager" unoptimized />
-      <canvas ref={canvasRef} width={1170} height={360} aria-hidden="true" />
+      <Image className="brand-signature-image" src="/cairo-signature-line.webp" alt="" width={1695} height={288} loading="eager" unoptimized />
+      <canvas ref={canvasRef} width={1695} height={288} aria-hidden="true" />
     </span>
   );
 }

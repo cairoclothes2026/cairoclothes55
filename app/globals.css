@@ -208,26 +208,11 @@ a {
 /* Keep the apparel photography intact and tint just the two inks of the static signature. */
 .brand-signature-art > .brand-signature-image { filter: url("#cc-light-ink"); }
 .wordmark-player { position: relative; display: block; }
-.wordmark-player > .brand-signature-image { clip-path: inset(0 0 0 49%); }
-.wordmark-player::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("/cairo-signature-sage-3d.webp") center / 100% 100% no-repeat;
-  clip-path: inset(0 51% 0 0);
-  filter: url("#cc-dark-ink");
-}
 .wordmark-player canvas { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .wordmark-player[data-motion="playing"] canvas { visibility: visible; }
-  .wordmark-player[data-motion="playing"]::before,
   .wordmark-player[data-motion="playing"] .brand-signature-image { visibility: hidden; }
 }
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .wordmark-player:not([data-motion])::before,
-  .wordmark-player:not([data-motion]) .brand-signature-image { animation: cc-wordmark-loading 1.5s step-end; }
-}
-@keyframes cc-wordmark-loading { from { visibility: hidden; } to { visibility: visible; } }
 .brand-signature .brand-signature-caption {
   display: block;
   max-inline-size: 100%;
