@@ -144,6 +144,34 @@ function checkOrigin(request: NextRequest) {
   return Boolean(origin && origin === request.nextUrl.origin);
 }
 
+// Multipart parsing buffers the body. Enforce the envelope limit even when
+// there is no Content-Length, before an oversized body reaches formData().
+async function readProductForm(request: Request) {
+  const limit = productImageMaxBytes + 64 * 1024;
+  if (Number(request.headers.get('content-length')) > limit) return 'too_large';
+  if (!request.body) return null;
+
+  const reader = request.body.getReader();
+  let received = 0;
+  const bounded = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) return controller.close();
+      received += value.byteLength;
+      if (received > limit) {
+        controller.error(new Error('image_form_too_large'));
+        await reader.cancel();
+        return;
+      }
+      controller.enqueue(value);
+    },
+    cancel(reason) { return reader.cancel(reason); },
+  });
+  const headers = { 'Content-Type': request.headers.get('content-type')! };
+  const form = await new Response(bounded, { headers }).formData().catch(() => null);
+  return received > limit ? 'too_large' : form;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const access = await getSignedInUser();
@@ -211,10 +239,10 @@ async function saveProduct(request: NextRequest, editing: boolean) {
   let body: ProductInput | null;
   let image: Blob | null = null;
   if (request.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data')) {
-    if (Number(request.headers.get('content-length')) > productImageMaxBytes + 64 * 1024) {
+    const form = await readProductForm(request);
+    if (form === 'too_large') {
       return NextResponse.json({ error: 'invalid_image' }, { status: 413 });
     }
-    const form = await request.formData().catch(() => null);
     const payload = form?.get('product');
     if (typeof payload !== 'string' || payload.length > 16 * 1024) {
       return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
