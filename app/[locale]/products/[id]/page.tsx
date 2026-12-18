@@ -1,129 +1,107 @@
-import { notFound } from 'next/navigation';
-import { ProductProfile } from '@/components/ProductProfile';
-import type { CatalogData, Locale } from '@/lib/catalog';
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { getPublicCatalog } from '@/lib/catalog-server';
-import { salePrice } from '@/lib/number-format';
-import { canIndexSite, localizedAlternates, SITE_ORIGIN } from '@/lib/site-seo';
-import { catalogImageUrl } from '@/lib/catalog-image-url';
 import { JsonLd } from '@/components/JsonLd';
+import { ProductProfile } from '@/components/ProductProfile';
+import { getPublicCatalog } from '@/lib/catalog-server';
+import { homePath } from '@/lib/home-path';
+import { salePrice } from '@/lib/number-format';
+import { absoluteSiteUrl, catalogMetadata, catalogPlace, catalogShareImage, categoryLabels, shouldIndexPage } from '@/lib/site-seo';
 
 type PageProps = { params: Promise<{ locale: string; id: string }> };
 
-function absoluteImage(image: string) {
-  try {
-    return new URL(catalogImageUrl(image, 1200), SITE_ORIGIN ? `${SITE_ORIGIN}/` : undefined).toString();
-  } catch {
-    return undefined;
-  }
-}
-
-function mapCategoryToSchema(category: 'women' | 'men' | 'kids'): string {
-  switch (category) {
-    case 'women': return 'https://schema.org/WomensClothing';
-    case 'men': return 'https://schema.org/MensClothing';
-    case 'kids': return 'https://schema.org/ChildrensClothing';
-  }
-}
-
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+async function productView({ params }: PageProps) {
   const { locale, id } = await params;
   if (locale !== 'ar' && locale !== 'en') notFound();
   await connection();
   const catalog = await getPublicCatalog(id);
-  const product = catalog?.products.find((item) => item.id === id);
-  const store = product && catalog?.stores.find((item) => item.id === product.storeId);
+  const product = catalog?.products.find(item => item.id === id);
+  const store = product && catalog?.stores.find(item => item.id === product.storeId);
   if (catalog?.source === 'database' && (!product || !store)) notFound();
-  if (!product || !store) {
-    return { title: locale === 'ar' ? 'تفاصيل المنتج' : 'Product details', robots: { index: false, follow: true } };
-  }
-
-  const ar = locale === 'ar';
-  const name = ar ? product.ar : product.en;
-  const storeName = ar ? store.ar : store.en;
-  const area = catalog?.areas.find((item) => item.id === store.areaId);
-  const areaName = area ? (ar ? area.ar : area.en) : (ar ? 'القاهرة' : 'Cairo');
-  const price = salePrice(product.price, product.discountPercent);
-  const route = `/${locale}/products/${id}`;
-  const title = ar ? `${name} في ${storeName}، القاهرة` : `${name} at ${storeName}, Cairo`;
-  const description = ar
-    ? `اكتشف ${name} لدى ${storeName} في ${areaName}، القاهرة. السعر ${price} جنيهًا؛ أكّد المقاس والتوفر مع المحل قبل الزيارة.`
-    : `Find ${name} at ${storeName} in ${areaName}, Cairo. Listed at EGP ${price}; confirm size and availability with the store before visiting.`;
-  const image = product.image ? absoluteImage(product.image) : undefined;
-
+  const area = catalog?.areas.find(item => item.id === store?.areaId);
   return {
-    title,
-    description,
-    alternates: SITE_ORIGIN ? { canonical: route, ...localizedAlternates(`/ar/products/${id}`, `/en/products/${id}`) } : undefined,
-    robots: { index: canIndexSite() && catalog?.source === 'database', follow: true },
-    openGraph: {
-      type: 'website',
-      title,
-      description,
-      locale: ar ? 'ar_EG' : 'en_US',
-      ...(SITE_ORIGIN ? { url: new URL(route, `${SITE_ORIGIN}/`).toString() } : {}),
-      ...(image ? { images: [{ url: image, alt: name }] } : {}),
-    },
-  };
+    locale, id, catalog, product, store, area,
+    path: `/products/${encodeURIComponent(id)}`,
+    image: catalogShareImage(product?.image),
+    index: shouldIndexPage(catalog, Boolean(product && store)),
+  } as const;
 }
 
-export default async function ProductPage({ params }: PageProps) {
-  const { locale, id } = await params;
-  if (locale !== 'ar' && locale !== 'en') notFound();
-  await connection();
-  const catalog: CatalogData | null = await getPublicCatalog(id);
-  const product = catalog?.products.find((item) => item.id === id);
-  const store = product && catalog?.stores.find((item) => item.id === product.storeId);
-  if (catalog?.source === 'database' && (!product || !store)) notFound();
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const { locale, product, store, area, path, index, image } = await productView(props);
+  const ar = locale === 'ar';
+  if (!product || !store) {
+    return { title: ar ? 'تفاصيل المنتج' : 'Product details', robots: { index: false, follow: true } };
+  }
+  const name = product[locale];
+  const place = catalogPlace(locale, area);
+  const price = salePrice(product.price, product.discountPercent);
+  const title = ar ? `${name} لدى ${store.ar} في ${place}` : `${name} at ${store.en} in ${place}`;
+  const description = product.available
+    ? ar
+      ? `سعر ${name} لدى ${store.ar} في ${place} هو ${price} جنيهًا. تأكّد من المقاس والتوفّر مع المحل قبل الزيارة.`
+      : `Find ${name} at ${store.en} in ${place} for EGP ${price}. Confirm the size and availability before visiting.`
+    : ar
+      ? `${name} غير متاح حاليًا لدى ${store.ar} في ${place}. تواصل مع المحل للاستفسار عن موعد توفّره.`
+      : `${name} is currently unavailable at ${store.en} in ${place}. Ask the store when it will be back.`;
 
-  const name = product && (locale === 'ar' ? product.ar : product.en);
-  const price = product ? salePrice(product.price, product.discountPercent) : 0;
-  const productUrl = SITE_ORIGIN ? new URL(`/${locale}/products/${id}`, `${SITE_ORIGIN}/`).toString() : undefined;
-  const storeUrl = store ? (SITE_ORIGIN ? new URL(`/${locale}/stores/${store.slug}`, `${SITE_ORIGIN}/`).toString() : undefined) : undefined;
-  const schema = canIndexSite() && catalog?.source === 'database' && product && name && productUrl
-    ? {
-        '@context': 'https://schema.org',
+  return catalogMetadata({ locale, path, title, description, index, image: image ? { url: image, alt: name } : undefined });
+}
+
+export default async function ProductPage(props: PageProps) {
+  const { locale, id, catalog, product, store, area, path, index, image } = await productView(props);
+  const ar = locale === 'ar';
+  const productUrl = absoluteSiteUrl(`/${locale}${path}`);
+  const storeUrl = store && absoluteSiteUrl(`/${locale}/stores/${encodeURIComponent(store.slug)}`);
+  const schema = index && product && store && productUrl && storeUrl ? {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: ar ? 'الرئيسية' : 'Home', item: absoluteSiteUrl(homePath(locale)) },
+          { '@type': 'ListItem', position: 2, name: categoryLabels[product.category][locale], item: absoluteSiteUrl(`/${locale}/${product.category}`) },
+          { '@type': 'ListItem', position: 3, name: product[locale], item: productUrl },
+        ],
+      },
+      {
         '@type': 'Product',
-        name,
+        '@id': `${productUrl}#product`,
+        name: product[locale],
         sku: product.id,
-        brand: {
-          '@type': 'Brand',
-          name: store && (locale === 'ar' ? store.ar : store.en),
-        },
-        ...(product.descriptionAr || product.descriptionEn ? { description: locale === 'ar' ? product.descriptionAr : product.descriptionEn } : {}),
-        ...(product.image ? { image: [absoluteImage(product.image)] } : {}),
-        category: product.category,
-        additionalType: mapCategoryToSchema(product.category),
-        color: product.color,
-        size: product.sizes.length > 0 ? product.sizes.map((size) => ({
-          '@type': 'SizeSpecification',
-          name: size,
-        })) : undefined,
-        // This is an in-store discovery listing; purchase is completed at the store, not through Cairo Clothes
+        url: productUrl,
+        description: (ar ? product.descriptionAr : product.descriptionEn) || undefined,
+        image: image ? [image] : undefined,
+        category: categoryLabels[product.category][locale],
+        // Only published attributes are product facts. The card swatch is a UI fallback.
+        color: product.colors?.length ? product.colors : undefined,
+        material: product.fabric || undefined,
+        size: product.sizes.length ? product.sizes : undefined,
         offers: {
           '@type': 'Offer',
           url: productUrl,
-          price,
+          price: salePrice(product.price, product.discountPercent),
           priceCurrency: 'EGP',
           availability: product.available ? 'https://schema.org/InStoreOnly' : 'https://schema.org/OutOfStock',
-          seller: store ? {
+          seller: {
             '@type': 'ClothingStore',
-            name: locale === 'ar' ? store.ar : store.en,
+            '@id': `${storeUrl}#store`,
+            name: store[locale],
             url: storeUrl,
-            address: store.addressAr || store.addressEn ? {
+            address: {
               '@type': 'PostalAddress',
-              streetAddress: locale === 'ar' ? store.addressAr : store.addressEn,
-              addressLocality: 'Cairo',
+              streetAddress: (ar ? store.addressAr : store.addressEn) || undefined,
+              addressLocality: area?.[locale] || (ar ? 'القاهرة' : 'Cairo'),
               addressCountry: 'EG',
-            } : undefined,
-          } : undefined,
-          description: locale === 'ar'
-            ? 'السعر للإشارة فقط؛ الشراء يتم في المحل مباشرة. أكّد السعر والتوفر مع المحل قبل الزيارة.'
-            : 'Price for reference only; purchase is made in-store directly. Confirm price and availability with the store before visiting.',
+            },
+          },
+          description: ar
+            ? 'الشراء من المحل مباشرة. تأكّد من السعر والتوفّر قبل الزيارة.'
+            : 'Purchase directly in the store. Confirm price and availability before visiting.',
         },
-      }
-    : null;
+      },
+    ],
+  } : null;
 
-  return <>{schema && <JsonLd data={schema} />}<ProductProfile locale={locale as Locale} id={id} initialCatalog={catalog} /></>;
+  return <>{schema && <JsonLd data={schema} />}<ProductProfile locale={locale} id={id} initialCatalog={catalog} /></>;
 }
