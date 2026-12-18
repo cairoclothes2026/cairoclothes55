@@ -64,13 +64,13 @@ test('the canvas and reduced-motion fallback share the approved one-line signatu
   assert.equal(webp.readUIntLE(27, 3) + 1, 288);
 });
 
-test('header artwork sits directly on the green surface on mobile and desktop', () => {
+test('header artwork sits directly on the charcoal surface on mobile and desktop', () => {
   const shell = read('app/storefront.css').toString();
   const motion = read('components/home/signature-motion.ts').toString();
   assert.match(shell, /\.persistent-brand>a,html body \.cc-header \.cc-brand,html body \.cc-mobile-brand \.cc-brand\s*\{[^}]*background: transparent;/);
   assert.match(shell, /\.persistent-brand,html body \.cc-home \.cc-mobile-brand\s*\{[^}]*background: var\(--green\) !important;/);
   assert.match(home, /--cc-mobile-brand-surface: var\(--green\)/);
-  assert.match(motion, /'#FF6B00' : '#F7F3E6'/);
+  assert.match(motion, /'#EB5E28' : '#FFFCF2'/);
 });
 
 function luminance(hex) {
@@ -81,8 +81,8 @@ function luminance(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-test('all interface styles use the four approved colors', () => {
-  const palette = new Set(['#0B3D32', '#FF6B00', '#F7F3E6', '#D0D5CF']);
+test('all interface styles use the eight approved colors', () => {
+  const palette = new Set(['#252422', '#EB5E28', '#ECE8DF', '#CCC5B9', '#403D39', '#655F55', '#938A7C', '#FFFCF2']);
   for (const dir of ['app', 'components']) {
     for (const file of readdirSync(new URL('../' + dir, import.meta.url), { recursive: true })) {
       if (!file.endsWith('.css')) continue;
@@ -97,11 +97,14 @@ test('all interface styles use the four approved colors', () => {
 
 test('public palette preserves contrast for prices, buttons, footer and status messages', () => {
   const colors = Object.fromEntries([...globals.matchAll(/--([\w-]+):\s*(#[\da-f]{6});/gi)].map(([, k, v]) => [k, v]));
-  assert.deepEqual(colors, { green: '#0B3D32', orange: '#FF6B00', stone: '#D0D5CF', cream: '#F7F3E6' });
+  assert.deepEqual(colors, {
+    green: '#252422', orange: '#EB5E28', cream: '#ECE8DF', stone: '#CCC5B9',
+    burgundy: '#403D39', slate: '#655F55', border: '#938A7C', paper: '#FFFCF2',
+  });
   for (const [, name, source] of globals.matchAll(/--([\w-]+):\s*var\(--([\w-]+)\);/g)) {
     colors[name] = colors[source];
   }
-  // Orange is an accent for icons and indicators. Body copy uses green and light surfaces.
+  // Orange is an accent for icons and indicators. Body copy uses charcoal and light surfaces.
   assert.ok((luminance(colors.orange) + 0.05) / (luminance(colors.green) + 0.05) >= 3);
   for (const [fg, bg] of [
     [colors.navy, colors.paper], [colors.burgundy, colors.paper],
