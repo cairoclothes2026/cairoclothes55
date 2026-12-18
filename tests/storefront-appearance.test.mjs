@@ -1,0 +1,106 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const read = path => readFileSync(new URL('../' + path, import.meta.url));
+const globals = read('app/globals.css').toString();
+const home = read('components/home/home.css').toString();
+
+test('catalog fonts are local, declared once and backed by readable font tables', () => {
+  const fonts = [...(globals + home).matchAll(/@font-face\s*\{([^}]+)\}/g)];
+  const paths = new Set();
+  for (const [, block] of fonts) {
+    const src = block.match(/url\(['"]?(\/fonts\/[^'")]+)['"]?\)/)?.[1];
+    assert.ok(src && !paths.has(src), 'missing or duplicate font URL ' + src);
+    paths.add(src);
+    const file = read('public' + src);
+    assert.ok(['00010000', '4f54544f'].includes(file.subarray(0, 4).toString('hex')), src);
+    const tables = new Set();
+    for (let i = 0; i < file.readUInt16BE(4); i++) {
+      const start = 12 + 16 * i;
+      assert.ok(file.readUInt32BE(start + 8) + file.readUInt32BE(start + 12) <= file.length, src);
+      tables.add(file.toString('ascii', start, start + 4));
+    }
+    assert.ok(tables.has('cmap') && tables.has('head'), src);
+  }
+  for (const file of ['app/(default)/layout.tsx', 'app/[locale]/layout.tsx']) {
+    const links = [...read(file).toString().matchAll(/href="(\/fonts\/[^"]+)"/g)];
+    for (const [, link] of links) assert.ok(paths.has(link), file + ' ' + link);
+  }
+  assert.ok(paths.size > 0);
+});
+
+test('tab and home-screen icons share a square PNG asset', () => {
+  const source = read('lib/base-metadata.ts').toString();
+  const url = source.match(/const siteIcon = ['"]([^'"]+)['"]/)?.[1];
+  assert.match(source, /url:\s*siteIcon/);
+  assert.match(source, /apple:\s*siteIcon/);
+  const png = read('public' + url);
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.equal(png.readUInt32BE(16), png.readUInt32BE(20));
+  assert.ok(png.readUInt32BE(16) >= 180);
+  const size = png.readUInt32BE(16);
+  assert.ok(source.includes(`sizes: '${size}x${size}'`));
+  assert.ok(read('components/HomePage.tsx').toString().includes(`logo: absoluteSiteUrl('${url}')`));
+  assert.deepEqual(png, read('public/cairo-clothes-mark.png'));
+});
+
+function luminance(hex) {
+  const [r, g, b] = hex.slice(1).match(/../g).map(n => {
+    const s = parseInt(n, 16) / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+test('all interface styles use the four approved colors', () => {
+  const palette = new Set(['#0B3D32', '#FF6B00', '#F7F3E6', '#D0D5CF']);
+  for (const dir of ['app', 'components']) {
+    for (const file of readdirSync(new URL('../' + dir, import.meta.url), { recursive: true })) {
+      if (!file.endsWith('.css')) continue;
+      const css = read(dir + '/' + file.replaceAll('\\', '/')).toString();
+      for (const [hex] of css.matchAll(/#[a-f0-9]{3,8}\b/gi)) {
+        assert.ok(palette.has(hex.toUpperCase()), file + ' ' + hex);
+      }
+      assert.doesNotMatch(css, /:\s*(?:black|white)\b/i, file);
+    }
+  }
+});
+
+test('public palette preserves contrast for prices, buttons, footer and status messages', () => {
+  const colors = Object.fromEntries([...globals.matchAll(/--([\w-]+):\s*(#[\da-f]{6});/gi)].map(([, k, v]) => [k, v]));
+  assert.deepEqual(colors, { green: '#0B3D32', orange: '#FF6B00', stone: '#D0D5CF', cream: '#F7F3E6' });
+  for (const [, name, source] of globals.matchAll(/--([\w-]+):\s*var\(--([\w-]+)\);/g)) {
+    colors[name] = colors[source];
+  }
+  // Orange is an accent for icons and indicators. Body copy uses green and light surfaces.
+  assert.ok((luminance(colors.orange) + 0.05) / (luminance(colors.green) + 0.05) >= 3);
+  for (const [fg, bg] of [
+    [colors.navy, colors.paper], [colors.burgundy, colors.paper],
+    [colors.slate, colors.cream], [colors.green, colors.stone],
+    [colors.gold, colors.navy], [colors.plum, colors.paper],
+    [home.match(/\.cc-avail\.is-on\s*\{\s*color:\s*(#\w+)/)[1], colors.paper],
+    [home.match(/\.cc-avail\.is-off\s*\{\s*color:\s*(#\w+)/)[1], colors.paper],
+  ]) {
+    const [dark, light] = [luminance(fg), luminance(bg)].sort((a, b) => a - b);
+    assert.ok((light + 0.05) / (dark + 0.05) >= 4.5, fg + ' on ' + bg);
+  }
+  assert.match(home, /\.cc-footer-copy\s*\{[^}]*color:\s*var\(--cc-gold\)/);
+  assert.match(home, /\.cc-compare-btn:hover:not\([^)]*\.is-active/);
+});
+
+test('the family hero and three category panels use the approved wide images', () => {
+  const sections = read('components/home/HomeSections.tsx').toString();
+  assert.ok(sections.includes('media="(max-width: 600px)" srcSet="/images/cairo-shopping-family-mobile.webp"'));
+  assert.ok(sections.includes('src="/images/cairo-shopping-family.webp"'));
+  assert.ok(home.includes('/images/cairo-terrace-781.webp'));
+  for (const [name, width] of [['cairo-shopping-family', 2172], ['cairo-shopping-family-mobile', 1248], ['cairo-terrace-781', 2172]]) {
+    const webp = read('public/images/' + name + '.webp');
+    assert.equal(webp.toString('ascii', 8, 12), 'WEBP');
+    assert.equal(webp.readUInt32LE(4) + 8, webp.length);
+    const chunk = webp.indexOf('VP8 ');
+    assert.ok(chunk >= 12);
+    assert.equal(webp.readUInt16LE(chunk + 14) & 0x3fff, width);
+    assert.equal(webp.readUInt16LE(chunk + 16) & 0x3fff, width / 3);
+  }
+});
