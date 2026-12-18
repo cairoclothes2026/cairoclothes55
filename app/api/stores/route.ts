@@ -26,6 +26,9 @@ function slugBase(value: string) {
 }
 
 export async function POST(request: NextRequest) {
+  if (request.headers.get('origin') !== request.nextUrl.origin) {
+    return NextResponse.json({ error: 'invalid_origin' }, { status: 403 });
+  }
   let payload: unknown;
   try {
     payload = await request.json();
