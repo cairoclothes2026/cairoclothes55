@@ -23,7 +23,7 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
   const currentPrice = product ? salePrice(product.price, discount) : 0;
   const name = product && (product[locale] || product[ar ? 'en' : 'ar']);
   const description = product && (ar ? product.descriptionAr : product.descriptionEn);
-  const address = store ? (ar ? store.addressAr : store.addressEn) : '';
+  const address = store && (ar ? store.addressAr || store.addressEn : store.addressEn || store.addressAr);
   const phone = storeContactNumber(store?.phone ?? '');
   const hasWhatsApp = Boolean(whatsappNumber(store?.whatsapp ?? ''));
   const updated = product?.updatedAt && Number.isFinite(Date.parse(product.updatedAt)) ? product.updatedAt : null;
@@ -53,7 +53,7 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
             <a className="cc-product-back" href={`/${locale}/stores/${store.slug}`}>← {ar ? `العودة إلى ${store.ar}` : `Back to ${store.en}`}</a>
             <article className="cc-product-detail">
               <figure className="cc-product-detail-photo">
-                <CatalogImage image={product.image} width={1000} height={750} alt={name} loading="eager" priority />
+                <CatalogImage productId={product.id} image={product.image} width={1000} height={750} alt={name} loading="eager" priority />
                 {discount > 0 && <span className="cc-discount-ribbon" data-high-discount={discount > 30 || undefined} aria-label={ar ? `خصم ${formatNumber(discount, locale)}٪` : `${discount}% OFF`}>{ar ? `خصم ${formatNumber(discount, locale)}٪` : `${discount}% OFF`}</span>}
               </figure>
               <section className="cc-product-detail-info">

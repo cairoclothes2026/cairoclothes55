@@ -5,7 +5,7 @@ import '../mobile-controls.css';
 import '../storefront.css';
 import { baseMetadata } from '@/lib/base-metadata';
 
-export const viewport: Viewport = { themeColor: '#0B3D32' };
+export const viewport: Viewport = { themeColor: '#252422' };
 export const metadata = baseMetadata();
 
 export default function DefaultRootLayout({ children }: { children: React.ReactNode }) {

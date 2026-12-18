@@ -15,7 +15,7 @@ import { LegalSiteFooter } from '@/components/LegalSiteFooter';
 
 const supportedLocales = ['ar', 'en'] as const;
 
-export const viewport: Viewport = { themeColor: '#0B3D32' };
+export const viewport: Viewport = { themeColor: '#252422' };
 
 export async function generateMetadata(): Promise<Metadata> {
   return { ...baseMetadata(), robots: { index: false, follow: true } };

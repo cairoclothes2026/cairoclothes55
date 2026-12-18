@@ -39,7 +39,7 @@ function mapProducts(productRows: ProductRow[], coupons: CouponRow[], storeAreas
       discountPercent: Number(product.discount_percent ?? 0),
       storeId: product.store_id,
       areaId: storeAreas.get(product.store_id) ?? '',
-      color: '#F7F3E6',
+      color: '#ECE8DF',
       updatedAt: product.updated_at,
       image: product.images?.[0] ?? undefined,
       sizes: product.sizes ?? [],

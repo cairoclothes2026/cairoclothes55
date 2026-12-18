@@ -57,30 +57,30 @@
 
 
 :root {
-  --green: #0B3D32;
-  --orange: #FF6B00;
-  --cream: #F7F3E6;
-  --stone: #D0D5CF;
+  --green: #252422;
+  --orange: #EB5E28;
+  --cream: #ECE8DF;
+  --stone: #CCC5B9;
   --navy: var(--green);
   --terracotta: var(--orange);
-  --burgundy: var(--green);
-  --plum: var(--green);
-  --slate: var(--green);
+  --burgundy: #403D39;
+  --plum: var(--burgundy);
+  --slate: #655F55;
   --lavender: var(--stone);
-  --border: var(--green);
+  --border: #938A7C;
   --gold: var(--stone);
-  --paper: var(--cream);
+  --paper: #FFFCF2;
   --ink: var(--green);
   --dark-navy: var(--green);
-  --muted: var(--green);
+  --muted: var(--slate);
   --line: var(--stone);
-  --navy-soft: var(--green);
+  --navy-soft: var(--burgundy);
   accent-color: var(--green);
   color-scheme: light;
 }
 
-::selection { color: var(--cream); background: var(--green); }
-:where(input, select, textarea, button) { background-color: var(--cream); color: var(--green); }
+::selection { color: var(--paper); background: var(--green); }
+:where(input, select, textarea, button) { background-color: var(--paper); color: var(--green); }
 :where(input, textarea)::placeholder { color: var(--green); opacity: 1; }
 :where(a, button, input, textarea, select, summary):focus-visible {
   outline: 2px solid var(--green);
@@ -146,7 +146,7 @@ a {
   top: -40px;
   left: 6px;
   background: var(--navy);
-  color: var(--cream);
+  color: var(--paper);
   padding: 8px 12px;
   font-size: 14px;
   z-index: 100;
@@ -309,7 +309,7 @@ button.account-sign-out {
 .garment-field { display: grid; gap: .3rem; min-width: 0; }
 .garment-field select { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--border); border-radius: .6rem; padding: .4rem; background: var(--cream); color: var(--navy); font: inherit; }
 
-.cc-whatsapp { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: .25rem .75rem; border-radius: .7rem; background: var(--green); color: var(--cream); font-weight: 600; text-decoration: none; }
+.cc-whatsapp { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: .25rem .75rem; border-radius: .7rem; background: var(--green); color: var(--paper); font-weight: 600; text-decoration: none; }
 .cc-whatsapp svg { flex: none; }
 .product-click-count { margin-block: .6rem; padding: .6rem .85rem; background: var(--stone); color: var(--navy); border-radius: .65rem; }
 
@@ -341,7 +341,7 @@ body:has(.persistent-brand) .brand-page:not(:has(.brand-signature-caption)) { vi
 .persistent-brand > a { display: block; width: min(78vw, 254px); }
 .persistent-dock { position: fixed; inset-inline: 0; bottom: 0; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); direction: ltr; gap: 2px; border-top: 1px solid var(--stone); padding: 4px 3px calc(4px + env(safe-area-inset-bottom)); }
 .persistent-dock > :is(a,button) { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; border: 1px solid var(--stone); border-radius: 8px; font: inherit; font-size: clamp(10px,2.8vw,14px); background: transparent; color: var(--green); text-decoration: none; }
-.persistent-dock [aria-current="page"] { color: var(--cream); background: var(--green); }
+.persistent-dock [aria-current="page"] { color: var(--paper); background: var(--green); }
 #page-more:popover-open { position: fixed; inset: auto 8px calc(60px + env(safe-area-inset-bottom)) auto; margin: 0; display: grid; padding: 8px; border: 1px solid var(--stone); border-radius: 12px; background: var(--cream); }
 #page-more a { padding: 8px 16px; }
 #page-more a[href$="/account"] {

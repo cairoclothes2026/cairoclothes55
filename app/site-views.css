@@ -1363,7 +1363,7 @@
   .admin-sidebar .admin-section-nav button { width: auto; }
 }
 .admin-shell .modal-backdrop {
-  position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center;
   padding: 16px; background: var(--green);
 }
 .admin-shell .account-password-form {

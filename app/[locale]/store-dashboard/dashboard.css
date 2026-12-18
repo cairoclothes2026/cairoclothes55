@@ -194,7 +194,7 @@
 
 .merchant-products-page .modal-backdrop {
   position: fixed;
-  z-index: 20;
+  z-index: 90; /* Keep the save button above the persistent dock (80). */
   inset: 0;
   display: grid;
   place-items: center;

@@ -6,7 +6,8 @@ import { ProductProfile } from '@/components/ProductProfile';
 import { getPublicCatalog } from '@/lib/catalog-server';
 import { homePath } from '@/lib/home-path';
 import { salePrice } from '@/lib/number-format';
-import { absoluteSiteUrl, catalogMetadata, catalogPlace, catalogShareImage, categoryLabels, shouldIndexPage } from '@/lib/site-seo';
+import { clothingCategory, inStoreOffer, listingDescription, storeIdentity } from '@/lib/structured-catalog';
+import { absoluteSiteUrl, catalogMetadata, catalogPlace, categoryLabels, productShareImage, shouldIndexPage } from '@/lib/site-seo';
 
 type PageProps = { params: Promise<{ locale: string; id: string }> };
 
@@ -22,7 +23,7 @@ async function productView({ params }: PageProps) {
   return {
     locale, id, catalog, product, store, area,
     path: `/products/${encodeURIComponent(id)}`,
-    image: catalogShareImage(product?.image),
+    image: catalog?.source === 'database' && product && store ? productShareImage(product) : undefined,
     index: shouldIndexPage(catalog, Boolean(product && store)),
   } as const;
 }
@@ -36,7 +37,8 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const name = product[locale];
   const place = catalogPlace(locale, area);
   const price = salePrice(product.price, product.discountPercent);
-  const title = ar ? `${name} لدى ${store.ar} في ${place}` : `${name} at ${store.en} in ${place}`;
+  const listing = ar ? `${name} لدى ${store.ar} في ${place}` : `${name} at ${store.en} in ${place}`;
+  const title = product.available ? `${listing} · ${price} ${ar ? 'ج.م' : 'EGP'}` : listing;
   const description = product.available
     ? ar
       ? `سعر ${name} لدى ${store.ar} في ${place} هو ${price} جنيهًا. تأكّد من المقاس والتوفّر مع المحل قبل الزيارة.`
@@ -70,35 +72,14 @@ export default async function ProductPage(props: PageProps) {
         name: product[locale],
         sku: product.id,
         url: productUrl,
-        description: (ar ? product.descriptionAr : product.descriptionEn) || undefined,
+        description: listingDescription(product, store, locale),
         image: image ? [image] : undefined,
-        category: categoryLabels[product.category][locale],
+        category: clothingCategory,
         // Only published attributes are product facts. The card swatch is a UI fallback.
         color: product.colors?.length ? product.colors : undefined,
         material: product.fabric || undefined,
         size: product.sizes.length ? product.sizes : undefined,
-        offers: {
-          '@type': 'Offer',
-          url: productUrl,
-          price: salePrice(product.price, product.discountPercent),
-          priceCurrency: 'EGP',
-          availability: product.available ? 'https://schema.org/InStoreOnly' : 'https://schema.org/OutOfStock',
-          seller: {
-            '@type': 'ClothingStore',
-            '@id': `${storeUrl}#store`,
-            name: store[locale],
-            url: storeUrl,
-            address: {
-              '@type': 'PostalAddress',
-              streetAddress: (ar ? store.addressAr : store.addressEn) || undefined,
-              addressLocality: area?.[locale] || (ar ? 'القاهرة' : 'Cairo'),
-              addressCountry: 'EG',
-            },
-          },
-          description: ar
-            ? 'الشراء من المحل مباشرة. تأكّد من السعر والتوفّر قبل الزيارة.'
-            : 'Purchase directly in the store. Confirm price and availability before visiting.',
-        },
+        offers: inStoreOffer(product, productUrl, storeIdentity(store, area, locale, storeUrl), locale),
       },
     ],
   } : null;

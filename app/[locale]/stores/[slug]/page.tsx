@@ -5,7 +5,8 @@ import { JsonLd } from '@/components/JsonLd';
 import { StoreProfile } from '@/components/StoreProfile';
 import { getStoreCatalog } from '@/lib/catalog-server';
 import { homePath } from '@/lib/home-path';
-import { absoluteSiteUrl, catalogMetadata, catalogPlace, catalogShareImage, shouldIndexPage } from '@/lib/site-seo';
+import { storeIdentity } from '@/lib/structured-catalog';
+import { absoluteSiteUrl, catalogMetadata, catalogPlace, catalogShareImage, productShareImage, shouldIndexPage } from '@/lib/site-seo';
 
 type PageProps = { params: Promise<{ locale: string; slug: string }> };
 
@@ -17,10 +18,11 @@ async function storeView({ params }: PageProps) {
   const store = catalog?.stores.find(item => item.slug === slug);
   if (catalog?.source === 'database' && !store) notFound();
   const area = catalog?.areas.find(item => item.id === store?.areaId);
+  const cover = store && catalog?.products.find(item => item.storeId === store.id && item.image === store.image);
   return {
     locale, slug, catalog, store, area,
     path: `/stores/${encodeURIComponent(slug)}`,
-    image: catalogShareImage(store?.image),
+    image: cover ? productShareImage(cover) : catalogShareImage(store?.image),
     index: shouldIndexPage(catalog, Boolean(store)),
   } as const;
 }
@@ -57,20 +59,10 @@ export default async function StorePage(props: PageProps) {
         ],
       },
       {
-        '@type': 'ClothingStore',
-        '@id': `${url}#store`,
-        name: store[locale],
+        ...storeIdentity(store, area, locale, url),
         description: (ar ? store.descriptionAr : store.descriptionEn) || undefined,
-        url,
         image: image ? [image] : undefined,
         telephone: store.phone,
-        address: {
-          '@type': 'PostalAddress',
-          streetAddress: (ar ? store.addressAr : store.addressEn) || undefined,
-          addressLocality: area?.[locale] || (ar ? 'القاهرة' : 'Cairo'),
-          addressRegion: 'Cairo Governorate',
-          addressCountry: 'EG',
-        },
         geo: Number.isFinite(store.latitude) && Number.isFinite(store.longitude) ? {
           '@type': 'GeoCoordinates', latitude: store.latitude, longitude: store.longitude,
         } : undefined,

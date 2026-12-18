@@ -1,11 +1,11 @@
 .cc-home .cc-size-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0; font-size:14px; }
-.cc-size-row select, .cc-size-row button { font:inherit; min-height:42px; border-radius:10px; padding:0 12px; color:inherit; border:1px solid var(--border, #0B3D32); background:var(--cream); max-width:100%; }
+.cc-size-row select, .cc-size-row button { font:inherit; min-height:42px; border-radius:10px; padding:0 12px; color:inherit; border:1px solid var(--border, #252422); background:var(--cream); max-width:100%; }
 .cc-size-row :is(select, button):hover { background:var(--stone); color:var(--green); }
 .cc-home .cc-size-row button { display:none; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
 .cc-home .cc-size-row .cc-load-sizes { display:inline-block; cursor:pointer; }
 .cc-visit-faq { max-width:980px; width:92%; margin:32px auto 46px; color:var(--cc-navy); }
 .cc-visit-faq h2 { font-size:clamp(20px,3vw,28px); margin-bottom:14px; }
-.cc-visit-faq details { border-block-start:1px solid var(--cc-line,#D0D5CF); }
+.cc-visit-faq details { border-block-start:1px solid var(--cc-line,#CCC5B9); }
 .cc-visit-faq summary { cursor:pointer; padding:15px 2px; font-size:16px; font-weight:700; }
 .cc-visit-faq details[open] summary { text-decoration:underline var(--orange) 2px; text-underline-offset:4px; }
 .cc-visit-faq details p { margin:0; max-width:72ch; padding:0 6px 16px; line-height:1.8; }

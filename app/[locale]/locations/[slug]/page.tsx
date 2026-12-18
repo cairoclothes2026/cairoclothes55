@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { cache } from 'react';
-import { areas, type Locale } from '@/lib/catalog';
+import type { Locale } from '@/lib/catalog';
 import { getPublicCatalog } from '@/lib/catalog-server';
 import { salePrice } from '@/lib/number-format';
 import { homePath } from '@/lib/home-path';
@@ -13,20 +13,20 @@ import { CatalogImage } from '@/components/CatalogImage';
 type PageProps = { params: Promise<{ locale: string; slug: string }> };
 
 const locationView = cache(async (locale: Locale, slug: string) => {
-  const area = areas.find(item => item.id === slug);
-  if (!area) notFound();
   const catalog = await getPublicCatalog();
+  const area = catalog?.areas.find(item => item.id === slug);
+  if (catalog && !area) notFound();
   const stores = catalog?.stores.filter(s => s.areaId === slug) ?? [];
   const products = catalog?.products.filter(p => p.areaId === slug) ?? [];
   const ar = locale === 'ar';
-  const areaName = area[locale];
+  const areaName = area?.[locale] ?? (ar ? 'القاهرة' : 'Cairo');
   const title = ar ? `ملابس في ${areaName}` : `Clothing in ${areaName}`;
   const description = ar
     ? `اكتشف محلات الملابس في ${areaName}، وقارن أسعار القطع المنشورة وتعرّف على عناوين المحلات قبل زيارتها.`
     : `Find clothing stores in ${areaName}, compare listed prices and check the store locations before visiting.`;
   return {
     locale, ar, catalog, stores, products, areaName, title, description,
-    path: `/locations/${area.id}`,
+    path: `/locations/${encodeURIComponent(slug)}`,
     index: shouldIndexPage(catalog, stores.length > 0 || products.length > 0),
   } as const;
 });
@@ -89,7 +89,7 @@ export default async function LocationPage(props: PageProps) {
             <ul>
               {stores.map(store => (
                 <li key={store.id} className="cc-store-card">
-                  <a href={`/${locale}/stores/${store.slug}`}>
+                  <a href={`/${locale}/stores/${encodeURIComponent(store.slug)}`}>
                     <CatalogImage image={store.image} width={300} height={225} alt={ar ? store.ar : store.en} />
                     <h3>{ar ? store.ar : store.en}</h3>
                     <p className="cc-store-address">
@@ -112,7 +112,7 @@ export default async function LocationPage(props: PageProps) {
             <ul>
               {products.slice(0, 12).map(product => (
                 <li key={product.id} className="cc-product-card">
-                  <a href={`/${locale}/products/${product.id}`}>
+                  <a href={`/${locale}/products/${encodeURIComponent(product.id)}`}>
                     <CatalogImage image={product.image} width={300} height={225} alt={ar ? product.ar : product.en} />
                     <h3>{ar ? product.ar : product.en}</h3>
                     <p className="cc-product-price">
