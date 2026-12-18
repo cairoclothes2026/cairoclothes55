@@ -1,12 +1,10 @@
 import { CompareScale } from '@/components/CompareScale';
-import { ArrowUpLeft, ArrowUpRight, CalendarCheck, MapPin, MessageCircle, Search, Store as StoreIcon, Footprints, Info } from 'lucide-react';
+import { ArrowUpLeft, ArrowUpRight, CalendarCheck, MapPin, MessageCircle, Search, Footprints, Info } from 'lucide-react';
 import Image from 'next/image';
 import { BrandSignature } from '@/components/BrandSignature';
 import { homePath } from '@/lib/home-path';
 import { t, type Locale } from '@/lib/catalog';
-import { LEGAL_DOCUMENTS, legalUrl, type LegalDocumentId } from '@/lib/legal';
-
-const footerLegalLinks: LegalDocumentId[] = ['terms', 'privacy', 'merchant-agreement', 'product-policy'];
+import { StorefrontFooter } from '@/components/StorefrontFooter';
 
 /** Arrow that points "forward" in both reading directions. */
 export function GoIcon({ locale, size = 16 }: { locale: Locale; size?: number }) {
@@ -51,7 +49,7 @@ export function Hero({ locale }: { locale: Locale }) {
       </div>
       <figure className="cc-hero-media">
         <picture>
-          <source media="(max-width: 600px)" srcSet="/images/cairo-shopping-family-mobile.webp" />
+          <source media="(max-width: 600px)" srcSet="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" />
           <Image
             src="/images/cairo-shopping-family.webp"
             alt={t(locale, 'رجل وسيدة تتوسطهما طفلة بفستان برتقالي في شارع محلات ملابس بالقاهرة', 'A man and woman walking with a girl in an orange dress between them, outside Cairo clothing shops')}
@@ -118,68 +116,5 @@ export function VisitSection({ locale }: { locale: Locale }) {
 }
 
 export function SiteFooter({ locale, isDemo = false }: { locale: Locale; isDemo?: boolean }) {
-  const other = locale === 'ar' ? 'en' : 'ar';
-  return (
-    <footer className="cc-footer">
-      <div className="cc-footer-main">
-        <div className="cc-footer-brand">
-          <Brand locale={locale} light />
-          <p>{t(locale, 'اكتشف محليًا، اختر بثقة.', 'Discover local. Choose well.')}</p>
-        </div>
-        <nav aria-label={t(locale, 'روابط مفيدة', 'Useful links')}>
-          <a href={homePath(locale) + '#discover'}>{t(locale, 'اكتشف', 'Discover')}</a>
-          <a href={`/${locale}/stores`}>{t(locale, 'دليل المحلات', 'Store directory')}</a>
-          <a href={`/${locale}/online-stores`}>{t(locale, 'المتاجر الأونلاين', 'Online stores')}</a>
-          <a href={'/' + locale + '/about'}>{locale === 'ar' ? 'عن كايرو كلوثز' : <>About <span className="cc-wordmark">CAIRO CLOTHES</span></>}</a>
-          <a href={`/${locale}/register`}><StoreIcon size={15} aria-hidden="true" />{t(locale, 'إنشاء حساب', 'Create account')}</a>
-          <a href={homePath(other)} lang={other} hrefLang={other}>{locale === 'ar' ? 'English' : 'العربية'}</a>
-        </nav>
-      </div>
-      <div className="cc-footer-resources">
-        <section>
-          <h2>{t(locale, 'للمتسوق', 'For shoppers')}</h2>
-          <a href={homePath(locale) + '#discover'}>{t(locale, 'اكتشف المنتجات', 'Discover products')}</a>
-          <a href={`/${locale}/stores`}>{t(locale, 'دليل المحلات', 'Store directory')}</a>
-          <a href={`/${locale}/account`}>{t(locale, 'حسابي', 'My account')}</a>
-          <a href={`/${locale}/favorites`}>{t(locale, 'مفضلاتي', 'My favorites')}</a>
-          <a href={`/${locale}/register`}>{t(locale, 'إنشاء حساب', 'Create an account')}</a>
-        </section>
-        <section>
-          <h2>{t(locale, 'لصاحب المحل', 'For store owners')}</h2>
-          <a href={`/${locale}/join-store`}>{t(locale, 'إنشاء صفحة محل', 'Create a store page')}</a>
-          <a href={`/${locale}/store-dashboard`}>{t(locale, 'مساحة المحل وإدارة المنتجات', 'Store space and products')}</a>
-          <a href={`/${locale}/login`}>{t(locale, 'تسجيل الدخول', 'Sign in')}</a>
-        </section>
-      </div>
-      <section className="cc-footer-legal">
-        <h2>{t(locale, 'المعلومات القانونية', 'Legal information')}</h2>
-        <nav aria-label={t(locale, 'الصفحات القانونية', 'Legal pages')}>
-          {footerLegalLinks.map((id) => (
-            <a key={id} href={legalUrl(locale, id)}>{LEGAL_DOCUMENTS[id].title[locale]}</a>
-          ))}
-          <a href="/garment-credits.txt">{t(locale, 'مصادر صور الملابس', 'Garment photo credits')}</a>
-          <a className="cc-footer-contact" href="mailto:CAIROCLOTHES2026@GMAIL.COM">
-            {locale === 'ar' ? 'تواصل معنا' : 'Contact us'}: CAIROCLOTHES2026@GMAIL.COM
-          </a>
-        </nav>
-      </section>
-      <p className="cc-footer-note">
-        {isDemo
-          ? t(locale,
-              'نسخة تجريبية.',
-              'Demo version.')
-          : t(locale,
-              'تُحدّث المحلات المشاركة بيانات منتجاتها وأسعارها وتوفرها. تواصل مع المحل لتأكيد التفاصيل قبل الزيارة.',
-              'Participating stores update their product, price and availability details. Contact the store to confirm before visiting.')}
-      </p>
-      <p className="cc-footer-copy">
-        <span className="cc-wordmark">CAIRO CLOTHES</span> · {locale === 'ar' ? 'العالم أقرب مما تتخيل' : 'THE WORLD IS CLOSER'}
-      </p>
-      <p className="cc-footer-copy">
-        {locale === 'ar'
-          ? <>© 2026 · جميع الحقوق محفوظة</>
-          : <>© 2026 · All rights reserved</>}
-      </p>
-    </footer>
-  );
+  return <StorefrontFooter locale={locale} isDemo={isDemo} homeFooter />;
 }
