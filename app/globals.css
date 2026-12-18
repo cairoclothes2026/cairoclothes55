@@ -57,21 +57,35 @@
 
 
 :root {
-  --navy: #252422;
-  --terracotta: #EB5E28;
-  --burgundy: #403D39;
-  --plum: #403D39;
-  --slate: #655F55;
-  --lavender: #CCC5B9;
-  --border: #938A7C;
-  --gold: #CCC5B9;
-  --cream: #ECE8DF;
-  --paper: #FFFCF2;
-  --ink: var(--navy);
-  --dark-navy: var(--navy);
-  --muted: color-mix(in srgb, var(--navy) 60%, var(--slate));
-  --line: color-mix(in srgb, var(--gold) 70%, var(--paper));
-  --navy-soft: var(--burgundy);
+  --green: #0B3D32;
+  --orange: #FF6B00;
+  --cream: #F7F3E6;
+  --stone: #D0D5CF;
+  --navy: var(--green);
+  --terracotta: var(--orange);
+  --burgundy: var(--green);
+  --plum: var(--green);
+  --slate: var(--green);
+  --lavender: var(--stone);
+  --border: var(--green);
+  --gold: var(--stone);
+  --paper: var(--cream);
+  --ink: var(--green);
+  --dark-navy: var(--green);
+  --muted: var(--green);
+  --line: var(--stone);
+  --navy-soft: var(--green);
+  accent-color: var(--green);
+  color-scheme: light;
+}
+
+::selection { color: var(--cream); background: var(--green); }
+:where(input, select, textarea, button) { background-color: var(--cream); color: var(--green); }
+:where(input, textarea)::placeholder { color: var(--green); opacity: 1; }
+:where(a, button, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--cream);
 }
 
 html {
@@ -103,7 +117,9 @@ html[lang^="ar"] body *:not(.cc-wordmark):not(.cc-wordmark *) {
 /* English copy uses the regular weight. Keep the platform wordmark unchanged. */
 html[lang^="en"] body *:not(.cc-wordmark):not(.cc-wordmark *):not(.brand > span:last-child):not(.brand > span:last-child > b) {
   font-family: 'Impact English', Arial, sans-serif !important;
-  font-weight: 400 !important;
+  &:not(.cc-btn-primary, .cc-submit-search, .cc-dashboard-link, .cc-mobile-auth-link.is-primary, .cc-nearby-button) {
+    font-weight: 400 !important;
+  }
 }
 
 html[lang^="en"] .brand > span:last-child > small {
@@ -130,7 +146,7 @@ a {
   top: -40px;
   left: 6px;
   background: var(--navy);
-  color: white;
+  color: var(--cream);
   padding: 8px 12px;
   font-size: 14px;
   z-index: 100;
@@ -185,16 +201,30 @@ a {
 .cc-category-discount[data-high-discount],
 .cc-badge-offer[data-high-discount],
 .merchant-preview-photo > span[data-high-discount] {
-  background: #ff842b;
-  color: #231f1a;
+  background: var(--orange);
+  color: var(--green);
+  font-weight: 800;
 }
+/* Keep the apparel photography intact and tint just the two inks of the static signature. */
+.brand-signature-art > .brand-signature-image { filter: url("#cc-light-ink"); }
 .wordmark-player { position: relative; display: block; }
+.wordmark-player > .brand-signature-image { clip-path: inset(0 0 0 49%); }
+.wordmark-player::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/cairo-signature-sage-3d.webp") center / 100% 100% no-repeat;
+  clip-path: inset(0 51% 0 0);
+  filter: url("#cc-dark-ink");
+}
 .wordmark-player canvas { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .wordmark-player[data-motion="playing"] canvas { visibility: visible; }
+  .wordmark-player[data-motion="playing"]::before,
   .wordmark-player[data-motion="playing"] .brand-signature-image { visibility: hidden; }
 }
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .wordmark-player:not([data-motion])::before,
   .wordmark-player:not([data-motion]) .brand-signature-image { animation: cc-wordmark-loading 1.5s step-end; }
 }
 @keyframes cc-wordmark-loading { from { visibility: hidden; } to { visibility: visible; } }
@@ -218,7 +248,7 @@ a {
   border-radius: 8px;
 }
 .cc-brand-light .brand-signature-caption,
-:is(.admin-sidebar, .merchant-products-page .dash-sidebar, .store-page-header, .cc-catalog-header) .brand-signature-caption {
+:is(.admin-sidebar, .merchant-products-page .dash-sidebar) .brand-signature-caption {
   color: var(--gold);
 }
 :is(.admin-sidebar, .merchant-products-page .dash-sidebar) .brand-signature-art {
@@ -292,15 +322,15 @@ button.account-sign-out {
   min-width: 0;
 }
 .garment-field { display: grid; gap: .3rem; min-width: 0; }
-.garment-field select { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--border); border-radius: .6rem; padding: .4rem; background: white; color: var(--navy); font: inherit; }
+.garment-field select { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--border); border-radius: .6rem; padding: .4rem; background: var(--cream); color: var(--navy); font: inherit; }
 
-.cc-whatsapp { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: .25rem .75rem; border-radius: .7rem; background: #e6f3eb; color: #125832; font-weight: 600; text-decoration: none; }
+.cc-whatsapp { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: .25rem .75rem; border-radius: .7rem; background: var(--green); color: var(--cream); font-weight: 600; text-decoration: none; }
 .cc-whatsapp svg { flex: none; }
-.product-click-count { margin-block: .6rem; padding: .6rem .85rem; background: #edf2f6; color: var(--navy); border-radius: .65rem; }
+.product-click-count { margin-block: .6rem; padding: .6rem .85rem; background: var(--stone); color: var(--navy); border-radius: .65rem; }
 
 .cc-whatsapp-unavailable { display: inline-grid; justify-items: start; gap: .25rem; }
-.cc-whatsapp-unavailable .cc-whatsapp { border: 1px solid #c4d4ca; font: inherit; cursor: default; }
-.cc-whatsapp-unavailable small { color: #435249; }
+.cc-whatsapp-unavailable .cc-whatsapp { border: 1px solid var(--stone); font: inherit; cursor: default; }
+.cc-whatsapp-unavailable small { color: var(--green); }
 
 .store-contact-input {
   display: flex;
@@ -321,11 +351,19 @@ button.account-sign-out {
 body:has(.persistent-brand) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 body:has(.persistent-brand) .brand-page .brand-signature-art { display: none; }
 body:has(.persistent-brand) .brand-page:not(:has(.brand-signature-caption)) { visibility: hidden; }
-.persistent-brand, .persistent-dock { background: #fffcf2; z-index: 38; }
-.persistent-brand { min-height: 48px; border-bottom: 1px solid #ccc5b9; display: flex; align-items: center; direction: ltr; padding-inline: 14px; }
+.persistent-brand, .persistent-dock { background: var(--cream); z-index: 38; }
+.persistent-brand { min-height: 48px; border-bottom: 1px solid var(--stone); display: flex; align-items: center; direction: ltr; padding-inline: 14px; }
 .persistent-brand > a { display: block; width: min(78vw, 254px); }
-.persistent-dock { position: fixed; inset-inline: 0; bottom: 0; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); direction: ltr; gap: 2px; border-top: 1px solid #ccc5b9; padding: 4px 3px calc(4px + env(safe-area-inset-bottom)); }
-.persistent-dock > :is(a,button) { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; border: 1px solid #ccc5b9; border-radius: 8px; font: inherit; font-size: clamp(10px,2.8vw,14px); background: transparent; color: #252422; text-decoration: none; }
-.persistent-dock [aria-current="page"] { color: #a53a12; background: #f7ecdf; }
-#page-more:popover-open { position: fixed; inset: auto 8px calc(60px + env(safe-area-inset-bottom)) auto; margin: 0; display: grid; padding: 8px; border: 1px solid #ccc5b9; border-radius: 12px; background: #fffcf2; }
+.persistent-dock { position: fixed; inset-inline: 0; bottom: 0; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); direction: ltr; gap: 2px; border-top: 1px solid var(--stone); padding: 4px 3px calc(4px + env(safe-area-inset-bottom)); }
+.persistent-dock > :is(a,button) { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; border: 1px solid var(--stone); border-radius: 8px; font: inherit; font-size: clamp(10px,2.8vw,14px); background: transparent; color: var(--green); text-decoration: none; }
+.persistent-dock [aria-current="page"] { color: var(--cream); background: var(--green); }
+#page-more:popover-open { position: fixed; inset: auto 8px calc(60px + env(safe-area-inset-bottom)) auto; margin: 0; display: grid; padding: 8px; border: 1px solid var(--stone); border-radius: 12px; background: var(--cream); }
 #page-more a { padding: 8px 16px; }
+#page-more a[href$="/account"] {
+  background: var(--orange);
+  color: var(--green);
+  border-radius: 8px;
+  font-size: 19px;
+  font-weight: 800;
+}
+#page-more a[href$="/account"]:is(:hover, :active) { text-decoration: underline; }
