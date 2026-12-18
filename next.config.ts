@@ -21,6 +21,9 @@ const nextConfig: NextConfig = {
   experimental: { globalNotFound: true },
   reactStrictMode: true,
   poweredByHeader: false,
+  // Vinext 1.4.8 leaves streamed canonical and hreflang tags in the body after
+  // hydration. This option replaces its list, so keep the defaults plus Googlebot.
+  htmlLimitedBots: /(?:^|[^\w-])[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|Googlebot/i,
   redirects: () => [
     { source: '/ar', destination: '/', permanent: true },
   ],
