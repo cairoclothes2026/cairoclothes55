@@ -91,7 +91,8 @@ html body .persistent-brand,html body .cc-home .cc-header {
 }
 html body .persistent-brand>a,html body .cc-header .cc-brand {
   display: block;
-  width: clamp(284px,calc(29vw + 16px),396px);
+  width: clamp(284px,43vw,586px);
+  padding: 4px 14px;
   max-width: 54%;
   flex: none;
 }
@@ -233,11 +234,12 @@ html body .cc-home .cc-compare {
     padding: 6px 14px 10px;
     min-height: 0;
   }
+  html body .cc-home .cc-mobile-brand { padding-block: 18px; }
   html body .persistent-brand:has(.cc-site-tools) {
-    padding-top: 66px;
+    padding-top: 76px;
   }
   html body .persistent-brand>a,html body .cc-mobile-brand .cc-brand {
-    width: min(90vw,356px);
+    width: min(100%, 460px);
     max-width: 100%;
     padding: 0;
     border: 0;
