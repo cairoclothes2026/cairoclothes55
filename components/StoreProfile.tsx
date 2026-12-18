@@ -22,6 +22,7 @@ export function StoreProfile({ locale, slug, initialCatalog = null }: { locale: 
   const phone = storeContactNumber(store?.phone ?? '');
   const address = store && (ar ? store.addressAr || store.addressEn : store.addressEn || store.addressAr);
   const storeProducts = store ? catalog?.products.filter((item) => item.storeId === store.id) ?? [] : [];
+  const cover = storeProducts.find(item => item.image === store?.image);
 
   return (
     <>
@@ -33,7 +34,7 @@ export function StoreProfile({ locale, slug, initialCatalog = null }: { locale: 
         {!loading && !error && !store && <main className="directory"><h1>{ar ? 'لم نعثر على هذا المحل' : 'Store not found'}</h1><a className="visit-button" href={`/${locale}/stores`}>{ar ? 'العودة إلى دليل المحلات' : 'Back to the directory'}</a></main>}
         {store && (
           <main className="store-profile">
-            <div className="store-cover"><CatalogImage image={store.image} width={1400} height={933} alt={ar ? store.ar : store.en} loading="eager" priority /></div>
+            <div className="store-cover"><CatalogImage productId={cover?.id} image={store.image} width={1400} height={933} alt={ar ? store.ar : store.en} loading="eager" priority /></div>
             <div className="store-profile-body">
               <div>
                 <div className="eyebrow dark"><span/> {ar ? 'دليل المحلات' : 'STORE DIRECTORY'}</div>

@@ -3,8 +3,10 @@
 import Image from 'next/image';
 import { useState } from 'react';
 import { catalogImageUrl, IMAGE_FALLBACK } from '@/lib/catalog-image-url';
+import { productImagePath } from '@/lib/product-image-path';
 
 type CatalogImageProps = {
+  productId?: string;
   image: string | null | undefined;
   width: number;
   height?: number;
@@ -16,6 +18,7 @@ type CatalogImageProps = {
 };
 
 export function CatalogImage({
+  productId,
   image,
   width,
   height,
@@ -25,9 +28,12 @@ export function CatalogImage({
   priority = false,
   sizes = '(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw',
 }: CatalogImageProps) {
-  const requested = catalogImageUrl(image, width);
+  const original = catalogImageUrl(image, width);
+  // Publish an indexable photo on detail pages without routing entire grids through the Worker.
+  const published = productId && productImagePath(productId, original);
   const [failedSource, setFailedSource] = useState<string>();
-  const source = requested === failedSource ? IMAGE_FALLBACK : requested;
+  const source = failedSource === original ? IMAGE_FALLBACK
+    : published && published !== failedSource ? published : original;
   const responsive = source.startsWith('https://images.unsplash.com/');
 
   return (
@@ -37,13 +43,13 @@ export function CatalogImage({
       width={width}
       height={height ?? Math.round(width * 0.75)}
       className={className}
-      style={{ backgroundColor: 'var(--cream, #F7F3E6)' }}
+      style={{ backgroundColor: 'var(--cream, #ECE8DF)' }}
       loading={priority ? 'eager' : loading}
       fetchPriority={priority ? 'high' : undefined}
       decoding="async"
       sizes={responsive ? sizes : undefined}
       unoptimized={!responsive}
-      onError={source === IMAGE_FALLBACK ? undefined : () => setFailedSource(requested)}
+      onError={source === IMAGE_FALLBACK ? undefined : () => setFailedSource(source)}
     />
   );
 }

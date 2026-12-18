@@ -5,6 +5,7 @@ import { JsonLd } from '@/components/JsonLd';
 import type { CatalogData, Locale } from '@/lib/catalog';
 import { getPublicCatalog } from '@/lib/catalog-server';
 import { homePath } from '@/lib/home-path';
+import { storeIdentity } from '@/lib/structured-catalog';
 import { absoluteSiteUrl, canIndexHome, localizedAlternates, SITE_ORIGIN } from '@/lib/site-seo';
 
 const brand = 'CAIRO CLOTHES';
@@ -38,10 +39,8 @@ export function homeMetadata(locale: Locale): Metadata {
       description: copy.description,
       url: absoluteSiteUrl(route),
     },
-    alternates: SITE_ORIGIN
-      ? { canonical: route, ...localizedAlternates(homePath('ar'), homePath('en')) }
-      : undefined,
-    robots: { index: canIndexHome(), follow: true },
+    alternates: localizedAlternates(locale, route),
+    robots: { index: locale === 'ar' && canIndexHome(), follow: true },
   };
 }
 
@@ -86,15 +85,14 @@ function homeSchema(locale: Locale, catalog: CatalogData | null) {
       },
       ...(featuredStores.length ? [{
         '@type': 'ItemList',
-        name: locale === 'ar' ? 'محلات مقترحة' : 'Featured stores',
+        name: locale === 'ar' ? 'محلات مرتبطة باختياراتك' : 'Stores behind your results',
         itemListElement: featuredStores.map((store, index) => ({
           '@type': 'ListItem',
           position: index + 1,
-          item: {
-            '@type': 'ClothingStore',
-            name: store[locale],
-            url: absoluteSiteUrl('/' + locale + '/stores/' + encodeURIComponent(store.slug)),
-          },
+          item: storeIdentity(
+            store, catalog?.areas.find(area => area.id === store.areaId), locale,
+            new URL(`/${locale}/stores/${encodeURIComponent(store.slug)}`, siteUrl).href,
+          ),
         })),
       }] : []),
     ],

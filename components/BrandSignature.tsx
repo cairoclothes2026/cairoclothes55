@@ -22,17 +22,17 @@ export function SignatureInks() {
         <filter id="cc-dark-ink" colorInterpolationFilters="sRGB">
           <feColorMatrix values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 1 0" />
           <feComponentTransfer>
-            <feFuncR type="discrete" tableValues="0.043137 1" />
-            <feFuncG type="discrete" tableValues="0.239216 0.419608" />
-            <feFuncB type="discrete" tableValues="0.196078 0" />
+            <feFuncR type="discrete" tableValues="0.145098 0.921569" />
+            <feFuncG type="discrete" tableValues="0.141176 0.368627" />
+            <feFuncB type="discrete" tableValues="0.133333 0.156863" />
           </feComponentTransfer>
         </filter>
         <filter id="cc-light-ink" colorInterpolationFilters="sRGB">
           <feColorMatrix values="0 0 1 0 0  0 0 1 0 0  0 0 1 0 0  0 0 0 1 0" />
           <feComponentTransfer>
-            <feFuncR type="discrete" tableValues="1 0.968627" />
-            <feFuncG type="discrete" tableValues="0.419608 0.952941" />
-            <feFuncB type="discrete" tableValues="0 0.901961" />
+            <feFuncR type="discrete" tableValues="0.921569 1" />
+            <feFuncG type="discrete" tableValues="0.368627 0.988235" />
+            <feFuncB type="discrete" tableValues="0.156863 0.94902" />
           </feComponentTransfer>
         </filter>
       </defs>
