@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
-import type { Area, CatalogData, Locale } from '@/lib/catalog';
+import type { Area, CatalogData, Locale, Product } from '@/lib/catalog';
 import { catalogImageUrl, IMAGE_FALLBACK } from '@/lib/catalog-image-url';
+import { productImagePath } from '@/lib/product-image-path';
 
 const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
@@ -31,13 +32,13 @@ export function canIndexSite() {
   return canIndexHome() && hasPublicDatabase;
 }
 
-// External visits always open Arabic. English is selected within the site.
-export function localizedAlternates(...[arPath]: [arPath: string, enPath: string]) {
+// Only Arabic URLs can open directly. Internal English pages must not advertise
+// the redirecting /en URL as canonical or publish one-way hreflang links.
+export function localizedAlternates(locale: Locale, route: string) {
+  if (!SITE_ORIGIN || locale !== 'ar') return undefined;
   return {
-    languages: {
-      ar: arPath,
-      'x-default': arPath,
-    },
+    canonical: route,
+    languages: { ar: route, 'x-default': route },
   };
 }
 
@@ -76,11 +77,8 @@ export function catalogMetadata({
   return {
     title,
     description,
-    alternates: SITE_ORIGIN ? {
-      canonical: route,
-      ...localizedAlternates(`/ar${path}`, `/en${path}`),
-    } : undefined,
-    robots: { index, follow: true },
+    alternates: localizedAlternates(locale, route),
+    robots: { index: locale === 'ar' && index, follow: true },
     openGraph: {
       type: 'website',
       siteName: 'CAIRO CLOTHES',
@@ -106,4 +104,9 @@ export function catalogShareImage(source?: string) {
   const image = catalogImageUrl(source, 1200);
   if (image === IMAGE_FALLBACK || image === '/images/store-placeholder.svg') return undefined;
   return image.startsWith('/') ? absoluteSiteUrl(image) : image;
+}
+
+export function productShareImage(product: Pick<Product, 'id' | 'image'>) {
+  const path = productImagePath(product.id, product.image);
+  return path ? absoluteSiteUrl(path) : catalogShareImage(product.image);
 }
