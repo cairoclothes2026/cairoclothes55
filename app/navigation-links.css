@@ -17,13 +17,14 @@
   min-inline-size: 0;
   min-block-size: 44px;
   padding: .3em .7em;
-  border: 1px solid color-mix(in srgb, currentColor 56%, transparent);
+  border: 1px solid currentColor;
   border-radius: 8px;
   overflow-wrap: anywhere;
   @media (hover: hover) {
     &:hover {
       border-color: currentColor;
-      background-color: color-mix(in srgb, currentColor 6%, transparent);
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
     }
   }
 }
@@ -54,7 +55,7 @@
 .admin-shell .admin-section-nav button.side-link,
 .cc-home .cc-store-link,
 .cc-home .cc-mobile-tabbar > :is(a, button) {
-  border: 1px solid color-mix(in srgb, currentColor 56%, transparent);
+  border: 1px solid currentColor;
   border-radius: 8px;
 }
 
@@ -73,7 +74,8 @@
 }
 
 .cc-home .cc-mobile-tabbar > :is([aria-current="page"], [aria-expanded="true"]) {
-  background: var(--paper);
+  background: var(--stone);
+  color: var(--green);
   border-color: currentColor;
 }
 

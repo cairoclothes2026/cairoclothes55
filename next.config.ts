@@ -2,7 +2,8 @@ import type { NextConfig } from 'next';
 
 const securityHeaders = [
   // Stops other sites from framing the admin, dashboard and account pages.
-  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+  { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Content-Security-Policy-Report-Only', value: "script-src 'self'" },
   { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -11,7 +12,13 @@ const securityHeaders = [
   { key: 'Permissions-Policy', value: 'geolocation=(self), camera=(), microphone=()' },
 ];
 
+const accountRoutes = [
+  'account', 'admin', 'auth', 'favorites', 'forgot-password', 'join-store',
+  'login', 'register', 'reset-password', 'store-dashboard', 'subscriptions', 'unsubscribe',
+];
+
 const nextConfig: NextConfig = {
+  experimental: { globalNotFound: true },
   reactStrictMode: true,
   poweredByHeader: false,
   redirects: () => [
@@ -19,6 +26,10 @@ const nextConfig: NextConfig = {
   ],
   headers: async () => [
     { source: '/:path*', headers: securityHeaders },
+    ...accountRoutes.map(route => ({
+      source: `/:locale/${route}/:path*`,
+      headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
+    })),
   ],
   images: {
     deviceSizes: [360, 640, 828, 1080, 1280, 1920],

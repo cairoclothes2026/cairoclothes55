@@ -21,7 +21,7 @@ const EMPTY: SavedPiece[] = [];
 export function useSavedPieces(profileId: string | null) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [attempt, setAttempt] = useState(0);
-  const [pending, setPending] = useState<{ profileId: string; productId: string }>();
+  const [pending, setPending] = useState<{ profileId: string; productId: string; save: boolean }>();
   const [failedWrite, setFailedWrite] = useState<string | null>(null);
   const inFlight = useRef(false);
   const current = snapshot?.profileId === profileId && snapshot.attempt === attempt ? snapshot : undefined;
@@ -51,7 +51,7 @@ export function useSavedPieces(profileId: string | null) {
   async function setSaved(productId: string, save: boolean) {
     if (!profileId || !current || current.failed || inFlight.current) return;
     inFlight.current = true;
-    setPending({ profileId, productId });
+    setPending({ profileId, productId, save });
     setFailedWrite(null);
     try {
       const favorites = createSupabaseBrowserClient().from('favorites');
@@ -75,8 +75,16 @@ export function useSavedPieces(profileId: string | null) {
     }
   }
 
+  // The last confirmed snapshot stays intact until the write succeeds.
+  const selections = current?.pieces ?? EMPTY;
+  const pieces = pending && pending.profileId === profileId
+    ? pending.save && !selections.some(item => item.product_id === pending.productId)
+      ? [{ product_id: pending.productId, product: null }, ...selections]
+      : pending.save ? selections : selections.filter(item => item.product_id !== pending.productId)
+    : selections;
+
   return {
-    pieces: current?.pieces ?? EMPTY,
+    pieces,
     loading: Boolean(profileId && !current),
     loadError: current?.failed ?? false,
     writeError: Boolean(profileId && failedWrite === profileId),

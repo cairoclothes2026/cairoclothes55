@@ -1,0 +1,64 @@
+import type { Product } from './catalog';
+import type { Attributes } from './garment-attributes';
+
+export const MAX_COMPARE = 3;
+export const COMPARE_KEY = 'cc-compare-v1';
+export const DISPLAY_BATCH = 20;
+export const MAX_PRICE = 10000;
+
+export function normalizeDigits(value: string) {
+  // Arabic-Indic and Eastern Arabic-Indic digits both begin at a multiple of 16.
+  return value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16));
+}
+
+export function normalize(value: string) {
+  return normalizeDigits(value).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
+}
+
+export function isProductKey(id: unknown): id is string {
+  return typeof id === 'string' && /^(?:[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}|product-\d{1,6}|p\d{1,6})$/i.test(id);
+}
+
+export function comparisonIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter(isProductKey))].slice(0, MAX_COMPARE);
+}
+
+export function toggleId(selected: string[], id: string) {
+  if (selected.includes(id)) return selected.filter(key => key !== id);
+  return selected.length < MAX_COMPARE ? [...selected, id] : selected;
+}
+
+export type PriceOrder = 'featured' | 'ascending' | 'descending';
+
+export function isPriceOrder(value: unknown): value is PriceOrder {
+  return value === 'featured' || value === 'ascending' || value === 'descending';
+}
+
+export type ReturnState = {
+  order?: PriceOrder;
+  account: string | null;
+  category: Product['category'] | null;
+  price: string;
+  size: string;
+  attributes: Attributes;
+  available: boolean;
+  limit: number;
+  offset: number;
+  term: string;
+};
+
+// Navigation only. The term has already been submitted. Never restore coordinates or credentials.
+export function parseReturnState(raw: unknown, account: string | null): ReturnState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = raw as ReturnState;
+  if ((s.order !== undefined && !isPriceOrder(s.order)) || s.account !== account || ![null, 'women', 'men', 'kids'].includes(s.category) ||
+    typeof s.price !== 'string' || !/^\d{0,5}$/.test(s.price) || Number(s.price) > MAX_PRICE ||
+    typeof s.term !== 'string' || s.term.length > 500 || typeof s.available !== 'boolean' ||
+    typeof s.size !== 'string' || s.size.length > 64 || !Number.isSafeInteger(s.limit) ||
+    s.limit < 1 || s.limit > 2000 || !Number.isFinite(s.offset) || !s.attributes) return null;
+  const { color, fabric, pattern, piece_type } = s.attributes;
+  if (![color, fabric, pattern, piece_type].every(v => typeof v === 'string' && v.length <= 100)) return null;
+  return { ...s, attributes: { color, fabric, pattern, piece_type } };
+}

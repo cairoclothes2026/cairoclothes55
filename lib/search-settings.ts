@@ -6,8 +6,15 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from './supabase';
 export type SearchSettings = { weekly_limit: boolean; hide_guest_search: boolean };
 const fields = 'weekly_limit,hide_guest_search';
 
-export async function readSearchSettings(): Promise<SearchSettings> {
-  const { data, error } = await createSupabaseBrowserClient().from('catalog_search_settings').select(fields).eq('id', 1).single();
+// Coalesce focus + visibility refresh, never cache a settled permissions decision.
+let pendingRead: Promise<SearchSettings> | undefined;
+export function readSearchSettings(): Promise<SearchSettings> {
+  pendingRead ??= fetchSettings().finally(() => { pendingRead = undefined; });
+  return pendingRead;
+}
+
+async function fetchSettings(): Promise<SearchSettings> {
+  const { data, error } = await createSupabaseBrowserClient().from('catalog_search_settings').select(fields).eq('id', 1).abortSignal(AbortSignal.timeout(10000)).single();
   if (error || !data) throw new Error('settings_unavailable');
   return data;
 }

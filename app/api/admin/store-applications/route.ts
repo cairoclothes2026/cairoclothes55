@@ -1,3 +1,4 @@
+import { hasAdminSession } from '@/lib/admin-session';
 import { NextResponse, type NextRequest } from 'next/server';
 import { permanentlyDeleteArchivedAccount } from '@/lib/admin-account-deletion';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
@@ -13,13 +14,7 @@ async function requireAdmin() {
     return { response: NextResponse.json({ error: 'authentication_required' }, { status: 401 }) };
   }
 
-  const { data: profile, error: profileError } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .maybeSingle();
-
-  if (profileError || profile?.role !== 'admin') {
+  if (!(await hasAdminSession(supabase))) {
     return { response: NextResponse.json({ error: 'admin_required' }, { status: 403 }) };
   }
 

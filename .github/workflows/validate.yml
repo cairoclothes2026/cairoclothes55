@@ -12,7 +12,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test tests/coupon-ownership.test.mjs
+      - run: node --test tests/*.test.mjs
+      - name: Verify database isolation with synthetic users
+        run: |
+          npm install --prefix "$RUNNER_TEMP/cc-db" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.6.3
+          node supabase/tests/role-isolation.mjs "$RUNNER_TEMP/cc-db"
+      - name: Audit locked dependencies
+        run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build:vinext
@@ -65,9 +71,9 @@ jobs:
           versions=$(curl --fail-with-body --silent --show-error --retry 2 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$versions_url")
           traffic=$(jq -ce --arg tag "$tag" '[.result.items[] | select(.annotations["workers/tag"] == $tag) | {version_id: .id, percentage: 100}] | select(length == 1)' <<< "$versions")
           npx --no-install cf workers deployments create --worker cairo-clothes-web --strategy percentage --versions "$traffic"
-      - name: Verify Arabic and English homepages
+      - name: Verify storefront, categories, directory and sitemap
         if: steps.head.outputs.current == 'true'
         run: |
-          for page in https://cairoclothes.com/ https://cairoclothes.com/en; do
+          for page in https://cairoclothes.com/{,en,ar/men,ar/women,ar/kids,ar/stores,sitemap.xml}; do
             curl --fail --silent --show-error --location --max-time 25 --retry 2 "$page" -o /dev/null
           done

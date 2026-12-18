@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import test from 'node:test';
+
+const root = new URL('../', import.meta.url);
+const client = 'export const createSupabaseServerClient = () => globalThis.merchantTestDb';
+const hooks = registerHooks({
+  resolve(name, context, next) {
+    if (name === '@/lib/supabase-server') {
+      return { url: 'data:text/javascript,' + encodeURIComponent(client), shortCircuit: true };
+    }
+    if (name.startsWith('@/lib/')) return next(new URL(name.slice(2) + '.ts', root).href, context);
+    return next(name === 'next/server' ? 'next/server.js' : name, context);
+  },
+});
+const { POST, PATCH } = await import('../app/api/merchant/products/route.ts');
+hooks.deregister();
+
+const shop = '00000000-0000-4000-8000-000000000010';
+const id = '00000000-0000-4000-8000-000000000020';
+const draft = {
+  store_id: shop, product_id: id, name_ar: 'قميص', name_en: 'Shirt', category: 'men',
+  price_egp: 20, attributes: {piece_type: 'Shirt', color: 'White', pattern: 'Solid', fabric: 'Cotton'},
+};
+
+function fixture(t, { wait = 17, error = null, role = 'owner', atLimit = false,
+  failure = null, cleanup = false } = {}) {
+  const calls = [];
+  const product = { id, images: ['old'] };
+  globalThis.merchantTestDb = {
+    auth: { getUser: async () => ({ data: { user: { id: 'merchant' } } }) },
+    from(table) {
+      return {
+        select() { return this; }, eq() { return this; }, not() { return this; },
+        limit() { return { data: atLimit ? [{ images: Array(20).fill('full') }] : [] }; },
+        update() { calls.push('update'); return this; },
+        insert() { calls.push('insert'); return this; },
+        async single() { return failure ?? { data: product }; },
+        async maybeSingle() {
+          if (table === 'store_members') return { data: { member_role: role } };
+          if (table === 'stores') return { data: { id: shop, status: 'active' } };
+          return { data: product };
+        },
+      };
+    },
+    async rpc(name, params) {
+      calls.push([name, params]);
+      if (name === 'request_failed_upload_cleanup') {
+        if (cleanup instanceof Error) throw cleanup;
+        return {data: cleanup};
+      }
+      return {data: wait, error};
+    },
+    storage: { from() {
+      calls.push('storage');
+      return {
+        async upload(path) { calls.push('upload'); assert.ok(path.startsWith(shop + '/')); return {}; },
+        async remove(paths) { calls.push(['remove', paths]); return {}; },
+        getPublicUrl(path) { return { data: { publicUrl: 'https://storage.invalid/' + path } }; },
+      };
+    } },
+  };
+  t.after(() => { delete globalThis.merchantTestDb; });
+  return calls;
+}
+
+async function save({ upload = false, input = draft, create = false, bytes = 'mock' } = {}) {
+  const url = new URL('https://shop.invalid/api/merchant/products');
+  let body = JSON.stringify(input);
+  if (upload) {
+    const form = new FormData();
+    form.set('product', body);
+    // Default bytes would fail content inspection if the limiter did not run first.
+    form.set('image', new Blob([bytes], {type: 'image/png'}), 'photo.png');
+    body = form;
+  }
+  const req = new Request(url, {method: create ? 'POST' : 'PATCH', headers: {origin: url.origin}, body});
+  return (create ? POST : PATCH)(Object.assign(req, { nextUrl: url }));
+}
+
+test('new photos, replacements and full edits respect Retry-After and never write when refused', async t => {
+  const calls = fixture(t);
+  for (const [create, upload] of [[true,true], [false,true], [false,false]]) {
+    const r = await save({ create, upload });
+    assert.equal(r.status, 429);
+    assert.equal(r.headers.get('retry-after'), '17');
+    assert.match(r.headers.get('cache-control'), /no-store/);
+    assert.deepEqual(await r.json(), {error: 'product_write_rate_limit', retry_after: 17});
+    assert.deepEqual(calls.splice(0), [['reserve_merchant_product_write', {p_store_id: shop, p_upload: upload}]]);
+  }
+});
+
+test('exhausted image quota and invalid forms never spend an attempt', async t => {
+  const calls = fixture(t, {atLimit: true});
+  assert.equal((await save({upload:true, create:true})).status, 409);
+  assert.equal((await save({input: {...draft, price_egp: ''}})).status, 400);
+  assert.deepEqual(calls, []);
+});
+
+test('only authorized managers can reserve an attempt', async t => {
+  const calls = fixture(t, {role: 'editor'});
+  assert.equal((await save()).status, 403);
+  assert.deepEqual(calls, []);
+});
+
+test('an invalid limiter response is not a write authorization', async t => {
+  for (const wait of [null, '0', -1, 61, 0.2]) {
+    const calls = fixture(t, {wait});
+    assert.equal((await save()).status, 503);
+    assert.equal(calls.length, 1);
+  }
+  const calls = fixture(t, {wait:0, error:{code:'42501'}});
+  assert.equal((await save()).status, 403);
+  assert.equal(calls.length, 1);
+});
+
+test('normal edits can resume and quick price changes do not consume an upload slot', async t => {
+  const calls = fixture(t, {wait:0});
+  assert.equal((await save()).status, 200);
+  assert.deepEqual(calls.splice(0), [['reserve_merchant_product_write', {p_store_id: shop, p_upload:false}], 'storage', 'update']);
+  assert.equal((await save({ input:{...draft, action:'price', previous_price_egp:100} })).status, 200);
+  assert.deepEqual(calls, ['update']);
+});
+
+test('a normal photo submission and a replacement each reserve exactly one upload before storage', async t => {
+  const calls = fixture(t, {wait:0});
+  const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDDsAAAAASUVORK5CYII=', 'base64');
+  for (const create of [true, false]) {
+    const r = await save({create, upload:true, bytes});
+    assert.equal(r.status, create ? 201 : 200);
+    assert.deepEqual(calls.splice(0), [
+      ['reserve_merchant_product_write', {p_store_id: shop, p_upload:true}],
+      'storage', 'upload', create ? 'insert' : 'update',
+    ]);
+  }
+});
+
+test('cleanup uses a specific server claim only after a definite product rejection', async t => {
+  const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDDsAAAAASUVORK5CYII=', 'base64');
+  for (const [status, cleanup] of [[409,true],[409,false],[409,new Error('unavailable')],[408,true],[503,true],[0,true]]) {
+    const failure = { status, data:null, error:{code:'23514',message:'store_image_limit'} };
+    const calls = fixture(t, {wait:0, failure, cleanup});
+    const response = await save({create:true,upload:true,bytes});
+    assert.equal(response.status,409);
+    const claim = calls.find(entry => entry[0] === 'request_failed_upload_cleanup');
+    const removals = calls.filter(entry => entry[0] === 'remove');
+    if (status === 409) {
+      assert.equal(claim[1].p_store_id, shop);
+      assert.ok(claim[1].p_path.startsWith(shop + '/'));
+      assert.ok(claim[1].p_path.endsWith('.png'));
+      assert.deepEqual(removals, cleanup === true ? [['remove', [claim[1].p_path]]] : []);
+    } else {
+      assert.equal(claim, undefined);
+      assert.deepEqual(removals, []);
+    }
+  }
+});

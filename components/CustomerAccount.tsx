@@ -1,5 +1,6 @@
 'use client';
 
+import { authFailure, isAuthRateLimit } from '@/lib/auth-feedback';
 import { EmailPreference } from './EmailPreference';
 import { useRouter } from 'next/navigation';
 import { Wardrobe } from './Wardrobe';
@@ -59,6 +60,7 @@ export function CustomerAccount({ locale, page = 'account' }: { locale: Locale; 
       try {
         const supabase = createSupabaseBrowserClient();
         const { data: { user }, error: userError } = await supabase.auth.getUser();
+        if (isAuthRateLimit(userError)) throw userError;
         if (userError || !user) { active = false; window.location.replace(`/${locale}/login`); return; }
         const legal = await legalRegistrationStatus(supabase);
         if (!active) return;
@@ -73,8 +75,8 @@ export function CustomerAccount({ locale, page = 'account' }: { locale: Locale; 
         setEmail(user.email ?? '');
         setPhone(user.phone ?? '');
         setConnectedProviders((user.identities ?? []).map((identity) => identity.provider));
-      } catch {
-        if (active) setNotice({ kind: 'error', text: tx('تعذر تحميل الملف الشخصي. حاول مرة أخرى.', 'Could not load the profile. Please try again.') });
+      } catch (error) {
+        if (active) setNotice({ kind: 'error', text: authFailure(locale, error, tx('تعذر تحميل الملف الشخصي. حاول مرة أخرى.', 'Could not load the profile. Please try again.')) });
       } finally {
         if (active) setLoading(false);
       }
@@ -95,12 +97,13 @@ export function CustomerAccount({ locale, page = 'account' }: { locale: Locale; 
         .eq('id', profile.id)
         .select('id,full_name,account_type,role')
         .maybeSingle();
-      if (error || !data) throw new Error('profile_not_saved');
+      if (error) throw error;
+      if (!data) throw new Error('profile_not_saved');
       setProfile(data);
       setName(data.full_name ?? '');
       setNotice({ kind: 'success', text: tx('تم حفظ بيانات حسابك.', 'Your account details were saved.') });
-    } catch {
-      setNotice({ kind: 'error', text: tx('تعذر حفظ البيانات. حاول مرة أخرى.', 'Could not save your details. Please try again.') });
+    } catch (error) {
+      setNotice({ kind: 'error', text: authFailure(locale, error, tx('تعذر حفظ البيانات. حاول مرة أخرى.', 'Could not save your details. Please try again.')) });
     } finally {
       setSaving(false);
     }
@@ -109,13 +112,14 @@ export function CustomerAccount({ locale, page = 'account' }: { locale: Locale; 
 
 
   async function signOut() {
-    const { error } = await createSupabaseBrowserClient().auth.signOut();
-    if (error) {
-      setNotice({ kind: 'error', text: tx('تعذر تسجيل الخروج. حاول مرة أخرى.', 'Could not sign out. Please try again.') });
-      return;
+    try {
+      const { error } = await createSupabaseBrowserClient().auth.signOut();
+      if (error) throw error;
+      router.replace(`/${locale}`);
+      router.refresh();
+    } catch (error) {
+      setNotice({ kind: 'error', text: authFailure(locale, error, tx('تعذّر تسجيل الخروج. حاول مرة أخرى.', 'Could not sign out. Please try again.')) });
     }
-    router.replace(`/${locale}`);
-    router.refresh();
   }
 
   if (loading || legacyFavorites) return null;

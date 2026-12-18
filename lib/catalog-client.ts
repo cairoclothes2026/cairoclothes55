@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { areas as demoAreas, products as demoProducts, stores as demoStores, type CatalogData } from '@/lib/catalog';
-import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { logCatalogFailure, readCatalog, readMoreProducts } from './catalog-reader';
+import { sharePublicRead } from './catalog-pending';
 
 export type { CatalogData } from '@/lib/catalog';
 type CatalogState = { data: CatalogData | null; loading: boolean; error: string | null };
@@ -15,6 +16,7 @@ const demoCatalog: CatalogData = { areas: demoAreas, stores: demoStores, product
 function publicReader() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     accessToken: async () => null,
+    db: { timeout: 12_000 },
   });
 }
 
@@ -28,25 +30,27 @@ export function useCatalog(initialData: CatalogData | null = null, mode: 'all' |
 
   useEffect(() => {
     if (initialData || !isSupabaseConfigured()) return;
-    let cancelled = false;
-    readCatalog(mode === 'discovery' ? publicReader() : createSupabaseBrowserClient(), mode)
-      .then((data) => { if (!cancelled) setState({ data, loading: false, error: null }); })
+    const controller = new AbortController();
+    sharePublicRead(mode, controller.signal, (signal) => readCatalog(publicReader(), mode, signal))
+      .then((data) => { if (!controller.signal.aborted) setState({ data, loading: false, error: null }); })
       .catch((error: unknown) => {
-        const message = error instanceof Error ? error.message : 'Unable to load the catalog.';
-        if (!cancelled) setState({ data: null, loading: false, error: message });
+        if (controller.signal.aborted) return;
+        logCatalogFailure('catalog', error);
+        setState({ data: null, loading: false, error: 'Unable to load the catalog.' });
       });
-    return () => { cancelled = true; };
+    return () => controller.abort();
   }, [initialData, mode, attempt]);
 
   const loadNext = useCallback(async (signal: AbortSignal) => {
-    if (!state.data?.nextPage) return;
+    const snapshot = state.data;
+    if (!snapshot?.nextPage) return;
     try {
-      const data = await readMoreProducts(publicReader(), state.data, signal);
-      if (!signal.aborted) setState({ data, loading: false, error: null });
+      const data = await sharePublicRead(snapshot, signal, (sharedSignal) => readMoreProducts(publicReader(), snapshot, sharedSignal));
+      if (!signal.aborted) setState((current) => current.data === snapshot ? { data, loading: false, error: null } : current);
     } catch (error) {
       if (signal.aborted) return;
       logCatalogFailure('next page', error);
-      setState((current) => ({ ...current, error: 'Unable to load more pieces.' }));
+      setState((current) => current.data === snapshot ? { ...current, error: 'Unable to load more pieces.' } : current);
     }
   }, [state.data]);
 

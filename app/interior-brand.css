@@ -2,14 +2,14 @@
 :is(.onboarding-page, .store-page, .directory, .cc-category-page, .cc-location-page,
     .cc-legal-page, .admin-shell, .dash-shell.merchant-products-page) {
   color-scheme: light;
-  --view-muted: var(--muted);
+  --view-muted: var(--green);
   background: var(--cream);
   color: var(--navy);
 }
 
 :is(.onboarding-header, .store-page-header, .cc-legal-header, .cc-catalog-header) {
   background: var(--paper);
-  border-block-end: 1px solid var(--line);
+  border-block-end: 1px solid var(--stone);
   flex-wrap: wrap;
 }
 .cc-catalog-header { padding-block: 12px; }
@@ -18,13 +18,13 @@
 .admin-shell .admin-panel, .admin-shell .admin-review-card, .admin-auth-card,
 .directory .directory-card, .store-page .simple-product,
 .cc-category-page .cc-product-card, .cc-location-page section > ul > li {
-  border: 1px solid var(--line);
+  border: 1px solid var(--stone);
   border-radius: 16px;
   background: var(--paper);
   box-shadow: none;
 }
 .onboarding-page .onboarding-card, .cc-legal-page .cc-legal-document {
-  border-block-start: 3px solid var(--burgundy);
+  border-block-start: 3px solid var(--orange);
 }
 .onboarding-card::before { display: none; }
 .onboarding-page :is(.primary-btn, .outline-btn, .account-type-choices button,
@@ -33,17 +33,18 @@
   border-radius: 10px;
 }
 .onboarding-page .onboarding-footer { color: var(--burgundy); }
-.onboarding-page .account-divider > span { color: var(--muted); }
+.onboarding-page .account-divider > span { color: var(--green); }
 
 /* Layer the account flow with the storefront palette. */
 body .onboarding-page {
-  --auth-bg: var(--navy);
-  background: linear-gradient(145deg, var(--paper) 0%, var(--cream) 52%, var(--gold) 130%) !important;
+  --auth-bg: var(--cream);
+  background: var(--cream);
 }
 body .onboarding-page .onboarding-header { background: var(--paper); }
 body .onboarding-page .onboarding-card {
-  border-color: rgba(147, 138, 124, .42);
-  box-shadow: 0 22px 56px rgba(37, 36, 34, .2);
+  border-color: var(--stone);
+  border-block-start-color: var(--orange);
+  box-shadow: none;
 }
 body .onboarding-page .account-type-choices button {
   border-color: var(--border);
@@ -51,8 +52,8 @@ body .onboarding-page .account-type-choices button {
 }
 body .onboarding-page .account-type-choices button:hover,
 body .onboarding-page .account-type-choices button:focus-visible {
-  border-color: var(--gold);
-  background: var(--paper);
+  border-color: var(--green);
+  background: var(--stone);
 }
 body .onboarding-page .onboarding-footer { color: var(--burgundy); }
 body .onboarding-page .onboarding-footer a { color: var(--burgundy); }
@@ -63,20 +64,20 @@ body .onboarding-page .onboarding-footer a { color: var(--burgundy); }
 }
 body :is(.store-page-header, .cc-catalog-header) {
   background: var(--navy);
-  border-block-end: 2px solid var(--gold);
+  border-block-end: 2px solid var(--orange);
 }
 body .cc-catalog-header {
   padding-inline: clamp(12px, 2vw, 24px);
   border-radius: 12px;
 }
-body :is(.store-page-header, .cc-catalog-header) .brand .cc-wordmark { color: #FFFCF2; }
+body :is(.store-page-header, .cc-catalog-header) .brand .cc-wordmark { color: var(--cream); }
 body :is(.store-page-header, .cc-catalog-header) .brand small { color: var(--gold); }
 body .store-page-header > a:last-child:not(.brand) {
-  background: #FFFCF2;
+  background: var(--cream);
   color: var(--burgundy);
 }
 :root body .store-page.product-profile-page {
-  background: linear-gradient(150deg, var(--paper), var(--cream) 62%, var(--gold));
+  background: var(--cream);
 }
 .product-profile-page .cc-product-back {
   color: var(--burgundy);
@@ -84,18 +85,18 @@ body .store-page-header > a:last-child:not(.brand) {
   text-underline-offset: .23em;
 }
 .product-profile-page .cc-product-detail {
-  background: #FFFCF2;
+  background: var(--cream);
   border: 1px solid var(--lavender);
-  border-block-start: 3px solid var(--gold);
+  border-block-start: 3px solid var(--orange);
   border-radius: 16px;
-  box-shadow: 0 16px 44px rgb(37 36 34 / 18%);
+  box-shadow: none;
 }
 .product-profile-page .cc-product-detail-photo {
-  background: #FFFCF2;
+  background: var(--cream);
   border-radius: 12px;
 }
 .product-profile-page .cc-product-sizes span {
-  color: var(--navy-soft);
+  color: var(--green);
   background: var(--cream);
   border-color: var(--gold);
 }
@@ -107,8 +108,8 @@ body .store-page-header > a:last-child:not(.brand) {
   border-radius: 12px;
 }
 .product-profile-page > .cc-data-message {
-  color: #FFFCF2;
-  background: var(--navy-soft);
+  color: var(--cream);
+  background: var(--green);
 }
 
 @media (max-width: 600px) {
@@ -117,10 +118,18 @@ body .store-page-header > a:last-child:not(.brand) {
     background: var(--cream);
   }
   body :is(.store-page-header, .cc-catalog-header) .brand .cc-wordmark { color: var(--navy); }
-  body :is(.store-page-header, .cc-catalog-header) .brand small { color: var(--muted); }
+  body :is(.store-page-header, .cc-catalog-header) .brand small { color: var(--green); }
   body :is(.admin-sidebar, .merchant-products-page .dash-sidebar) > .brand-page {
     padding: 8px 12px;
     background: var(--cream);
+    color: var(--green);
     border-radius: 12px;
   }
+}
+body :is(.store-page-header, .cc-catalog-header) a:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  body :is(.store-page-header, .cc-catalog-header) a:focus-visible { outline-color: var(--green); }
 }

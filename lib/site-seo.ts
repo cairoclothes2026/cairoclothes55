@@ -1,4 +1,6 @@
-import type { CatalogData } from '@/lib/catalog';
+import type { Metadata } from 'next';
+import type { Area, CatalogData, Locale } from '@/lib/catalog';
+import { catalogImageUrl, IMAGE_FALLBACK } from '@/lib/catalog-image-url';
 
 const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
@@ -50,4 +52,58 @@ export function safeJsonLd(value: unknown) {
  */
 export function shouldIndexPage(catalog: CatalogData | null | undefined, hasContent: boolean): boolean {
   return canIndexSite() && catalog?.source === 'database' && hasContent;
+}
+
+export const categoryLabels = {
+  men: { ar: 'ملابس رجالية', en: "Men's clothing" },
+  women: { ar: 'ملابس نسائية', en: "Women's clothing" },
+  kids: { ar: 'ملابس أطفال', en: "Kids' clothing" },
+} as const;
+
+// Catalog pages use the same path for canonical, sharing, and language tags.
+// The public entry policy in proxy.ts still sends external English visits to Arabic.
+export function catalogMetadata({
+  locale, path, title, description, index, image,
+}: {
+  locale: Locale;
+  path: `/${string}`;
+  title: string;
+  description: string;
+  index: boolean;
+  image?: { url: string; alt: string };
+}): Metadata {
+  const route = `/${locale}${path}`;
+  return {
+    title,
+    description,
+    alternates: SITE_ORIGIN ? {
+      canonical: route,
+      ...localizedAlternates(`/ar${path}`, `/en${path}`),
+    } : undefined,
+    robots: { index, follow: true },
+    openGraph: {
+      type: 'website',
+      siteName: 'CAIRO CLOTHES',
+      title,
+      description,
+      locale: locale === 'ar' ? 'ar_EG' : 'en_EG',
+      url: absoluteSiteUrl(route),
+      ...(image ? { images: [image] } : {}),
+    },
+  };
+}
+
+export function catalogPlace(locale: Locale, area?: Area) {
+  const city = locale === 'ar' ? 'القاهرة' : 'Cairo';
+  const district = area?.[locale]?.trim();
+  return district && district !== city
+    ? [district, city].join(locale === 'ar' ? '، ' : ', ')
+    : city;
+}
+
+export function catalogShareImage(source?: string) {
+  if (!source) return undefined;
+  const image = catalogImageUrl(source, 1200);
+  if (image === IMAGE_FALLBACK || image === '/images/store-placeholder.svg') return undefined;
+  return image.startsWith('/') ? absoluteSiteUrl(image) : image;
 }

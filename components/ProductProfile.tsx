@@ -1,6 +1,9 @@
 'use client';
 
 import { WhatsAppLink } from './WhatsAppLink';
+import { StoreDirections } from './StoreDirections';
+import { storeContactNumber, whatsappNumber } from '@/lib/whatsapp';
+import { homePath } from '@/lib/home-path';
 import { ReportListing } from './ReportListing';
 import { PageBrand } from '@/components/PageBrand';
 import { CatalogImage } from '@/components/CatalogImage';
@@ -18,10 +21,12 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
   const area = store && catalog?.areas.find((item) => item.id === store.areaId);
   const discount = Number(product?.discountPercent ?? 0);
   const currentPrice = product ? salePrice(product.price, discount) : 0;
-  const name = product && (ar ? product.ar : product.en);
+  const name = product && (product[locale] || product[ar ? 'en' : 'ar']);
   const description = product && (ar ? product.descriptionAr : product.descriptionEn);
   const address = store ? (ar ? store.addressAr : store.addressEn) : '';
-  const locationUrl = store ? (store.locationUrl || `https://maps.google.com/?q=${encodeURIComponent(address)}`) : undefined;
+  const phone = storeContactNumber(store?.phone ?? '');
+  const hasWhatsApp = Boolean(whatsappNumber(store?.whatsapp ?? ''));
+  const updated = product?.updatedAt && Number.isFinite(Date.parse(product.updatedAt)) ? product.updatedAt : null;
   const category = product && (ar
     ? product.category === 'men' ? 'ملابس رجالي' : product.category === 'women' ? 'ملابس نسائي' : 'ملابس أطفال'
     : product.category === 'men' ? 'Menswear' : product.category === 'women' ? 'Womenswear' : 'Kidswear');
@@ -43,7 +48,7 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
           </main>
         )}
 
-        {product && store && name && locationUrl && (
+        {product && store && name && (
           <main className="cc-product-page">
             <a className="cc-product-back" href={`/${locale}/stores/${store.slug}`}>← {ar ? `العودة إلى ${store.ar}` : `Back to ${store.en}`}</a>
             <article className="cc-product-detail">
@@ -62,13 +67,13 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
                 </div>
 
                 <div className="cc-product-detail-section">
-                  <h2>{ar ? 'المقاسات المتاحة' : 'Available sizes'}</h2>
+                  <h2>{ar ? 'المقاسات التي ذكرها المحل' : 'Sizes listed by the store'}</h2>
                   {product.sizes.length > 0
-                    ? <div className="cc-product-sizes">{product.sizes.map((size) => <span key={size}>{size}</span>)}</div>
+                    ? <div className="cc-product-sizes">{product.sizes.map((size) => <span key={size}><bdi>{size}</bdi></span>)}</div>
                     : <p>{ar ? 'لم يحدد المحل المقاسات.' : 'The store has not listed sizes.'}</p>}
                 </div>
 
-                {product.updatedAt && <p>{ar ? 'آخر تحديث لهذه القطعة' : 'Last updated for this item'} · <time dateTime={product.updatedAt}>{new Intl.DateTimeFormat(locale, { timeZone: 'Africa/Cairo', dateStyle: 'long', timeStyle: 'short' }).format(new Date(product.updatedAt))}</time> ({ar ? 'توقيت القاهرة' : 'Cairo time'})</p>}
+                {updated && <p>{ar ? 'آخر تحديث لهذه القطعة' : 'Last updated for this item'} · <time dateTime={updated}>{new Intl.DateTimeFormat(locale, { timeZone: 'Africa/Cairo', dateStyle: 'long', timeStyle: 'short' }).format(new Date(updated))}</time> ({ar ? 'توقيت القاهرة' : 'Cairo time'})</p>}
                 <p className={`cc-product-availability ${product.available ? 'is-available' : 'is-unavailable'}`}>
                   {product.available ? (ar ? 'متاح حسب آخر تحديث' : 'Available per latest update') : (ar ? 'غير متاح حاليًا' : 'Currently unavailable')}
                 </p>
@@ -76,9 +81,15 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
                 <div className="cc-product-store">
                   <h2>{ar ? 'المحل' : 'Store'}</h2>
                   <b>{ar ? store.ar : store.en}</b>
-                  <p>{[area && (ar ? area.ar : area.en), address].filter(Boolean).join(' · ')}</p>
-                  <div className="cc-product-store-actions"><WhatsAppLink showUnavailable number={store.whatsapp} locale={locale} />
-                    <a className="visit-button" href={locationUrl} target="_blank" rel="noreferrer" aria-label={ar ? 'موقع المحل (يفتح في نافذة جديدة)' : 'Store location (opens in new tab)'}>⌖ {ar ? 'موقع المحل' : 'Store location'} ↗</a>
+                  <p>{[area?.[locale], address].filter(Boolean).join(' · ')}</p>
+                  {(hasWhatsApp || phone) && <p>{ar ? 'تأكّد من السعر وتوفّر مقاسك مع المحل قبل الزيارة.' : 'Confirm the price and your size with the store before visiting.'}</p>}
+                  <div className="cc-product-store-actions">
+                    <WhatsAppLink showUnavailable number={store.whatsapp} phone={phone} product={product} locale={locale} />
+                    {hasWhatsApp && phone && <a className="cc-product-store-link" href={`tel:${phone}`}>{ar ? 'اتصل بالمحل' : 'Call store'}</a>}
+                    <StoreDirections store={store} locale={locale} />
+                    <a className="cc-product-store-link" href={`${homePath(locale)}?compare=${encodeURIComponent(product.id)}#discover`}>
+                      {ar ? 'قارن بقطعة ثانية' : 'Compare with another item'}
+                    </a>
                     <a className="cc-product-store-link" href={`/${locale}/stores/${store.slug}`}>{ar ? 'صفحة المحل' : 'Store page'} →</a>
                   </div>
                 </div>

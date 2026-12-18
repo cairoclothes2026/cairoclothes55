@@ -7,7 +7,7 @@ import { readSearchSettings } from './search-settings';
 type SearchState = { account: string | null; term: string; remaining: number | null | undefined; balanceFailed: boolean; message: 'login' | 'limit' | 'error' | null };
 const initial: SearchState = { account: null, term: '', remaining: undefined, balanceFailed: false, message: null };
 
-export function useWeeklySearch(account: string | null, weeklyLimit: boolean | undefined) {
+export function useWeeklySearch(account: string | null, weeklyLimit: boolean | undefined, demo = false) {
   const [draft, setDraft] = useState('');
   const [state, setState] = useState<SearchState>(initial);
   const [busy, setBusy] = useState(false);
@@ -35,9 +35,15 @@ export function useWeeklySearch(account: string | null, weeklyLimit: boolean | u
     setState(prev => ({ ...prev, term: '', message: null }));
   }
 
+  function restoreTerm(term: string) {
+    setDraft(term);
+    setState(prev => ({ ...(prev.account === account ? prev : initial), account, term, message: null }));
+  }
+
   async function submit() {
     const term = draft.trim();
     if (!term) { clear(); return; }
+    if (demo) { restoreTerm(term); return; }
     if (pending.current) return;
     const version = ++revision.current;
     pending.current = true;
@@ -67,5 +73,5 @@ export function useWeeklySearch(account: string | null, weeklyLimit: boolean | u
     }
   }
 
-  return { draft, setDraft, clear, submit, busy, ...current };
+  return { draft, setDraft, clear, submit, restoreTerm, busy, ...current };
 }

@@ -2,18 +2,18 @@
 .onboarding-page {
   --auth-bg: var(--cream);
   --auth-surface: var(--paper);
-  --auth-input: #FFFCF2;
+  --auth-input: var(--cream);
   --auth-text: var(--navy);
-  --auth-muted: var(--muted);
+  --auth-muted: var(--green);
   --auth-accent: var(--burgundy);
   --auth-border: var(--plum);
-  --auth-divider: var(--line);
-  --auth-action: var(--terracotta);
-  --auth-action-text: var(--ink);
-  --auth-error: #802c29;
-  --auth-error-bg: #fff1ee;
-  --auth-success: #235b37;
-  --auth-success-bg: #eaf5eb;
+  --auth-divider: var(--stone);
+  --auth-action: var(--orange);
+  --auth-action-text: var(--green);
+  --auth-error: var(--green);
+  --auth-error-bg: var(--cream);
+  --auth-success: var(--green);
+  --auth-success-bg: var(--stone);
   color-scheme: light;
   display: flex;
   flex-direction: column;
@@ -124,7 +124,7 @@
   font-weight: 400;
 }
 
-.onboarding-consent input { flex: none; width: 20px; height: 20px; accent-color: var(--auth-action); }
+.onboarding-consent input { flex: none; width: 20px; height: 20px; accent-color: var(--green); }
 
 .onboarding-page :where(.primary-btn, .outline-btn, .account-social-buttons button, .account-type-choices button) {
   display: inline-flex;
@@ -145,10 +145,12 @@
 .onboarding-page .primary-btn {
   background: var(--auth-action);
   color: var(--auth-action-text);
-  border-color: var(--auth-action);
+  border-color: var(--green);
+  font-size: 19px;
+  font-weight: 800;
 }
 
-.onboarding-page button:disabled { opacity: .6; cursor: not-allowed; }
+.onboarding-page button:disabled { color: var(--green); background: var(--stone); border-style: dashed; opacity: 1; cursor: not-allowed; }
 
 .onboarding-text-button,
 .onboarding-card .account-register-prompt a {
@@ -164,6 +166,15 @@
 }
 
 button.onboarding-text-button { border: 0; }
+
+.onboarding-card .account-register-prompt a[href] {
+  color: var(--green);
+  background: var(--orange);
+  font-size: 19px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.onboarding-card .account-register-prompt a[href]:is(:hover, :active) { text-decoration: underline; }
 
 .account-back-button { justify-self: start; }
 .onboarding-page .account-type-choices button {
@@ -205,30 +216,16 @@ button.onboarding-text-button { border: 0; }
 .onboarding-step b { display: grid; place-items: center; flex: 0 0 28px; height: 28px; border: 1px solid currentColor; border-radius: 50%; }
 .onboarding-confirmation,
 .onboarding-message { padding: 12px; border: 1px solid currentColor; border-radius: 8px; }
-.onboarding-page .onboarding-message.error { color: var(--auth-error); background: var(--auth-error-bg); }
+.onboarding-page .onboarding-message.error { color: var(--auth-error); background: var(--auth-error-bg); border-inline-start: 4px solid var(--orange); }
 .onboarding-page .onboarding-message.success { color: var(--auth-success); background: var(--auth-success-bg); }
 
 @media (min-width: 34rem) {
   .onboarding-page .account-social-buttons,
   .onboarding-page .onboarding-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-@media (prefers-color-scheme: dark) {
-  .onboarding-page {
-    color-scheme: dark;
-    --auth-bg: #151820;
-    --auth-surface: #202530;
-    --auth-input: #171b23;
-    --auth-text: var(--cream);
-    --auth-muted: var(--border);
-    --auth-accent: var(--gold);
-    --auth-border: var(--slate);
-    --auth-divider: var(--muted);
-    --auth-action: var(--terracotta);
-    --auth-action-text: var(--ink);
-    --auth-error: #ffccc5;
-    --auth-error-bg: #482925;
-    --auth-success: #b8ebc7;
-    --auth-success-bg: #213b2b;
-  }
+.onboarding-page :is(.outline-btn, .account-social-buttons button):not(:disabled):hover {
+  color: var(--green);
+  border-color: var(--green);
+  background: var(--stone);
 }
+.onboarding-page :is(input, textarea)::placeholder { color: var(--green); opacity: 1; }

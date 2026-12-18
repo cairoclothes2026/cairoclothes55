@@ -10,8 +10,8 @@ const launch = eraseStart + 5650;
 const contact = launch + 800;
 const cycle = contact + 1200;
 const midpoint = frames.length / 2;
-const dark = [35, 34, 31];
-const orange = [229, 99, 14];
+const dark = [11, 61, 50];
+const orange = [255, 107, 0];
 // Size each cutout so the same point touches the outer shoulder or waistband.
 const heights = [300.7, 275.6, 297.9];
 const hitX = 749.3;
@@ -55,7 +55,7 @@ function carousel(ctx: CanvasRenderingContext2D, images: HTMLImageElement[], fro
   for (const { x, bottom, w, u, scale } of layers) {
     ctx.beginPath();
     ctx.ellipse(x, bottom + 14 * scale, w * 0.46, 8 + 5 * u, 0, 0, 2 * Math.PI);
-    ctx.fillStyle = `rgba(70,58,40,${0.2 + 0.14 * u})`;
+    ctx.fillStyle = `rgba(11,61,50,${0.2 + 0.14 * u})`;
     ctx.fill();
   }
   for (const { image, x, bottom, w, h, u } of layers) {
@@ -102,7 +102,36 @@ function drawPen(ctx: CanvasRenderingContext2D, time: number) {
   ctx.globalAlpha = 1;
 }
 
-export function createSignature(ctx: CanvasRenderingContext2D, [atlas, ...images]: HTMLImageElement[]) {
+// Recolour the two inks once per decoded sheet. Preserve the original stroke
+// alpha and leave the garment cutouts on their own, unmodified layer.
+const inkSheets = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+
+function tintedSheet(source: HTMLImageElement) {
+  const cached = inkSheets.get(source);
+  if (cached) return cached;
+  const sheet = document.createElement('canvas');
+  sheet.width = source.naturalWidth;
+  sheet.height = source.naturalHeight;
+  const brush = sheet.getContext('2d');
+  if (!brush) throw new Error('Canvas unavailable');
+  brush.drawImage(source, 0, 0);
+  const pixels = brush.getImageData(0, 0, sheet.width, sheet.height);
+  const { data } = pixels;
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    // The warm ink has a strong red component. Neutral strokes do not.
+    const ink = data[i] - data[i + 1] > 60 ? orange : dark;
+    data[i] = ink[0];
+    data[i + 1] = ink[1];
+    data[i + 2] = ink[2];
+  }
+  brush.putImageData(pixels, 0, 0);
+  inkSheets.set(source, sheet);
+  return sheet;
+}
+
+export function createSignature(ctx: CanvasRenderingContext2D, [source, ...images]: HTMLImageElement[]) {
+  const atlas = tintedSheet(source);
   const ink = document.createElement('canvas');
   ink.width = 480;
   ink.height = 161;

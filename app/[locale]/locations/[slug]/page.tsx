@@ -1,123 +1,77 @@
 import { notFound } from 'next/navigation';
-import type { Metadata } from 'next';
 import { connection } from 'next/server';
+import { cache } from 'react';
+import { areas, type Locale } from '@/lib/catalog';
 import { getPublicCatalog } from '@/lib/catalog-server';
 import { salePrice } from '@/lib/number-format';
 import { homePath } from '@/lib/home-path';
-import { absoluteSiteUrl, canIndexSite, localizedAlternates, shouldIndexPage, SITE_ORIGIN } from '@/lib/site-seo';
+import { absoluteSiteUrl, catalogMetadata, shouldIndexPage } from '@/lib/site-seo';
 import { JsonLd } from '@/components/JsonLd';
 import { PageBrand } from '@/components/PageBrand';
 import { CatalogImage } from '@/components/CatalogImage';
-import type { Area } from '@/lib/catalog';
-import type { CatalogData } from '@/lib/catalog';
 
 type PageProps = { params: Promise<{ locale: string; slug: string }> };
 
-const AREA_MAP: Record<string, Area> = {
-  'nasr-city': { id: 'nasr-city', ar: 'مدينة نصر', en: 'Nasr City' },
-  'new-cairo': { id: 'new-cairo', ar: 'التجمع', en: 'New Cairo' },
-  'heliopolis': { id: 'heliopolis', ar: 'مصر الجديدة', en: 'Heliopolis' },
-  'maadi': { id: 'maadi', ar: 'المعادي', en: 'Maadi' },
-  'mohandessin': { id: 'mohandessin', ar: 'المهندسين', en: 'Mohandessin' },
-  'zamalek': { id: 'zamalek', ar: 'الزمالك', en: 'Zamalek' },
-  'downtown': { id: 'downtown', ar: 'وسط البلد', en: 'Downtown' },
-  '6-october': { id: '6-october', ar: '6 أكتوبر', en: '6th of October' },
-  'giza': { id: 'giza', ar: 'الهرم', en: 'Haram' },
-};
-
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { locale, slug } = await params;
-  if (locale !== 'ar' && locale !== 'en') notFound();
-
-  const area = AREA_MAP[slug];
+const locationView = cache(async (locale: Locale, slug: string) => {
+  const area = areas.find(item => item.id === slug);
   if (!area) notFound();
-  await connection();
-
-  const catalog: CatalogData | null = await getPublicCatalog();
+  const catalog = await getPublicCatalog();
   const stores = catalog?.stores.filter(s => s.areaId === slug) ?? [];
   const products = catalog?.products.filter(p => p.areaId === slug) ?? [];
-  const hasContent = stores.length > 0 || products.length > 0;
-
   const ar = locale === 'ar';
-  const areaName = ar ? area.ar : area.en;
-  const route = `/${locale}/locations/${slug}`;
+  const areaName = area[locale];
   const title = ar ? `ملابس في ${areaName}` : `Clothing in ${areaName}`;
   const description = ar
-    ? `ابحث عن الملابس والمحلات في ${areaName}، القاهرة. اكتشف قطع مختارة من محلات محلية.`
-    : `Search clothing and stores in ${areaName}, Cairo. Discover curated pieces from local stores.`;
-
-  const arPath = `/ar/locations/${slug}`;
-  const enPath = `/en/locations/${slug}`;
-
+    ? `اكتشف محلات الملابس في ${areaName}، وقارن أسعار القطع المنشورة وتعرّف على عناوين المحلات قبل زيارتها.`
+    : `Find clothing stores in ${areaName}, compare listed prices and check the store locations before visiting.`;
   return {
-    title,
-    description,
-    alternates: SITE_ORIGIN ? { canonical: route, ...localizedAlternates(arPath, enPath) } : undefined,
-    robots: { index: shouldIndexPage(catalog, hasContent), follow: true },
-    openGraph: {
-      type: 'website',
-      title,
-      description,
-      locale: ar ? 'ar_EG' : 'en_US',
-      ...(SITE_ORIGIN ? { url: new URL(route, `${SITE_ORIGIN}/`).toString() } : {}),
-    },
-  };
-}
+    locale, ar, catalog, stores, products, areaName, title, description,
+    path: `/locations/${area.id}`,
+    index: shouldIndexPage(catalog, stores.length > 0 || products.length > 0),
+  } as const;
+});
 
-export default async function LocationPage({ params }: PageProps) {
+async function readLocation({ params }: PageProps) {
   const { locale, slug } = await params;
   if (locale !== 'ar' && locale !== 'en') notFound();
-
-  const area = AREA_MAP[slug];
-  if (!area) notFound();
   await connection();
+  return locationView(locale, slug);
+}
 
-  const catalog = await getPublicCatalog();
-  const ar = locale === 'ar';
-  const areaName = ar ? area.ar : area.en;
+export async function generateMetadata(props: PageProps) {
+  return catalogMetadata(await readLocation(props));
+}
 
-  const stores = catalog?.stores.filter(s => s.areaId === slug) ?? [];
-  const products = catalog?.products.filter(p => p.areaId === slug) ?? [];
-  const hasContent = stores.length > 0 || products.length > 0;
-  const websiteUrl = absoluteSiteUrl(homePath(locale));
-  const arPath = `/ar/locations/${slug}`;
-  const enPath = `/en/locations/${slug}`;
-
-  const breadcrumbSchema = canIndexSite() && catalog?.source === 'database' && hasContent && websiteUrl && SITE_ORIGIN
-    ? {
-        '@context': 'https://schema.org',
+export default async function LocationPage(props: PageProps) {
+  const { locale, ar, catalog, stores, products, areaName, title, description, path, index } = await readLocation(props);
+  const url = absoluteSiteUrl(`/${locale}${path}`);
+  const schema = index && url ? {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: ar ? 'الرئيسية' : 'Home', item: websiteUrl },
-          { '@type': 'ListItem', position: 2, name: ar ? areaName : areaName, item: `${SITE_ORIGIN}${ar ? arPath : enPath}` },
+          { '@type': 'ListItem', position: 1, name: ar ? 'الرئيسية' : 'Home', item: absoluteSiteUrl(homePath(locale)) },
+          { '@type': 'ListItem', position: 2, name: areaName, item: url },
         ],
-      }
-    : null;
-
-  const collectionSchema = canIndexSite() && catalog?.source === 'database' && hasContent && websiteUrl && SITE_ORIGIN
-    ? {
-        '@context': 'https://schema.org',
+      },
+      {
         '@type': 'CollectionPage',
-        name: ar ? `ملابس في ${areaName}` : `Clothing in ${areaName}`,
-        description: ar
-          ? `اكتشف ${stores.length} محل ملابس و${products.length} قطعة منتجة في ${areaName}.`
-          : `Discover ${stores.length} clothing stores and ${products.length} products in ${areaName}.`,
-        url: `${SITE_ORIGIN}${ar ? arPath : enPath}`,
-      }
-    : null;
+        name: title, description, url,
+        inLanguage: ar ? 'ar-EG' : 'en-EG',
+      },
+    ],
+  } : null;
 
   return (
     <>
-      {breadcrumbSchema && <JsonLd data={breadcrumbSchema} />}
-      {collectionSchema && <JsonLd data={collectionSchema} />}
-      <div dir={ar ? 'rtl' : 'ltr'} className="cc-location-page">
+      {schema && <JsonLd data={schema} />}
+      <main dir={ar ? 'rtl' : 'ltr'} className="cc-location-page">
         <header className="cc-location-header">
-          <PageBrand locale={locale === 'ar' ? 'ar' : 'en'} />
-          <h1>{ar ? `ملابس في ${areaName}` : `Clothing in ${areaName}`}</h1>
+          <PageBrand locale={locale} />
+          <h1>{title}</h1>
           <p className="cc-location-description">
-            {ar
-              ? `اكتشف ${stores.length} محل ملابس و${products.length} قطعة منتجة في ${areaName}.`
-              : `Discover ${stores.length} clothing stores and ${products.length} products in ${areaName}.`}
+            {ar ? `عدد المحلات ${stores.length} · عدد القطع ${products.length}` : `Stores ${stores.length} · Pieces ${products.length}`}
           </p>
         </header>
 
@@ -125,7 +79,11 @@ export default async function LocationPage({ params }: PageProps) {
           <p className="cc-demo-notice">{ar ? 'نسخة تجريبية.' : 'Demo version.'}</p>
         )}
 
-        {stores.length > 0 ? (
+        {!catalog ? (
+          <p className="cc-data-message is-error" role="alert">
+            {ar ? 'تعذّر تحميل المحلات. حاول تحديث الصفحة.' : 'Could not load stores. Please refresh the page.'}
+          </p>
+        ) : stores.length > 0 ? (
           <section className="cc-stores-grid" aria-labelledby="stores-heading">
             <h2 id="stores-heading">{ar ? 'المحلات' : 'Stores'}</h2>
             <ul>
@@ -173,7 +131,7 @@ export default async function LocationPage({ params }: PageProps) {
             </ul>
           </section>
         )}
-      </div>
+      </main>
     </>
   );
 }

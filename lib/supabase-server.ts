@@ -1,3 +1,4 @@
+import { sessionCookieOptions } from '@/lib/session-cookies';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 
@@ -8,6 +9,7 @@ export async function createSupabaseServerClient() {
 
   const cookieStore = await cookies();
   return createServerClient(url, key, {
+    cookieOptions: sessionCookieOptions(),
     cookies: {
       getAll() { return cookieStore.getAll(); },
       setAll(values: { name: string; value: string; options: CookieOptions }[]) {

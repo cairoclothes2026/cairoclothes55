@@ -7,7 +7,7 @@ import type { Locale } from '@/lib/catalog';
 type Factor = { id: string; friendly_name?: string };
 type Setup = { id: string; secret: string; qr: string };
 
-export function AdminAuthenticator({ locale }: { locale: Locale }) {
+export function AdminAuthenticator({ locale, onVerified }: { locale: Locale; onVerified?: () => void }) {
   const tx = (ar: string, en: string) => locale === 'ar' ? ar : en;
   const [busy, setBusy] = useState(false);
   const [factors, setFactors] = useState<Factor[]>([]);
@@ -58,6 +58,7 @@ export function AdminAuthenticator({ locale }: { locale: Locale }) {
       setSelected('');
       setFactors([]);
       setMessage(tx('تم تأكيد التطبيق على الجهاز ده.', 'Authenticator verified on this device.'));
+      onVerified?.();
     } catch {
       setMessage(tx('تعذر تأكيد الرمز. جرّب الرمز التالي.', 'Could not verify the code. Try the next code.'));
     } finally { setBusy(false); setCode(''); }

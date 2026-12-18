@@ -1,6 +1,7 @@
 'use client';
 
 import { AuthProviderButtons } from '@/components/AuthProviderButtons';
+import { authFailure, registrationEmailNotice } from '@/lib/auth-feedback';
 import { PageBrand } from '@/components/PageBrand';
 import { LegalConsentControl } from '@/components/LegalConsentControl';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -9,11 +10,11 @@ import type { Locale } from '@/lib/catalog';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase';
 import { clearRegistrationIntent, legalRegistrationStatus, registrationContinuationPath, saveRegistrationIntent } from '@/lib/legal-registration';
 
-type Props = { locale: Locale; mode: 'login' | 'register' };
+type Props = { locale: Locale; mode: 'login' | 'register'; callbackFailed?: boolean };
 type AccountType = 'customer' | 'merchant';
 type Notice = { kind: 'error' | 'success'; text: string } | null;
 
-export function AccountPortal({ locale, mode }: Props) {
+export function AccountPortal({ locale, mode, callbackFailed }: Props) {
   const ar = locale === 'ar';
   const registering = mode === 'register';
   const configured = isSupabaseConfigured();
@@ -26,7 +27,10 @@ export function AccountPortal({ locale, mode }: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = useState<Notice>(callbackFailed ? {
+    kind: 'error',
+    text: ar ? 'تعذّر تأكيد رابط الدخول. ابدأ تسجيل الدخول من جديد.' : 'We could not confirm your link. Please sign in again.',
+  } : null);
   const [legalAccepted, setLegalAccepted] = useState(false);
 
   const tx = useCallback((arabic: string, english: string) => ar ? arabic : english, [ar]);
@@ -63,7 +67,7 @@ export function AccountPortal({ locale, mode }: Props) {
       try {
         await continueByAccountType();
       } catch {
-        if (active) setNotice({ kind: 'error', text: tx('تعذر تحديد نوع الحساب. حدّث قاعدة البيانات ثم أعد المحاولة.', 'Could not identify the account type. Update the database, then try again.') });
+        if (active) setNotice({ kind: 'error', text: tx('تعذّر تحميل بيانات حسابك. حاول مرة أخرى بعد قليل.', 'Could not load your account. Please try again shortly.') });
       }
     });
     return () => { active = false; };
@@ -95,6 +99,7 @@ export function AccountPortal({ locale, mode }: Props) {
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setNotice(null);
     try {
@@ -102,9 +107,9 @@ export function AccountPortal({ locale, mode }: Props) {
       if (error) throw error;
       await continueByAccountType();
     } catch (error) {
-      setNotice({ kind: 'error', text: error instanceof Error && ['account_setup_required', 'legal_status_unavailable'].includes(error.message)
+      setNotice({ kind: 'error', text: authFailure(locale, error, error instanceof Error && ['account_setup_required', 'legal_status_unavailable'].includes(error.message)
         ? tx('تعذر تحميل حسابك. حاول مرة أخرى.', 'Could not load your account. Please try again.')
-        : tx('البريد الإلكتروني أو كلمة المرور غير صحيحة.', 'Email address or password is incorrect.') });
+        : tx('البريد الإلكتروني أو كلمة المرور غير صحيحة.', 'Email address or password is incorrect.')) });
     } finally {
       setBusy(false);
     }
@@ -112,6 +117,7 @@ export function AccountPortal({ locale, mode }: Props) {
 
   async function registerByEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     if (!legalAccepted) {
       setNotice({ kind: 'error', text: tx('وافق على الشروط واطّلع على إشعار الخصوصية للمتابعة.', 'Agree to the terms and acknowledge the privacy notice to continue.') });
       return;
@@ -135,20 +141,17 @@ export function AccountPortal({ locale, mode }: Props) {
           data: { full_name: fullName.trim(), account_type: 'customer' },
         },
       });
-      if (error) throw error;
-      if (data.user?.identities?.length === 0) {
-        clearRegistrationIntent(intentId);
-        setNotice({ kind: 'error', text: tx('هذا البريد مسجل بالفعل. سجّل الدخول بالحساب الموجود.', 'This email is already registered. Sign in to the existing account.') });
-      } else if (data.session) {
+      if (error && error.code !== 'user_already_exists' && error.code !== 'email_exists') throw error;
+      if (data.session) {
         window.location.assign(next);
       } else {
-        setNotice({ kind: 'success', text: tx(`أرسلنا رسالة تأكيد إلى ${email.trim()}. افتحها لإكمال إنشاء الحساب.`, `We sent a confirmation email to ${email.trim()}. Open it to finish creating your account.`) });
+        if (error || data.user?.identities?.length === 0) clearRegistrationIntent(intentId);
+        setNotice({ kind: 'success', text: registrationEmailNotice(locale) });
       }
     } catch (error) {
       clearRegistrationIntent(intentId);
-      setNotice({ kind: 'error', text: error instanceof Error && error.message === 'account_type_conflict'
-        ? tx('هذا البريد مسجّل لنوع حساب آخر. استخدم حسابك الحالي.', 'This email is registered for a different account type. Use your existing account.')
-        : tx('تعذر إنشاء الحساب. تحقق من البريد وكلمة المرور ثم حاول مرة أخرى.', 'Could not create the account. Check the email and password, then try again.') });
+      setNotice({ kind: 'error', text: authFailure(locale, error,
+        tx('تعذّر إنشاء الحساب. تحقّق من البريد وكلمة المرور ثم حاول مرة أخرى.', 'Could not create the account. Check the email and password, then try again.')) });
     } finally {
       setBusy(false);
     }
@@ -183,7 +186,7 @@ export function AccountPortal({ locale, mode }: Props) {
           {registering && <LegalConsentControl locale={locale} accountType="customer" checked={legalAccepted} onChange={setLegalAccepted} />}
           <AuthProviderButtons locale={locale} mode={registering ? 'register' : 'login'} accountType="customer" legalConsentConfirmed={legalAccepted} />
           <div className="account-divider"><span>{tx('أو', 'OR')}</span></div>
-          {registering ? <form className="onboarding-form" onSubmit={registerByEmail}>
+          {registering ? <form method="post" className="onboarding-form" onSubmit={registerByEmail}>
             <label>{tx('الاسم الشخصي', 'Your name')}<input required name="name" autoComplete="name" maxLength={120} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
             <label>{tx('البريد الإلكتروني', 'Email address')}<input required name="email" type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
             <div className="onboarding-field">
@@ -202,7 +205,7 @@ export function AccountPortal({ locale, mode }: Props) {
             </div>
             {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
             <button className="primary-btn sign-in-submit" type="submit" disabled={busy || !legalAccepted}>{busy ? tx('جارٍ إنشاء الحساب…', 'Creating account…') : tx('إنشاء حساب متسوّق', 'Create shopper account')}</button>
-          </form> : <form className="onboarding-form" onSubmit={signIn}>
+          </form> : <form method="post" className="onboarding-form" onSubmit={signIn}>
             <label>{tx('البريد الإلكتروني', 'Email address')}<input required name="email" type="email" autoComplete="username" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
             <div className="onboarding-field">
               <label htmlFor="account-password-3">{tx('كلمة المرور', 'Password')}</label>
