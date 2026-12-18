@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { matchesImageContent } from '@/lib/image-content';
 import { isOwnStoreImage, productImageBucket, productImageExtension, productImageMaxBytes } from '@/lib/product-image';
+import { countListingImages, replacePrimaryImage, storeImageLimit } from '@/lib/store-image-quota';
 
 import { attributeKeys, describeAttributes, options, type Attributes } from '@/lib/garment-attributes';
 
@@ -35,6 +36,11 @@ function validPrice(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 10000000;
 }
 
+function numericInput(value: unknown) {
+  if (typeof value === 'number') return value;
+  return typeof value === 'string' && value.trim() ? Number(value) : NaN;
+}
+
 function parseProduct(body: ProductInput) {
   const nameAr = text(body.name_ar);
   const nameEn = text(body.name_en);
@@ -42,8 +48,8 @@ function parseProduct(body: ProductInput) {
   const descriptionEn = text(body.description_en);
   const category = text(body.category);
   const imageUrl = text(body.image_url);
-  const price = typeof body.price_egp === 'number' ? body.price_egp : Number(body.price_egp);
-  const discountPercent = body.discount_percent === undefined ? 0 : Number(body.discount_percent);
+  const price = numericInput(body.price_egp);
+  const discountPercent = body.discount_percent === undefined ? 0 : numericInput(body.discount_percent);
   let normalizedImageUrl = '';
   if (imageUrl) {
     try {
@@ -151,7 +157,7 @@ export async function GET(request: NextRequest) {
 
     if (membershipsError) return NextResponse.json({ error: 'membership_unavailable' }, { status: 503 });
     const storeIds = (memberships ?? []).map((membership) => membership.store_id);
-    if (storeIds.length === 0) return NextResponse.json({ stores: [], products: [] });
+    if (storeIds.length === 0) return NextResponse.json({ stores: [], products: [] }, { headers: { 'Cache-Control': 'private, no-store' } });
 
     const { data: stores, error: storesError } = await access.supabase
       .from('stores')
@@ -176,7 +182,7 @@ export async function GET(request: NextRequest) {
 
     const selectedIds = requestedStoreId ? [requestedStoreId] : storeIds;
     const activeIds = (stores ?? []).filter((store) => store.status === 'active' && selectedIds.includes(store.id)).map((store) => store.id);
-    if (activeIds.length === 0) return NextResponse.json({ stores: storesWithRole, products: [] });
+    if (activeIds.length === 0) return NextResponse.json({ stores: storesWithRole, products: [] }, { headers: { 'Cache-Control': 'private, no-store' } });
 
     const { data: products, error: productsError } = await access.supabase
       .from('products')
@@ -192,7 +198,7 @@ export async function GET(request: NextRequest) {
         ...p, clicks: byProduct.get(p.id) ?? null,
       })) }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
-    return NextResponse.json({ stores: storesWithRole, products: products ?? [] });
+    return NextResponse.json({ stores: storesWithRole, products: products ?? [] }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
     return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
   }
@@ -277,20 +283,48 @@ async function saveProduct(request: NextRequest, editing: boolean) {
   try {
     const access = await requireStoreManager(storeId, session);
     if (!('store' in access)) return access.response;
+    let previousImages: string[] = [];
     if (editing) {
       const { data: existing, error } = await access.supabase.from('products').select('id,images')
         .eq('id', productId).eq('store_id', storeId).maybeSingle();
       if (error) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
       if (!existing) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
+      previousImages = existing.images ?? [];
       if (!image && !existing.images?.[0]?.trim()) return NextResponse.json({ error: 'image_required' }, { status: 400 });
       if (!image) {
         const kept = product.images[0];
-        if (!kept || kept === existing.images?.[0]) product.images = existing.images ?? [];
-        else if (kept !== existing.images?.[0] && !isOwnStoreImage(kept, access.store.id)) {
+        if (!kept || kept === previousImages[0]) product.images = previousImages;
+        else if (!isOwnStoreImage(kept, access.store.id)) {
           return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
-        }
+        } else product.images = replacePrimaryImage(previousImages, kept);
       }
     }
+    // Reject an exhausted attachment quota before spending an upload slot.
+    if (image && previousImages.length === 0) {
+      const usage = await access.supabase.from('products').select('images')
+        .eq('store_id', access.store.id).not('images', 'eq', '{}').limit(storeImageLimit);
+      if (usage.error || !usage.data) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
+      if (countListingImages(usage.data) >= storeImageLimit) {
+        return NextResponse.json({ error: 'store_image_limit' }, { status: 409 });
+      }
+    }
+
+    // Charge only validated full saves. The database identifies the user from
+    // their session, then serializes attempts across Workers and managed stores.
+    const { data: wait, error: limitError } = await access.supabase.rpc('reserve_merchant_product_write', {
+      p_store_id: access.store.id,
+      p_upload: Boolean(image),
+    });
+    if (limitError?.code === '42501') return NextResponse.json({ error: 'store_access_denied' }, { status: 403 });
+    if (limitError || typeof wait !== 'number' || !Number.isInteger(wait) || wait < 0 || wait > 60) {
+      return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
+    }
+    if (wait > 0) {
+      return NextResponse.json({ error: 'product_write_rate_limit', retry_after: wait }, {
+        status: 429, headers: { 'Retry-After': String(wait), 'Cache-Control': 'private, no-store' },
+      });
+    }
+
     const bucket = access.supabase.storage.from(productImageBucket);
     let uploadedPath = '';
     if (image) {
@@ -299,15 +333,27 @@ async function saveProduct(request: NextRequest, editing: boolean) {
       const { error } = await bucket.upload(path, image, { cacheControl: '3600', contentType: image.type, upsert: false });
       if (error) return NextResponse.json({ error: 'image_upload_failed' }, { status: 502 });
       uploadedPath = path;
-      product.images = [bucket.getPublicUrl(path).data.publicUrl];
+      product.images = replacePrimaryImage(previousImages, bucket.getPublicUrl(path).data.publicUrl);
     }
     const products = access.supabase.from('products');
     const { data, error, status } = editing
       ? await products.update({ ...product, ...metadata }).eq('id', productId).eq('store_id', storeId).select(productFields).maybeSingle()
       : await products.insert({ ...product, ...metadata, store_id: storeId }).select(productFields).single();
-    // A network/server failure may have happened after the product was saved.
-    if (uploadedPath && (error ? status >= 400 && status < 500 : !data)) {
-      await bucket.remove([uploadedPath]).catch(() => undefined);
+    // An ambiguous response may arrive after a successful write. Only request
+    // cleanup on an explicit rejection or an edit that matched no row.
+    const rejected = error ? [400, 403, 404, 409, 422].includes(status) : editing && !data && status === 200;
+    if (uploadedPath && rejected) {
+      try {
+        const claim = await access.supabase.rpc('request_failed_upload_cleanup', {
+          p_store_id: access.store.id, p_path: uploadedPath,
+        });
+        if (!claim.error && claim.data === true) await bucket.remove([uploadedPath]);
+      } catch {
+        // Preserve the original save failure; never try a broader deletion.
+      }
+    }
+    if (error?.code === '23514' && error.message === 'store_image_limit') {
+      return NextResponse.json({ error: 'store_image_limit' }, { status: 409 });
     }
     if (error) return NextResponse.json({ error: editing ? 'product_update_failed' : 'product_save_failed' }, { status: 400 });
     if (!data) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
