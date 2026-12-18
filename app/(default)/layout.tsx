@@ -1,6 +1,10 @@
+import { SignatureInks } from '@/components/BrandSignature';
+import type { Viewport } from 'next';
 import '../globals.css';
+import '../mobile-controls.css';
 import { baseMetadata } from '@/lib/base-metadata';
 
+export const viewport: Viewport = { themeColor: '#0B3D32' };
 export const metadata = baseMetadata();
 
 export default function DefaultRootLayout({ children }: { children: React.ReactNode }) {
@@ -10,7 +14,7 @@ export default function DefaultRootLayout({ children }: { children: React.ReactN
         <link rel="preload" href="/fonts/Impact.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/Alyamama-Regular.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
       </head>
-      <body>{children}</body>
+      <body><SignatureInks />{children}</body>
     </html>
   );
 }
