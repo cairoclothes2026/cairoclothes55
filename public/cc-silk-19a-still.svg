@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 304" width="1200" height="304" preserveAspectRatio="none" fill="none"><defs><linearGradient id="silk" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="166" y2="273"><stop stop-color="#715b47"/><stop offset=".5" stop-color="#c1ac8a"/><stop offset="1" stop-color="#675c4e"/></linearGradient><linearGradient id="fade"><stop stop-color="white"/><stop offset=".29" stop-color="black"/><stop offset=".71" stop-color="black"/><stop offset="1" stop-color="white"/></linearGradient><mask id="edges"><rect width="1200" height="304" fill="url(#fade)"/></mask><g id="fan" stroke-linecap="round"><path stroke="url(#silk)" stroke-width="1.6" opacity="0.92" d="M92 -34 C167 12 31 264 114 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.909" d="M88.762 -34 C160.048 16.905 37.952 259.905 121.762 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.876" d="M85.524 -34 C153.095 21.81 44.905 255.81 129.524 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.825" d="M82.286 -34 C146.143 26.714 51.857 251.714 137.286 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.761" d="M79.048 -34 C139.19 31.619 58.81 247.619 145.048 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.688" d="M75.81 -34 C132.238 36.524 65.762 243.524 152.81 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.613" d="M72.571 -34 C125.286 41.429 72.714 239.429 160.571 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.544" d="M69.333 -34 C118.333 46.333 79.667 235.333 168.333 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.486" d="M66.095 -34 C111.381 51.238 86.619 231.238 176.095 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.444" d="M62.857 -34 C104.429 56.143 93.571 227.143 183.857 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.423" d="M59.619 -34 C97.476 61.048 100.524 223.048 191.619 344"></path>
+<path stroke="#eb5e28" stroke-width="4" opacity="0.423" d="M56.381 -34 C90.524 65.952 107.476 218.952 199.381 344"></path>
+<path stroke="#eb5e28" stroke-width="1.6" opacity="0.446" d="M53.143 -34 C83.571 70.857 114.429 214.857 207.143 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.489" d="M49.905 -34 C76.619 75.762 121.381 210.762 214.905 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.547" d="M46.667 -34 C69.667 80.667 128.333 206.667 222.667 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.617" d="M43.429 -34 C62.714 85.571 135.286 202.571 230.429 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.692" d="M40.19 -34 C55.762 90.476 142.238 198.476 238.19 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.764" d="M36.952 -34 C48.81 95.381 149.19 194.381 245.952 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.829" d="M33.714 -34 C41.857 100.286 156.143 190.286 253.714 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.879" d="M30.476 -34 C34.905 105.19 163.095 186.19 261.476 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.91" d="M27.238 -34 C27.952 110.095 170.048 182.095 269.238 344"></path>
+<path stroke="url(#silk)" stroke-width="1.6" opacity="0.92" d="M24 -34 C21 115 177 178 277 344"></path></g></defs><g mask="url(#edges)"><use href="#fan"/><use href="#fan" transform="rotate(180 600 152)"/></g></svg>

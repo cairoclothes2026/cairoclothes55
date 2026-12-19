@@ -1,0 +1,62 @@
+/* Cairo Clothes 19 • Silk wave. The original artwork is 1695×288.
+   Only its first 1182 pixels contain the emblem and wordmark. */
+@supports selector(:has(> .wordmark-player)) {
+  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player) {
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr);
+    place-items: center;
+    gap: 0;
+  }
+  html body :is(.brand-signature-art,.persistent-brand>a) > .wordmark-player {
+    display: none !important;
+  }
+  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::before,
+  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::after {
+    content: "";
+    display: block;
+    grid-area: 1 / 1;
+    width: 100%;
+    aspect-ratio: 1200 / 304;
+    pointer-events: none;
+    background: url("/cc-silk-19a-still.svg?v=2") center / 100% 100% no-repeat;
+  }
+  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::after {
+    width: 71.5%;
+    aspect-ratio: 1182 / 288;
+    background: url("/cairo-signature-cream.webp") left center / 143.40101523% 100% no-repeat;
+    filter: url("#cc-light-ink");
+  }
+  /* Cover the padding of the header row without resizing the logo or extending its link. */
+  html body :is(.cc-header .brand-signature-art,.persistent-brand>a,.cc-mobile-brand .brand-signature-art):has(> .wordmark-player)::before {
+    box-sizing: content-box;
+    --silk-top: 14px;
+    --silk-base: 14px;
+    padding-block: var(--silk-top) var(--silk-base);
+    margin-block: calc(0px - var(--silk-top)) calc(0px - var(--silk-base));
+    background-origin: border-box;
+  }
+  @media (max-width: 600px) {
+    html body .cc-home .cc-mobile-brand .brand-signature-art:has(> .wordmark-player)::before {
+      --silk-top: clamp(2px,calc(18px - 3.8vw),8px);
+      --silk-base: var(--silk-top);
+    }
+    html body .persistent-brand>a:has(> .wordmark-player)::before {
+      --silk-top: 6px;
+      --silk-base: 10px;
+    }
+    html body .persistent-brand:has(.cc-site-tools)>a:has(> .wordmark-player)::before {
+      --silk-top: 16px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::before {
+      background-image: url("/cc-silk-19a.svg?v=2");
+    }
+  }
+  @media (max-width: 860px) {
+    html body .cc-home .cc-mobile-brand:has(.wordmark-player) {
+      padding-block: clamp(2px,calc(18px - 3.8vw),8px);
+      justify-content: center;
+    }
+  }
+}

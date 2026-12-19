@@ -1,0 +1,31 @@
+{
+  "main_module": "cc-release.js",
+  "compatibility_date": "2026-11-05",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "keep_assets": true,
+  "keep_bindings": [
+    "secret_text"
+  ],
+  "bindings": [
+    {
+      "name": "ASSETS",
+      "type": "assets"
+    },
+    {
+      "type": "queue",
+      "name": "PHOTO_JOBS",
+      "queue_name": "cairo-clothes-photos-v1"
+    },
+    {
+      "type": "analytics_engine",
+      "name": "CC_PERF",
+      "dataset": "cc_performance_v1"
+    }
+  ],
+  "annotations": {
+    "workers/tag": "silk-19-edges-v4",
+    "workers/message": "Silk 19 full-height motion on both header layouts | prev 136f2052"
+  }
+}

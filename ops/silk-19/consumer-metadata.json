@@ -1,0 +1,26 @@
+{
+  "main_module": "consumer.js",
+  "compatibility_date": "2026-11-05",
+  "bindings": [
+    {
+      "type": "service",
+      "name": "STOREFRONT",
+      "service": "cairo-clothes-web"
+    },
+    {
+      "type": "analytics_engine",
+      "name": "CC_PERF",
+      "dataset": "cc_performance_v1"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+      "persist": true,
+      "head_sampling_rate": 1
+    }
+  }
+}
