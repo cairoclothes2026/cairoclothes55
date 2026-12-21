@@ -33,13 +33,24 @@ assert.ok(walk.includes('watcher.observe(document,'));
 assert.ok(walk.includes("const phase=scenePhase(seconds);"));
 assert.ok(walk.includes("gl.enable(gl.DEPTH_TEST)"));
 assert.ok(walk.includes("hero.style.setProperty('--cc-hero-shade'"));
-write('pose.mjs',walk.slice(walk.indexOf('const footPath='),walk.indexOf('function buildScene('))+'\nexport {legPose,scenePhase};');
-const {legPose,scenePhase}=await import(pathToFileURL(join(dir,'pose.mjs')).href);
+write('pose.mjs',walk.slice(walk.indexOf('const footPath='),walk.indexOf('function buildScene('))+'\nexport {legPose,scenePhase,streetCamera};');
+const {legPose,scenePhase,streetCamera}=await import(pathToFileURL(join(dir,'pose.mjs')).href);
+// Both halves must use the same interpolated texture coordinates.
+assert.ok(walk.includes('uv=streetView.xy+uv*streetView.z;'));
+assert.ok(walk.includes('gl.uniform3fv(streetView,streetCamera(phase));'));
+assert.doesNotMatch(walk,/fract\(|avenue\(|streetSample\(/);
 const ticks=32*480;
+let previousView=streetCamera(scenePhase(0));
 for(let i=0;i<=ticks;i++) {
   const t=(i+0.5)/480;
+  const camera=streetCamera(scenePhase(t));
+  const [x,y,span]=camera;
+  assert.ok(span>.89 && x>0 && y>0 && x+span<1 && y+span<1);
+  assert.ok(camera.every((v,k)=>Math.abs(v-previousView[k])<.0001));
+  previousView=camera;
   assert.ok(Math.abs(scenePhase(t)-(i%ticks)*2*Math.PI/ticks)<1e-10);
 }
+assert.deepEqual(previousView,streetCamera(scenePhase(0)));
 assert.equal(scenePhase(32),scenePhase(0));
 assert.ok(Math.abs(scenePhase(16)-Math.PI)<1e-10);
 for(let id=3;id<=8;id++){

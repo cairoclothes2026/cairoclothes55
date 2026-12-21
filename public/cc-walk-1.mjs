@@ -10,6 +10,7 @@ attribute vec4 profile;
 uniform float person,clock;
 uniform vec2 size,origin;
 uniform vec4 joints;
+uniform vec3 streetView;
 varying vec2 uv,altUV;
 varying float light,cloth;
 const float D=1840.;
@@ -23,8 +24,8 @@ void main(){
   vec2 s=p;float zOrder=0.;
   float loop=clock;
   if(person<0.){
-    s=vec2(1086.,362.)+(s-vec2(1086.,362.))*1.009;
-    s.y+=.74*sin(26.*loop+.3);
+    // One camera across the entire street, including the area behind the copy.
+    uv=streetView.xy+uv*streetView.z;
   }else if(person==9.){
     // The shadowed underside of the skirt is visible between passing knees.
     float phase=16.*loop+.48;
@@ -165,78 +166,9 @@ void main(){
 }`;
 const fragment=`precision highp float;
 uniform sampler2D art;
-uniform float person,clock;
 varying vec2 uv,altUV;
 varying float light,cloth;
-// A camera tracking backwards. View-space pixel coordinates use a 2172 x 724 plate.
-vec3 streetSample(vec2 px){
-  return texture2D(art,px/vec2(2172.,724.)).rgb;
-}
-vec4 avenue(vec2 point){
-  float phase=clock/6.283185307;
-  // A small circular camera drift gives distant objects parallax without a hard reset.
-  vec2 principal=vec2(1750.,289.);
-  vec2 track=vec2(10.4*sin(2.*clock)+2.1*sin(3.*clock),4.8*cos(2.*clock)+1.3*sin(3.*clock));
-  vec2 view=vec2(1086.,362.)+(point-vec2(1086.,362.))*.972+track;
-  float x=view.x, y=view.y;
-  float floorLine=677.-.18*x;
-  float glass=1.-smoothstep(floorLine-3.,floorLine+2.,y);
-  float wall=glass*(1.-smoothstep(1072.,1189.,x));
-  vec3 color=vec3(0.);
-  if(wall>0.){
-    float dist=4290./(4290.-x);
-    float period=4290./3573.-4290./4279.;
-    float texZ=4290./4279.+period*fract((dist-4290./4279.)/period-2.*phase);
-    float xx=4290.-4290./texZ;
-    float floorSample=677.-.18*xx;
-    float scale=dist/texZ;
-    float yy=floorSample*pow(max(.00001,y/floorLine),clamp(scale*floorLine/floorSample,.90,1.11));
-    color=streetSample(vec2(xx,yy));
-    float distanceToJoin=min(xx-11.,717.-xx);
-    color=mix(vec3(.107,.15,.141),color,smoothstep(0.,11.,distanceToJoin));
-    if(wall>=1.)return vec4(color,1.);
-  }
-  // Keep planters and canopies coherent in the middle distance. Light filters through moving leaves.
-  vec2 mid=principal+(view-principal)*(.982+.016*sin(clock+.7));
-  float leaves=smoothstep(1280.,1550.,x)*(1.-smoothstep(90.,275.,y));
-  mid+=leaves*vec2(1.9*sin(clock*7.+x*.017),1.5*cos(clock*5.+y*.021));
-  vec3 street=streetSample(mid);
-  if(x>1780.&&y<405.){
-    // The row of trees on the opposite side recedes towards the same horizon.
-    float side=smoothstep(1780.,1880.,x)*(1.-smoothstep(359.,405.,y));
-    float z=1530./(1530.+x-1880.);
-    float t=fract((z-1.)/.145-phase);
-    float treeX=1884.+1530.*(1./(.855+.145*t)-1.);
-    float slope=.00024*y*smoothstep(125.,342.,y);
-    vec2 breeze=(mid-view)*.12;
-    vec3 tree=streetSample(vec2(treeX,y+(x-treeX)*slope)+breeze);
-    if(t<.12){
-      float adjacent=1884.+1530.*(1./(1.+.145*t)-1.);
-      vec3 overlap=streetSample(vec2(adjacent,y+(x-adjacent)*slope)+breeze);
-      tree=mix(overlap,tree,smoothstep(0.,.12,t));
-    }
-    street=mix(street,tree,side);
-  }
-  float start=mix(floorLine-3.,max(351.,floorLine+32.),smoothstep(1050.,1180.,x));
-  start+=35.*(smoothstep(1188.,1260.,x)-smoothstep(1340.,1394.,x));
-  float ground=smoothstep(start,start+61.,y);
-  if(ground>0.){
-    // Unproject the pavers before translating along depth. Both sides of the street
-    // move inwards and upwards, getting slower as they approach the horizon.
-    float inv=541./max(150.,y-156.);
-    vec2 plane=vec2((x-1740.)*inv,inv*581.-phase*688.);
-    vec2 uv=abs(fract(plane/vec2(2620.,344.)+vec2(.435,.16))*2.-1.);
-    vec3 concrete=streetSample(vec2(818.,544.)+vec2(1310.,172.)*uv);
-    float shade=smoothstep(60.,1800.,x);
-    vec3 pavement=concrete*mix(vec3(.86,.857,.87),vec3(1.11,1.10,1.10),shade);
-    street=mix(street,pavement,.73*ground);
-  }
-  float sunlight=.046*sin(clock*3.+.0084*x+.006*y)+.015*sin(clock*7.+.023*x-.01*y);
-  street*=1.+sunlight*smoothstep(1000.,1590.,x);
-  return vec4(mix(street,color,wall),1.);
-}
 void main(){
-  if(person<0.){gl_FragColor=avenue(uv*vec2(2172.,724.));return;}
   vec4 color=texture2D(art,uv);
   if(cloth>0.){
     vec4 facing=texture2D(art,altUV);
@@ -282,6 +214,16 @@ function scenePhase(seconds){
   return tick*Math.PI*2/cycleTicks;
 }
 
+// Return the top-left corner and side fraction of one aspect-preserving crop.
+// The periodic path keeps all four edges inside the original, untiled photograph.
+function streetCamera(phase){
+  const span=.922+.016*Math.cos(phase*3+.22);
+  const border=(1-span)*.5;
+  const dx=.022*Math.sin(phase*3)+.004*Math.sin(phase*2);
+  const dy=.012*Math.cos(phase*3)-.005*Math.sin(phase*2)+.00075*Math.sin(26*phase+.3);
+  return [border+dx,border+dy,span];
+}
+
 function buildScene(canvas,photo,street){
   const gl=canvas.getContext('webgl',{alpha:false,antialias:true,depth:true,powerPreference:'low-power'});
   if(!gl)throw Error('No WebGL');
@@ -311,7 +253,7 @@ function buildScene(canvas,photo,street){
     [[495,859,940,1014],[515,861,943,1010],[544,868,948,1005],[565,872,953,998],[582,877,957,994],[596,882,958,990],[609,884,960,986],[622,887,961,983],[637,890,963,979],[654,896,969,975],[676,900,976,981],[701,908,985,990],[722,913,990,995],[767,912,979,988],[812,907,977,990],[925,910,977,990]],
     [[579,677,711,749],[615,675,711,749],[637,674,711,750],[650,674,711,750],[664,673,711,750],[679,671,710,750],[691,670,709,751],[710,671,708,750],[724,675,708,748],[765,677,708,746],[830,676,708,747],[907,677,708,745],[968,677,708,745]]
   ];
-  const profileLoc=gl.getAttribLocation(program,'profile'),joints=loc('joints');
+  const profileLoc=gl.getAttribLocation(program,'profile'),joints=loc('joints'),streetView=loc('streetView');
   function mesh(id,left,width,name){
     const height=id<0?724:804;
     let source=id>2?photo:street;
@@ -338,7 +280,7 @@ function buildScene(canvas,photo,street){
     for(const field of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,field,gl.LINEAR);
     if(!reuse)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
     const leg=id>2&&id<=8?pants[id<5?0:id<7?1:2]:null,back=id===4||id===6||id===8;
-    const nx=leg?12:Math.ceil(width/(name?5:32)),ny=leg?leg.length-1:Math.ceil(height/(name?5:32));
+    const nx=id<0?1:leg?12:Math.ceil(width/(name?5:32)),ny=id<0?1:leg?leg.length-1:Math.ceil(height/(name?5:32));
     const curve=leg?new Float32Array((nx+1)*(ny+1)*4):null;
     const points=new Float32Array((nx+1)*(ny+1)*2),triangles=new Uint16Array(nx*ny*6);
     for(let y=0,k=0,v=0;y<=ny;y++)for(let x=0;x<=nx;x++){
@@ -374,6 +316,7 @@ function buildScene(canvas,photo,street){
       gl.viewport(0,0,canvas.width,canvas.height);
       const phase=scenePhase(seconds);
       gl.uniform1f(clock,phase);
+      gl.uniform3fv(streetView,streetCamera(phase));
       meshes[0]();meshes[10]();
       gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
       for(let id=3;id<=8;id++){
@@ -448,7 +391,11 @@ function attachHero(img){
       resize();scene=buildScene(canvas,img,background);
       canvas.addEventListener('webglcontextlost',close,{once:true});
       host.append(canvas);label();hero.append(button);
-      hero.style.setProperty('--cc-hero-shade','rgba(24,23,21,.63),rgba(24,23,21,.68) 36%,rgba(24,23,21,.55) 44%,transparent 57%');
+      hero.style.setProperty('--cc-hero-shade',[
+        'rgba(24,23,21,.66) 0%', 'rgba(24,23,21,.66) 22%', 'rgba(24,23,21,.61) 33%',
+        'rgba(24,23,21,.50) 40%', 'rgba(24,23,21,.34) 47%', 'rgba(24,23,21,.17) 54%',
+        'rgba(24,23,21,.05) 61%', 'rgba(24,23,21,0) 68%'
+      ].join(','));
       button.onclick=event=>{
         event.preventDefault();event.stopPropagation();
         paused=!paused;stopAt=paused?time:null;label();sync();

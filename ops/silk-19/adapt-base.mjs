@@ -9,6 +9,14 @@ export function parse(t){
  }
  return mods
 }
+
+export function adaptHalfSpeed(mods){
+ const key='_next/static/HomePage-ziaapbkl.js',file=mods.get(key);
+ const needle='src:`/cc-walk-1.mjs?v=5`';
+ if(mods.size!==226||!mods.has('grid-catalog.js')||!file||file.split(needle).length!==2)throw Error('Unexpected release');
+ mods.set(key,file.replace(needle,'src:`/cc-walk-1.mjs?v=6`'));
+ return mods
+}
 export function adapt(mods) {
  if(mods.size!==222||!mods.has("index.js"))throw Error("Unexpected release modules");
  function change(file,needle,repl){
@@ -110,10 +118,10 @@ export function adaptFullHero(mods){
  return mods
 }
 
-export function adaptHalfSpeed(mods){
+export function adaptUnifiedStreet(mods){
  const key='_next/static/HomePage-ziaapbkl.js',file=mods.get(key);
- const needle='src:`/cc-walk-1.mjs?v=5`';
+ const needle='src:`/cc-walk-1.mjs?v=6`';
  if(mods.size!==226||!mods.has('grid-catalog.js')||!file||file.split(needle).length!==2)throw Error('Unexpected release');
- mods.set(key,file.replace(needle,'src:`/cc-walk-1.mjs?v=6`'));
+ mods.set(key,file.replace(needle,'src:`/cc-walk-1.mjs?v=7`'));
  return mods
 }
