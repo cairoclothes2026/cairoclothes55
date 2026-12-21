@@ -25,7 +25,7 @@
     }
   ],
   "annotations": {
-    "workers/tag": "silk-19-walk-v7",
-    "workers/message": "Wait for streamed homepage before mounting the animation | prev 37792b27"
+    "workers/tag": "silk-19-walk-v8",
+    "workers/message": "Mount after homepage hydration, preserve paused pose | previous 0a15b564"
   }
 }

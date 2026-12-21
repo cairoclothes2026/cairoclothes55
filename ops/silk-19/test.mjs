@@ -23,6 +23,8 @@ const walk=readFileSync(new URL('../../public/cc-walk-1.mjs',import.meta.url),'u
 const street=readFileSync(new URL('../../public/cc-street-1.webp',import.meta.url));
 assert.equal(street.toString('ascii',8,12),'WEBP');
 assert.match(walk,/prefers-reduced-motion/);
+assert.ok(walk.includes("getPropertyValue('--mobile-toolbar-height')"));
+assert.ok(walk.includes("stopAt=paused?time:null"));
 assert.ok(walk.includes("document.addEventListener('DOMContentLoaded',start"));
 assert.ok(walk.includes('watcher.observe(document,'));
 assert.match(walk,/seconds\*480\)%2208/);

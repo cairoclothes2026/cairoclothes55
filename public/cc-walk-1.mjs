@@ -200,10 +200,10 @@ function buildScene(canvas,photo,street){
 
 // Preserve the original image as poster, accessible description and fallback.
 const allowed=matchMedia('(min-width: 601px) and (prefers-reduced-motion: no-preference)');
-let current=null;
+let current=null,stopAt=null;
 function attachHero(img){
   const host=img.closest('.cc-hero-media'),hero=host.closest('.cc-hero');
-  let scene,frame=0,last=0,time=0,paused=false,visible=false,loading=false,closed=false;
+  let scene,frame=0,last=0,time=stopAt??0,paused=stopAt!==null,visible=false,loading=false,closed=false;
   const canvas=document.createElement('canvas');
   canvas.setAttribute('aria-hidden','true');
   canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;opacity:0;transition:opacity .28s ease';
@@ -254,7 +254,12 @@ function attachHero(img){
       resize();scene=buildScene(canvas,img,background);
       canvas.addEventListener('webglcontextlost',close,{once:true});
       host.append(canvas);label();hero.append(button);
-      button.onclick=()=>{paused=!paused;label();sync()};
+      button.onclick=event=>{
+        event.preventDefault();event.stopPropagation();
+        paused=!paused;stopAt=paused?time:null;label();sync();
+        if(paused)scene.draw(time);
+      };
+      if(paused){scene.draw(time);canvas.style.opacity='1'}
       ro.observe(host);
       document.addEventListener('visibilitychange',sync);sync();
     }catch{close()}
@@ -266,6 +271,8 @@ function attachHero(img){
 function connect(){
   if(current&&(!current.img.isConnected||!allowed.matches)){current.close();current=null}
   if(current||!allowed.matches||navigator.connection?.saveData)return;
+  // The toolbar effect runs after React hydrates Discovery, including on desktop.
+  if(!document.documentElement.style.getPropertyValue('--mobile-toolbar-height'))return;
   const img=document.querySelector('.cc-home .cc-hero-media picture img[src*="cairo-shopping-family.webp"]');
   if(img)current=attachHero(img);
 }
@@ -273,6 +280,7 @@ allowed.addEventListener('change',connect);
 const watcher=new MutationObserver(()=>{if(current?.img.isConnected)return;connect()});
 function start(){
   watcher.observe(document,{subtree:true,childList:true});
+  watcher.observe(document.documentElement,{attributes:true,attributeFilter:['style']});
   connect();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});

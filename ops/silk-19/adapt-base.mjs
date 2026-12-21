@@ -83,3 +83,11 @@ export function adaptStart(mods){
  mods.set(key,file.replace(needle,'src:`/cc-walk-1.mjs?v=2`'));
  return mods
 }
+
+export function adaptHydration(mods){
+ const key='_next/static/HomePage-ziaapbkl.js',file=mods.get(key);
+ const needle='src:`/cc-walk-1.mjs?v=2`';
+ if(mods.size!==226||!file||file.split(needle).length!==2)throw Error('Unexpected home page');
+ mods.set(key,file.replace(needle,'src:`/cc-walk-1.mjs?v=3`'));
+ return mods
+}
