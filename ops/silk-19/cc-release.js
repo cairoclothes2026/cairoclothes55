@@ -3,13 +3,13 @@ import {validId,record} from "./metrics.js";
 import artwork from "./silk-assets.js";
 
 function staticArt(text,path,head){
-  const photo=path.endsWith('.webp');
-  const type=photo?'image/webp':path.endsWith('.mjs')?'text/javascript; charset=utf-8':
+  const photo=/\.(?:webp|png|ico)$/.test(path);
+  const type=path.endsWith('.ico')?'image/x-icon':path.endsWith('.png')?'image/png':photo?'image/webp':path.endsWith('.mjs')?'text/javascript; charset=utf-8':
     path.endsWith('.css')?'text/css; charset=utf-8':'image/svg+xml; charset=utf-8';
   const body=head?null:photo?Uint8Array.from(atob(text),c=>c.charCodeAt(0)):text;
   return new Response(body,{headers:{
     "Content-Type":type,
-    "X-Content-Type-Options":"nosniff","Cache-Control":"public, max-age=31536000, immutable",
+    "X-Content-Type-Options":"nosniff","Cache-Control":/\.(?:png|ico)$/.test(path)?"public, max-age=86400":"public, max-age=31536000, immutable",
     "Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
     "Strict-Transport-Security":"max-age=31536000","Referrer-Policy":"strict-origin-when-cross-origin"
   }})
@@ -58,6 +58,9 @@ export default {
   async fetch(request,env,ctx){
     const start=Date.now(),path=new URL(request.url).pathname;
     const read=request.method==="GET"||request.method==="HEAD";
+    // Resolve previously indexed favicon paths to the same shirt mark.
+    if(read && ['/cairo-clothes-shirt.png','/favicon.png','/icon.png','/apple-icon.png','/apple-touch-icon.png'].includes(path) && artwork['/cairo-clothes-hanger.png'])
+      return staticArt(artwork['/cairo-clothes-hanger.png'],path,request.method==="HEAD");
     if(read&&Object.hasOwn(artwork,path))return staticArt(artwork[path],path,request.method==="HEAD");
     // Use the same publication guard and byte cache as the detail page.
     // Each image request is anonymous, including requests from signed-in users.

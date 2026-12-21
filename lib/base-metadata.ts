@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { SITE_ORIGIN } from '@/lib/site-seo';
 
 // Permanent URL for the shirt mark. Keep the previous URL available for existing clients.
-const siteIcon = '/cairo-clothes-shirt.png';
+const siteIcon = '/cairo-clothes-hanger.png';
 
 export function baseMetadata(): Metadata {
   return {

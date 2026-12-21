@@ -1,6 +1,6 @@
 # Cairo Clothes · Vertical silk 19, family hero and background photo jobs
 
-Cloudflare rollout ba40ff19-462c-4183-8e7c-4116502eabea based on 9eafa381 (build 462e0f7). The GitHub baseline 39f0960 predates the public catalog revision and image cache changes running on Cloudflare. Reconcile that baseline before a clean application deployment. This archive records the source changes for the new release and does not trigger a main deployment.
+Cloudflare rollout 6e9160dc-50b2-4bce-8d1b-77bc9ace895b based on 9eafa381 (build 462e0f7). The GitHub baseline 39f0960 predates the public catalog revision and image cache changes running on Cloudflare. Reconcile that baseline before a clean application deployment. This archive records the source changes for the new release and does not trigger a main deployment.
 
 ## Header
 
@@ -37,3 +37,6 @@ The interface release applies addInterface from adapt-interface.mjs on the prior
 Rounding is an optional draft edit at fixed discount percentage. The proposed list price is shown before applying the change. Save uses the existing merchant endpoint. Very low prices are never rounded down to free. The weekly search quota is still evaluated normally. Public discovery, category and product data is keyed by a fresh database revision on every read, now with 900 seconds of cache retention. A current authorized photo is required even for a 304 response. The latest arrivals update retries once after failure. These notices are in-site only.
 
 Run node ops/silk-19/test.mjs, node ops/silk-19/test-interface.mjs, node ops/silk-19/test-price.mjs and node ops/silk-19/test-perf.mjs. Use monitor-interface.sql for aggregated timings, grid revalidation and background job counts.
+
+## Search icon
+The search icon uses the supplied charcoal C, hanger and orange shirt. The 384 × 384 PNG and the Organization logo share /cairo-clothes-hanger.png. The previous shirt URL remains available. /favicon.ico also provides 16, 32 and 48 pixel versions. The icon patch uses addSearchIcon on the interface version ba40ff19-462c-4183-8e7c-4116502eabea and updates cc-release.js to serve the binary assets. Run node ops/silk-19/test-icon.mjs for the icon checks.

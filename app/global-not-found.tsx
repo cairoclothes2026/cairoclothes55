@@ -19,7 +19,7 @@ export default function MissingPage() {
         <title>{title + ' | CAIRO CLOTHES'}</title>
         <meta name="robots" content="noindex" />
         <meta name="theme-color" content="#252422" />
-        <link rel="icon" href="/cairo-clothes-shirt.png" type="image/png" sizes="384x384" />
+        <link rel="icon" href="/cairo-clothes-hanger.png" type="image/png" sizes="384x384" />
       </head>
       <body>
         <SignatureInks />

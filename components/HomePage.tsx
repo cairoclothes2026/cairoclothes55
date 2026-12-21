@@ -63,7 +63,7 @@ function homeSchema(locale: Locale, catalog: CatalogData | null) {
         name: brand,
         alternateName: arabicBrandNames,
         url: siteUrl,
-        logo: absoluteSiteUrl('/cairo-clothes-shirt.png'),
+        logo: absoluteSiteUrl('/cairo-clothes-hanger.png'),
       },
       {
         '@type': 'WebSite',
