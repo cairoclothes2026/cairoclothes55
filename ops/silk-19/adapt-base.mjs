@@ -109,3 +109,11 @@ export function adaptFullHero(mods){
  mods.set(key,file.replace(needle,'src:`/cc-walk-1.mjs?v=5`'));
  return mods
 }
+
+export function adaptHalfSpeed(mods){
+ const key='_next/static/HomePage-ziaapbkl.js',file=mods.get(key);
+ const needle='src:`/cc-walk-1.mjs?v=5`';
+ if(mods.size!==226||!mods.has('grid-catalog.js')||!file||file.split(needle).length!==2)throw Error('Unexpected release');
+ mods.set(key,file.replace(needle,'src:`/cc-walk-1.mjs?v=6`'));
+ return mods
+}

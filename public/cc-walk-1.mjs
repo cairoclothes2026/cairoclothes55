@@ -275,6 +275,13 @@ function legPose(turn,id){
   return [(along*y-k*z)/distance,(along*z+k*y)/distance,y,z];
 }
 
+// One clock keeps feet, upper bodies and street in sync at half speed.
+const ticksPerSecond=480, cycleTicks=32*ticksPerSecond;
+function scenePhase(seconds){
+  const tick=Math.floor(seconds*ticksPerSecond)%cycleTicks;
+  return tick*Math.PI*2/cycleTicks;
+}
+
 function buildScene(canvas,photo,street){
   const gl=canvas.getContext('webgl',{alpha:false,antialias:true,depth:true,powerPreference:'low-power'});
   if(!gl)throw Error('No WebGL');
@@ -364,9 +371,8 @@ function buildScene(canvas,photo,street){
   if(gl.getError()!==gl.NO_ERROR||gl.isContextLost())throw Error('Texture initialization failed');
   return {
     draw(seconds){
-      const tick=Math.floor(seconds*480)%7680;
       gl.viewport(0,0,canvas.width,canvas.height);
-      const phase=tick*Math.PI*2/7680;
+      const phase=scenePhase(seconds);
       gl.uniform1f(clock,phase);
       meshes[0]();meshes[10]();
       gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);

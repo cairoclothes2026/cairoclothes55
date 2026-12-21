@@ -30,17 +30,24 @@ assert.ok(walk.includes("getPropertyValue('--mobile-toolbar-height')"));
 assert.ok(walk.includes("stopAt=paused?time:null"));
 assert.ok(walk.includes("document.addEventListener('DOMContentLoaded',start"));
 assert.ok(walk.includes('watcher.observe(document,'));
-assert.match(walk,/seconds\*480\)%7680/);
+assert.ok(walk.includes("const phase=scenePhase(seconds);"));
 assert.ok(walk.includes("gl.enable(gl.DEPTH_TEST)"));
 assert.ok(walk.includes("hero.style.setProperty('--cc-hero-shade'"));
-write('pose.mjs',walk.slice(walk.indexOf('const footPath='),walk.indexOf('function buildScene('))+'\nexport {legPose};');
-const {legPose}=await import(pathToFileURL(join(dir,'pose.mjs')).href);
+write('pose.mjs',walk.slice(walk.indexOf('const footPath='),walk.indexOf('function buildScene('))+'\nexport {legPose,scenePhase};');
+const {legPose,scenePhase}=await import(pathToFileURL(join(dir,'pose.mjs')).href);
+const ticks=32*480;
+for(let i=0;i<=ticks;i++) {
+  const t=(i+0.5)/480;
+  assert.ok(Math.abs(scenePhase(t)-(i%ticks)*2*Math.PI/ticks)<1e-10);
+}
+assert.equal(scenePhase(32),scenePhase(0));
+assert.ok(Math.abs(scenePhase(16)-Math.PI)<1e-10);
 for(let id=3;id<=8;id++){
   const [upper,lower]=id<=4?[205,194]:id<=6?[202,191]:[159,151];
   const count=id<=4?13:id<=6?14:16;
   let prev=legPose(0,id);
-  for(let i=1;i<=7680;i++){
-    const pose=legPose(i*2*Math.PI*count/7680,id);
+  for(let i=1;i<=ticks;i++){
+    const pose=legPose(scenePhase((i+0.5)/480)*count,id);
     const [y,z,a,b]=pose;
     assert.ok(Math.abs(Math.hypot(y,z)-upper)<1e-5 && Math.abs(Math.hypot(a-y,b-z)-lower)<1e-5);
     assert.ok(pose.every((n,k)=>Math.abs(n-prev[k])<2.25));
