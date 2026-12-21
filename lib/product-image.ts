@@ -1,14 +1,7 @@
-import { isProductImageId, storageImageUrl } from '@/lib/product-image-path';
-
 export const productImageBucket = 'product-images';
 export const productImageMaxBytes = 5 * 1024 * 1024;
 const productImageTargetBytes = 350 * 1024;
 const productImageMaxDimension = 1400;
-
-/** True when `url` is a public object inside this store's folder of the product-images bucket. */
-export function isOwnStoreImage(url: string, storeId: string) {
-  return isProductImageId(storeId) && storageImageUrl(url, storeId) !== undefined;
-}
 
 export function productImageExtension(image: Blob) {
   if (image.size < 1 || image.size > productImageMaxBytes) return null;

@@ -23,3 +23,8 @@ export function storageImageUrl(image: string | undefined, storeId?: string): st
 export function productImagePath(id: string, image: string | undefined, storeId?: string): string | undefined {
   if (isProductImageId(id) && storageImageUrl(image, storeId)) return `/media/products/${id}`;
 }
+
+/** True when `url` is a public object inside this store's folder of the product-images bucket. */
+export function isOwnStoreImage(url: string, storeId: string) {
+  return isProductImageId(storeId) && storageImageUrl(url, storeId) !== undefined;
+}

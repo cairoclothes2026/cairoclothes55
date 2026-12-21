@@ -13,7 +13,7 @@ const hooks = registerHooks({
 const { GET, HEAD } = await import('../app/media/products/[id]/route.ts');
 hooks.deregister();
 
-const origin = 'https://catalog.example.com';
+const origin = 'https://catalog.supabase.co';
 const id = '00000000-0000-4000-8000-000000000001';
 const store = '00000000-0000-4000-8000-000000000002';
 const file = '00000000-0000-4000-8000-000000000003.png';

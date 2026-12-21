@@ -22,14 +22,13 @@ export function applyOutbound(mods, imagePolicy, mapPolicy) {
 
   const policy = replace(imagePolicy, 'process.env.NEXT_PUBLIC_SUPABASE_URL', JSON.stringify(origin));
   const policyModule = './product-image-path-D0_HyQmj.js';
-  const fromStorage = 'import{storageImageUrl}from"' + policyModule + '";';
+  const fromStorage = 'import{isOwnStoreImage as s}from"' + policyModule + '";';
   const change = new Map();
   change.set(paths, policy + '\nexport {isProductImageId as t, productImagePath as n};\n');
   const uploadSource = mods.get(uploads);
   const checker = uploadSource.match(/function s\(e,t\)\{try\{let n=new URL\(e\);[^\n]+?(?=function c\(e\))/)?.[0];
   if (!checker?.includes('/product-images/')) throw Error('Unexpected merchant validator');
-  change.set(uploads, fromStorage + replace(uploadSource, checker,
-    'function s(e,t){return typeof t==="string"&&storageImageUrl(e,t)!==undefined}'));
+  change.set(uploads, fromStorage + replace(uploadSource, checker, ''));
   change.set(products, replace(mods.get(products),
     'e.username||e.password)return null;l=e.toString()', 'e.username||e.password||e.href!==o)return null;l=e.toString()'));
 

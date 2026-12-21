@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { matchesImageContent } from '@/lib/image-content';
-import { isOwnStoreImage, productImageBucket, productImageExtension, productImageMaxBytes } from '@/lib/product-image';
+import { isOwnStoreImage } from '@/lib/product-image-path';
+import { productImageBucket, productImageExtension, productImageMaxBytes } from '@/lib/product-image';
 import { countListingImages, replacePrimaryImage, storeImageLimit } from '@/lib/store-image-quota';
 
 import { attributeKeys, describeAttributes, options, type Attributes } from '@/lib/garment-attributes';

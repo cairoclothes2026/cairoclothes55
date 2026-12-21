@@ -29,7 +29,7 @@ const hooks = registerHooks({
 });
 const { GET, HEAD } = await import('../app/media/products/[id]/route.ts');
 const { storageImageUrl, productImagePath } = await import('../lib/product-image-path.ts');
-const { isOwnStoreImage } = await import('../lib/product-image.ts');
+const { isOwnStoreImage } = await import('../lib/product-image-path.ts');
 hooks.deregister();
 
 function request(handler, image) {
