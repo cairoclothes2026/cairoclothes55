@@ -1,0 +1,396 @@
+@media screen and (max-width:600px) {
+  html body .cc-mobile-toolbar-actions:has(>.ccu-trigger)>.cc-mobile-notifications,
+  html body .cc-home .cc-mobile-tabbar:has(>.ccu-compare)>button[aria-controls="cc-mobile-more"],
+  html body .persistent-dock:has(>.ccu-compare)>button[popovertarget="page-more"] { display:none!important }
+  html body :is(.cc-mobile-toolbar-actions,.cc-site-tools)>.ccu-trigger,
+  html body .ccu-menu .ccu-close {
+    display:grid; place-items:center; flex:none; inline-size:42px; block-size:42px; border-radius:10px;
+    padding:0; border:0; background:transparent; color:var(--paper,#fffcf2); cursor:pointer;
+  }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area {
+    flex:0 1 clamp(108px,35vw,166px); min-width:96px;
+  }
+  html body .cc-site-tools:has(>.ccu-trigger) { gap:4px; padding-inline:10px }
+  html body .cc-site-tools:has(>.ccu-trigger)>.cc-site-lang { display:none }
+  html body .cc-site-tools:has(>.ccu-trigger)>.cc-site-places { margin-right:auto }
+  html body .ccu-trigger svg { width:23px; height:23px }
+  html:has(.ccu-menu[open]), html body:has(.ccu-menu[open]) { overflow:hidden; overscroll-behavior:none }
+  html body .ccu-menu {
+    --ink:#252422; --surface:#fffcf2; --hairline:#25242225; --accent:#eb5e28;
+    position:fixed; inset:0; margin:0; padding:0; width:100%; height:100%; height:100dvh;
+    max-width:none; max-height:none; background:var(--surface); color:var(--ink); border:0;
+    border-radius:0; font-family:inherit; overflow:hidden; text-align:start;
+  }
+  html body .ccu-menu[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto }
+  html body .ccu-menu::backdrop { background:var(--green,#252422) }
+  html body .ccu-menu :is(summary,a,button) {
+    color:inherit; text-decoration:none; text-align:start; font:inherit; background:none;
+    border:0; padding:0; cursor:pointer; box-sizing:border-box; margin:0; border-radius:0;
+  }
+  html body .ccu-menu .ccu-top {
+    display:flex; align-items:center; justify-content:space-between; gap:20px;
+    padding:calc(13px + env(safe-area-inset-top,0px)) 15px 13px 20px;
+    background:var(--ink); border-bottom:2px solid var(--accent);
+  }
+  html body .ccu-menu .ccu-top>a {
+    display:flex; align-items:center; justify-content:flex-start; width:min(52vw,188px);
+    min-height:44px; --cc-interactive-surface:var(--ink); direction:ltr; overflow:hidden;
+  }
+  /* The name and emblem occupy the first 1182 of the 1695 original pixels. */
+  .ccu-top img { inline-size:143.40101523%; max-width:none; flex:none; block-size:auto; display:block }
+  html body .ccu-menu .ccu-groups {
+    display:block; overflow-y:auto; overscroll-behavior:contain; line-height:1.5;
+    width:100%; padding:8px clamp(20px,6vw,32px) 24px; box-sizing:border-box;
+  }
+  html body .ccu-groups>details {
+    border:0; margin:0; padding:0; border-radius:0; background:none; border-bottom:1px solid var(--hairline);
+  }
+  html body .ccu-groups>details>summary {
+    min-height:clamp(52px,8dvh,70px); display:flex; gap:10px; align-items:center;
+    justify-content:space-between; font-size:18px; line-height:1.45; list-style:none; font-weight:600;
+  }
+  html body .ccu-groups summary::-webkit-details-marker { display:none }
+  html body .ccu-groups summary svg:last-child { inline-size:20px; margin-inline-start:auto; transition:transform .18s ease }
+  html body .ccu-groups>details[open]>summary svg:last-child { transform:rotate(180deg); color:#bc4217 }
+  html body .ccu-groups>details[open] { padding-block-end:12px }
+  html body .ccu-groups details :is(a,button) {
+    display:flex; align-items:center; min-height:44px; padding:7px 12px;
+    width:100%; border-radius:9px; font-size:16px; line-height:1.5; overflow-wrap:anywhere;
+  }
+  html body .ccu-groups .ccu-latest { background:#2524220a; border-radius:12px; padding-block:10px 4px; margin-top:6px }
+  html body .ccu-groups .ccu-latest :is(b,p) { display:block; margin:0; padding:4px 12px; color:#665748; font-size:14px }
+  html body .ccu-groups .ccu-latest a { font-size:15px }
+  html body .ccu-groups .ccu-language { border-bottom:0 }
+  html body .ccu-groups .ccu-language a { width:auto }
+  html body .ccu-menu .ccu-bottom {
+    display:flex; gap:12px; padding:16px 20px calc(16px + env(safe-area-inset-bottom,0px));
+    border-top:1px solid var(--hairline); background:var(--surface);
+  }
+  html body .ccu-menu .ccu-bottom a {
+    display:flex; flex:1; min-height:48px; align-items:center; justify-content:center; padding:8px;
+    font-size:16px; font-weight:600; text-align:center; border:1px solid var(--ink); border-radius:100px;
+  }
+  html body .ccu-menu .ccu-bottom a:last-child {
+    background:var(--accent); border-color:var(--accent); color:#211c17; font-weight:700;
+  }
+  html body .ccu-hint {
+    position:fixed; inset:calc(var(--mobile-toolbar-height,60px) + 8px) 14px auto;
+    z-index:59; padding:14px; border-radius:12px; box-shadow:0 6px 20px #0002;
+    background:#252422; color:#fffcf2; text-align:center; font:inherit; pointer-events:none;
+  }
+}
+@media screen and (max-width:370px) {
+  html body .cc-mobile-toolbar:has(.ccu-trigger) { padding-inline:8px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area { flex-basis:98px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area select { padding-inline:16px; font-size:11px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area>svg { inset-inline-start:3px; width:13px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area::after { inset-inline-end:5px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-mobile-auth-link { padding-inline:4px }
+  html body .cc-site-tools:has(>.ccu-trigger)>.cc-site-places { display:none }
+  html body .cc-site-tools:has(>.ccu-trigger)>.ccu-trigger { margin-left:auto }
+}
+@media screen and (max-width:600px) and (prefers-reduced-motion:no-preference) {
+  html body .ccu-menu[open] .ccu-groups { animation:ccu-enter .2s ease-out }
+  @keyframes ccu-enter { from { opacity:.5; transform:translateY(8px) } }
+}
+@media (prefers-reduced-motion:reduce) {
+  html body .ccu-groups summary svg:last-child { transition:none }
+}
+
+/* The account screens share a single incoming transition and a quiet
+   fabric motif behind the title. Keep all form controls in document flow. */
+html body .onboarding-page .account-portal-card,
+html body .onboarding-page .onboarding-card:has(#merchant-password-1) {
+  --cc-wave: #252422;
+  --cc-edge: clamp(18px, 4vw, 32px);
+  --cc-enter: cubic-bezier(.21,.78,.22,1);
+  width: min(100% - 32px, 36rem);
+  margin-inline: auto;
+  display: grid;
+  row-gap: 14px;
+  color: var(--green, #252422);
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > .eyebrow.dark:has(+h1) {
+  padding: 18px var(--cc-edge) 4px;
+  color: #fffcf2;
+  background: var(--cc-wave);
+  border-radius: 20px 20px 0 0;
+  line-height: 1.5;
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1 {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fffcf2;
+  background: var(--cc-wave);
+  border-radius: 20px;
+  padding: 18px var(--cc-edge) 42px;
+  margin-block-end: 0;
+  font-size: clamp(1.55rem, 5.4vw, 2.12rem);
+  text-wrap: balance;
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > .eyebrow.dark + h1 {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  margin-block-start: -14px;
+  padding-block-start: 0;
+}
+html body .onboarding-page .account-portal-card > p:not(.onboarding-message) {
+  margin-block: 0;
+  line-height: 1.7;
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::before,
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after {
+  content: "";
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  z-index: -1;
+  height: 88px;
+  width: 98%;
+  inset: auto;
+  inset-block-end: -73px;
+  inset-inline-end: -22%;
+  border-radius: 48% 53% 0 0 / 52% 78% 0 0;
+  background: #eb5e28;
+  box-shadow: 0 -7px #a44826, 0 -14px #693922;
+  transform: rotate(-4deg);
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after {
+  inset-inline-end: auto;
+  inset-inline-start: -25%;
+  inset-block-end: -82px;
+  background: #ffb36e;
+  box-shadow: 0 -5px #f48446, 0 -10px #c35325;
+  transform: rotate(5deg);
+}
+html body .onboarding-page[dir="rtl"] .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::before,
+html body .onboarding-page[dir="rtl"] .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after { scale:-1 1 }
+html body .onboarding-page .account-portal-card:has(.account-type-choices,.account-back-button,.account-choice-followup) > h1::before {
+  inset-inline-end: -4%;
+  rotate: 6deg;
+}
+html body .onboarding-page .account-portal-card .account-type-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr));
+}
+html body .onboarding-page .account-portal-card .account-type-choices button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  text-align: start;
+}
+html body .onboarding-page .account-portal-card .account-type-choices svg {
+  grid-row: span 2;
+  padding: 9px;
+  width: 40px;
+  height: 40px;
+  box-sizing: border-box;
+}
+html body .onboarding-page .account-portal-card .onboarding-form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+html body .onboarding-page .account-portal-card .onboarding-form > :is(label,.onboarding-field) {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+html body .onboarding-page .account-portal-card .onboarding-form input:not([type=checkbox],[type=radio],.cc-code-native) {
+  font-size: max(1rem,16px);
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+html body .onboarding-page .account-portal-card .onboarding-form input:not([type=checkbox],[type=radio],.cc-code-native):focus-visible {
+  background: #fffaf1;
+  box-shadow: inset 0 -3px #eb5e28;
+}
+html body .onboarding-page .account-portal-card .sign-in-submit {
+  min-height: 50px;
+  border-radius: 14px;
+}
+html body .onboarding-page .account-portal-card .account-register-prompt {
+  text-align: center;
+  margin-block: 20px 4px;
+}
+html body .onboarding-page .account-portal-card .account-register-prompt a {
+  font-weight: 700;
+  display: inline-flex;
+  padding: 6px 15px;
+  border-radius: 12px;
+}
+/* Native input in front of empty decorative slots. Keep all 6–10 digits
+   visible with proportional layout at narrow widths and at zoom. */
+html body label.cc-otp-label {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 25rem);
+  min-width: 0;
+  margin-inline: auto;
+  text-align: center;
+  gap: 10px;
+  --cc-row: clamp(48px, 10vw, 60px);
+  --cc-space: clamp(2px, .55vw, 4px);
+  container-type: inline-size;
+}
+html body label.cc-otp-label .cc-otp-slots {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  height: var(--cc-row);
+  grid-template-columns: repeat(var(--cc-cells),minmax(0,1fr));
+  pointer-events: none;
+  z-index: 0;
+}
+html body label.cc-otp-label .cc-otp-slots > i {
+  display: block;
+  margin-inline: var(--cc-space);
+  border-radius: 12px;
+  border: 1px solid #b1aca3;
+  background: #fffdf9;
+}
+html body label.cc-otp-label .cc-otp-slots > i.marked {
+  background: #fff4e7;
+  border-color: #955134;
+}
+html body label.cc-otp-label:focus-within .cc-otp-slots > i.current {
+  border-color: #ae3a12;
+  box-shadow: 0 0 0 2px #eb5e28, inset 0 -3px #ea7338;
+}
+html body .cc-otp-label.cc-otp-invalid .cc-otp-slots > i {
+  border-color: #a42c25;
+  background: #fff4f2;
+}
+html body label.cc-otp-label > input.cc-code-native[autocomplete="one-time-code"] {
+  --cc-cell: calc(100cqi / var(--cc-cells));
+  display: block;
+  position: relative;
+  z-index: 1;
+  direction: ltr;
+  text-align: left !important;
+  box-sizing: border-box;
+  padding: 0 !important;
+  margin: 0 !important;
+  height: var(--cc-row) !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  min-width: 0;
+  max-width: none;
+  font: 600 clamp(16px,calc(var(--cc-cell)*.46),28px)/1 ui-monospace,Consolas,monospace !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: calc(var(--cc-cell) - 1ch) !important;
+  text-indent: calc((var(--cc-cell) - 1ch) / 2);
+  color: #252422;
+  caret-color: transparent;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+html body .account-portal-card button[data-cc-wait] {
+  text-decoration: none;
+  opacity: .8;
+  cursor: wait;
+}
+html body .account-portal-card button[data-cc-wait]::after {
+  content: " · " attr(data-cc-wait);
+  display: inline-block;
+  margin-inline-start: .4em;
+  font-variant-numeric: tabular-nums;
+}
+html body .cc-otp-valid::after {
+  content: "✓";
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  border-radius: 50%;
+  color: #fffdf9;
+  background: #23644a;
+  margin: 10px auto;
+  width: 46px;
+  height: 46px;
+  font: 700 28px/1 system-ui;
+}
+html body label.cc-otp-valid::after {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  margin: 0 auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::before,
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after {
+    animation: cc-unfold .85s var(--cc-enter) both;
+    transition: inset-inline-end .55s var(--cc-enter),rotate .55s var(--cc-enter);
+  }
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after { animation-delay: .07s }
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > :is(.eyebrow,h1,p,.account-social-buttons,.account-type-choices,.account-choice-followup,.account-back-button,.legal-consent-control),
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) .onboarding-form > :is(label,.onboarding-field,button,.onboarding-message) {
+    animation: cc-enter-field .43s var(--cc-enter) both;
+  }
+  html body .onboarding-page .account-portal-card .onboarding-form > :nth-child(2){ animation-delay: .04s }
+  html body .onboarding-page .account-portal-card .onboarding-form > :nth-child(3){ animation-delay: .08s }
+  html body .onboarding-page .account-portal-card .onboarding-form > :nth-child(n+4){ animation-delay: .12s }
+  html body .onboarding-page .account-portal-card :is(input,button,.account-register-prompt a),
+  html body label.cc-otp-label .cc-otp-slots > i {
+    transition: background-color .2s, box-shadow .2s, border-color .2s, transform .18s;
+  }
+  html body .account-portal-card :is(.account-type-choices button,.account-social-buttons button,.primary-btn):active:not(:disabled) { transform: scale(.982) }
+  html body .cc-otp-label.cc-otp-invalid .cc-otp-slots { animation: cc-retry .35s ease-out both }
+  html body .cc-otp-valid::after { animation: cc-code-confirm .42s ease-out both }
+}
+@media (forced-colors: active) {
+  html body label.cc-otp-label:focus-within .cc-otp-slots > i.current { outline: 3px solid Highlight }
+}
+@keyframes cc-unfold { from { translate: 4% 28px; opacity: .3 } to {translate: 0 0; opacity: 1} }
+@keyframes cc-enter-field { from { opacity: .15; transform: translateY(13px) } to { opacity: 1; transform: none } }
+@keyframes cc-retry { 0%,100% {transform: translateX(0)} 23%,70% {transform: translateX(4px)} 44%,85% {transform: translateX(-4px)} }
+@keyframes cc-code-confirm { from { opacity: 0; transform: scale(.65) } 65% { transform: scale(1.08) } to { opacity: 1; transform: scale(1) } }
+
+.merchant-products-page .cc-price-review {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  color: #292622;
+  background: #fff6e9;
+  border: 1px solid #e4d6c4;
+  border-inline-start: 3px solid #dd612d;
+  border-radius: 10px;
+  line-height: 1.5;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.merchant-products-page .cc-price-review [role="status"] {
+  flex: 1 1 230px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.merchant-products-page .cc-price-review strong { display: block; }
+.merchant-products-page .cc-price-review strong + strong { color: #92390f; }
+.merchant-products-page .cc-price-review [role="status"] > div {
+  margin-block-start: 4px;
+  font-size: 14px;
+}
+.merchant-products-page .cc-price-review button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #292622;
+  border-radius: 8px;
+  background: #292622;
+  color: #fffaf0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.merchant-products-page .cc-price-review button:focus-visible {
+  outline: 3px solid #a84414;
+  outline-offset: 3px;
+}
+.merchant-products-page .cc-price-review button:hover:not(:disabled) { background: #594331; }
+.merchant-products-page .cc-price-review[hidden],
+.merchant-products-page .cc-price-review [hidden] { display: none; }

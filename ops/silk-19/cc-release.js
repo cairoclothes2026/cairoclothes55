@@ -18,10 +18,40 @@ async function schedulePhoto(response,env){
   const start=Date.now();
   try{
     const {product}=await response.json();
-    if(!validId(product?.id)||!product.images?.length)return;
+    if(!validId(product?.id)||!Array.isArray(product.images)||!product.images.length)return;
+    // Preserve older save payloads where availability was not serialized.
+    // The next successful edit turning availability back on re-enqueues the image.
+    if(product.available===false){record(env,"producer","unavailable",start);return}
     await env.PHOTO_JOBS.send({id:product.id});
     record(env,"producer","enqueued",start)
   }catch{record(env,"producer","send_failed",start)}
+}
+function gridResponse(request,photo,env,start){
+  const tag=photo.headers.get("etag");
+  const size=Number(photo.headers.get("content-length"));
+  const bytes=request.method==="GET"&&Number.isSafeInteger(size)&&size>0&&size<=5242880?size:0;
+  const state=photo.status===200?"ok":photo.status===404?"unpublished":"error";
+  // A client validator is consulted only after the anonymous media route has
+  // verified publication, current image, format and body for this very request.
+  if(request.method==="GET"&&photo.status===200&&photo.body&&!photo.headers.has("set-cookie")
+     &&/^image\/(?:jpeg|webp|png)(?:;|$)/i.test(photo.headers.get("content-type")||"")
+     &&/^W\/"cc-grid-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"$/.test(tag||"")){
+    const headers=new Headers(photo.headers);
+    headers.set("Cache-Control","private, no-cache, must-revalidate");
+    const candidate=request.headers.get("if-none-match")||"";
+    const match=candidate.trim()==="*"||candidate.split(",").some(s=>s.trim().replace(/^W\//,"")===tag.slice(2));
+    if(match){
+      photo.body.cancel().catch(()=>{});
+      headers.delete("Content-Length");
+      headers.delete("Content-Encoding");
+      record(env,"grid","revalidated",start,304,bytes);
+      return new Response(null,{status:304,headers})
+    }
+    record(env,"grid",state,start,200,bytes);
+    return new Response(photo.body,{status:200,headers})
+  }
+  record(env,"grid",state,start,photo.status,photo.status===200?bytes:0);
+  return photo
 }
 export default {
   ...app,
@@ -34,14 +64,19 @@ export default {
     const grid=read&&/^\/images\/cc-grid-([a-f0-9-]{36})\.(?:webp|jpe?g|png)$/.exec(path);
     if(grid&&validId(grid[1])){
       const target=new URL("/media/products/"+grid[1],request.url);
-      const photo=await app.fetch(new Request(target,{method:request.method,redirect:"manual",signal:request.signal}),env,ctx);
-      record(env,"grid",photo.status===200?"ok":photo.status===404?"unpublished":"error",start,photo.status);
-      return photo
+      try{
+        const photo=await app.fetch(new Request(target,{method:request.method,redirect:"manual",signal:request.signal}),env,ctx);
+        return gridResponse(request,photo,env,start)
+      }catch(error){record(env,"grid","error",start,500);throw error}
     }
     const publicPage=read&&/^\/(?:ar|en)?\/?$|^\/(?:ar|en)\/(?:products|stores|clothes|areas|categories)(?:\/|$)/.test(path);
     let response;
     try{response=await app.fetch(request,env,ctx)}
     catch(error){if(publicPage)record(env,"page","error",start,500);throw error}
+    if(path==="/api/merchant/products"&&["POST","PATCH","DELETE"].includes(request.method)){
+      const action=request.method==="POST"?"create":request.method==="PATCH"?"update":"delete";
+      record(env,"product-write",action,start,response.status)
+    }
     if(path==="/api/merchant/products"&&["POST","PATCH"].includes(request.method)
        &&[200,201].includes(response.status)&&response.headers.get("Content-Type")?.includes("application/json")){
       try{ctx.waitUntil(schedulePhoto(response.clone(),env))}catch{record(env,"producer","task_failed",start)}

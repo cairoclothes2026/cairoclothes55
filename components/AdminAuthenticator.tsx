@@ -54,6 +54,7 @@ export function AdminAuthenticator({ locale, onVerified }: { locale: Locale; onV
       const mfa = createSupabaseBrowserClient().auth.mfa;
       const result = await mfa.challengeAndVerify({ factorId: selected, code });
       if (result.error) throw result.error;
+      window.dispatchEvent(new Event('cc:otp-verified'));
       setSetup(null);
       setSelected('');
       setFactors([]);
