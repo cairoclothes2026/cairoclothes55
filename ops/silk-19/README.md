@@ -49,4 +49,4 @@ Apply apply13 from adapt-sale.mjs to that Worker only, passing the four public v
 
 Editing the card price opens the full editor to review the stored discount. A new or changed selling price rounds to the nearest 50 EGP with ties up and a floor of 50 for positive amounts. Explicit zero prices or full discounts stay free. When a change is needed, the merchant reviews the adjusted list price at the same discount percentage and confirms before saving. Unchanged legacy price pairs remain valid for non-pricing edits. The server validates the sale in piastres before upload or quota usage. Older quick writes check the stored discount and match both fields at write time.
 
-Run node ops/silk-19/test-price.mjs and node ops/silk-19/test-sale-route.cjs <path-to-staged-merchant-route> with a local copy of the adapted route. The latter uses a simulated session and database.
+Run node ops/silk-19/test-price.mjs and node ops/silk-19/test-sale-route.mjs <path-to-staged-merchant-route> with a local copy of the adapted route. The latter uses a simulated session and database.

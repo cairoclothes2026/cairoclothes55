@@ -1,11 +1,10 @@
 // Execute the unmodified request handlers from the staged Worker. Only their
 // imported dependencies are stubbed. No network, filesystem or real DB in VM.
-'use strict';
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const assert = require('node:assert/strict');
-const test = require('node:test');
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import test from 'node:test';
 // Supply the path to the staged merchant route after apply13.
 const source = fs.readFileSync(path.resolve(process.argv[2]), 'utf8');
 const code = source.replace(/import\{[^{}]*\}from"\.\/[^"]+\.js";/g, '')
