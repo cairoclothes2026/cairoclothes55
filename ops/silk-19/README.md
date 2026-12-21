@@ -1,6 +1,6 @@
 # Cairo Clothes · Vertical silk 19, family hero and background photo jobs
 
-Cloudflare rollout 5b074795-f19d-47ed-9073-aaba1231cb6e based on 9eafa381 (build 462e0f7). The GitHub baseline 39f0960 predates the public catalog revision and image cache changes running on Cloudflare. Reconcile that baseline before a clean application deployment. This archive records the source changes for the new release and does not trigger a main deployment.
+Cloudflare rollout 87b8019f-4e3d-4ba1-a750-fa9c0a98fa9f based on 9eafa381 (build 462e0f7). The GitHub baseline 39f0960 predates the public catalog revision and image cache changes running on Cloudflare. Reconcile that baseline before a clean application deployment. This archive records the source changes for the new release and does not trigger a main deployment.
 
 ## Header
 
@@ -34,9 +34,19 @@ Before this release the Git branch was copied to backup/2026-12-21-before-mobile
 
 The interface release applies addInterface from adapt-interface.mjs on the prior 226-module Worker with the five public cc-*-12 assets, followed by adaptPerformance from adapt-perf.mjs and the current cc-release.js. Keep existing secrets and assets when staging the new version. Do not run these transforms on a Worker with the changes already applied. The production client files are immutable. The mobile dialog, comparison action, code cells and merchant suggestion progressively enhance existing controls. The source-only success events are available on the next clean build. The live UI also observes the actual completion state. Email-link signup and authenticator verification remain separate.
 
-Rounding is an optional draft edit at fixed discount percentage. The proposed list price is shown before applying the change. Save uses the existing merchant endpoint. Very low prices are never rounded down to free. The weekly search quota is still evaluated normally. Public discovery, category and product data is keyed by a fresh database revision on every read, now with 900 seconds of cache retention. A current authorized photo is required even for a 304 response. The latest arrivals update retries once after failure. These notices are in-site only.
+Version 13 requires the discounted sale price to be a multiple of 50 EGP on creation or any pricing edit. See the merchant review below. The weekly search quota is still evaluated normally. Public discovery, category and product data is keyed by a fresh database revision on every read, now with 900 seconds of cache retention. A current authorized photo is required even for a 304 response. The latest arrivals update retries once after failure. These notices are in-site only.
 
 Run node ops/silk-19/test.mjs, node ops/silk-19/test-interface.mjs, node ops/silk-19/test-price.mjs and node ops/silk-19/test-perf.mjs. Use monitor-interface.sql for aggregated timings, grid revalidation and background job counts.
 
 ## Search icon
 The search icon uses the supplied charcoal C, hanger and orange shirt. The 384 × 384 PNG and the Organization logo share /cairo-clothes-hanger.png. The previous shirt URL remains available. /favicon.ico also provides 16, 32 and 48 pixel versions. The icon patch uses addSearchIcon on the interface version ba40ff19-462c-4183-8e7c-4116502eabea and updates cc-release.js to serve the binary assets. Run node ops/silk-19/test-icon.mjs for the icon checks.
+
+## Navigation and merchant review, version 13
+
+The pre-change release branch was saved at backup/2026-12-21-before-menu-prices-20ffd6c. For this revision only, the immediate Worker rollback target is 5b074795-f19d-47ed-9073-aaba1231cb6e. Restoring that version restores the previous menu and price checks together. No database migration or bulk price changes.
+
+Apply apply13 from adapt-sale.mjs to that Worker only, passing the four public version 13 files keyed by their root paths. Layouts use the new CSS and module. Legacy URLs remain immutable for open tabs. Leave the existing photo, caching, icon and authentication modules in place. The desktop panel follows the physical rightmost More button. The mobile sheet moves from the reading edge with 480 timing samples per second and uses the display refresh rate. Reduced motion bypasses the effects.
+
+Editing the card price opens the full editor to review the stored discount. A new or changed selling price rounds to the nearest 50 EGP with ties up and a floor of 50 for positive amounts. Explicit zero prices or full discounts stay free. When a change is needed, the merchant reviews the adjusted list price at the same discount percentage and confirms before saving. Unchanged legacy price pairs remain valid for non-pricing edits. The server validates the sale in piastres before upload or quota usage. Older quick writes check the stored discount and match both fields at write time.
+
+Run node ops/silk-19/test-price.mjs and node ops/silk-19/test-sale-route.cjs <path-to-staged-merchant-route> with a local copy of the adapted route. The latter uses a simulated session and database.

@@ -32,6 +32,15 @@ function text(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function isRoundedSale(price: number, discount: number) {
+  const cents = Math.round(price * 100);
+  const basis = Math.round(discount * 100);
+  if (price !== cents / 100 || discount !== basis / 100 || price < 0 || price > 10000000 ||
+      discount < 0 || discount > 100) return false;
+  const sale = Math.round(cents * (10000 - basis) / 10000);
+  return sale === 0 ? cents === 0 || basis === 10000 : sale % 5000 === 0;
+}
+
 function validPrice(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 10000000;
 }
@@ -266,9 +275,15 @@ async function saveProduct(request: NextRequest, editing: boolean) {
     try {
       const access = await requireStoreManager(storeId, session);
       if (!('store' in access)) return access.response;
-      // Match the displayed price in the same update so a newer price wins.
+      const before = await access.supabase.from('products').select('discount_percent')
+        .eq('id', productId).eq('store_id', access.store.id).maybeSingle();
+      if (before.error) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
+      if (!before.data) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
+      const rate = Number(before.data.discount_percent);
+      if (!isRoundedSale(body.price_egp, rate)) return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
+      // Match both the price and the discount that were used for validation.
       const { data, error } = await access.supabase.from('products')
-        .update({ price_egp: body.price_egp })
+        .update({ price_egp: body.price_egp }).eq('discount_percent', rate)
         .eq('id', productId).eq('store_id', access.store.id).eq('price_egp', body.previous_price_egp)
         .select(productFields).maybeSingle();
       if (error) return NextResponse.json({ error: 'product_update_failed' }, { status: 400 });
@@ -311,12 +326,17 @@ async function saveProduct(request: NextRequest, editing: boolean) {
   try {
     const access = await requireStoreManager(storeId, session);
     if (!('store' in access)) return access.response;
+    const exact = isRoundedSale(product.price_egp, product.discount_percent);
+    if (!editing && !exact) return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
     let previousImages: string[] = [];
     if (editing) {
-      const { data: existing, error } = await access.supabase.from('products').select('id,images')
+      const { data: existing, error } = await access.supabase.from('products').select('id,images,price_egp,discount_percent')
         .eq('id', productId).eq('store_id', storeId).maybeSingle();
       if (error) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
       if (!existing) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
+      if (!exact && (Number(existing.price_egp) !== product.price_egp || Number(existing.discount_percent) !== product.discount_percent)) {
+        return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
+      }
       previousImages = existing.images ?? [];
       if (!image && !existing.images?.[0]?.trim()) return NextResponse.json({ error: 'image_required' }, { status: 400 });
       if (!image) {
@@ -364,8 +384,14 @@ async function saveProduct(request: NextRequest, editing: boolean) {
       product.images = replacePrimaryImage(previousImages, bucket.getPublicUrl(path).data.publicUrl);
     }
     const products = access.supabase.from('products');
+    const updateProduct = () => {
+      const query = products.update({ ...product, ...metadata }).eq('id', productId).eq('store_id', storeId);
+      // An untouched legacy pair is allowed only while it is still the stored pair.
+      if (!exact) query.eq('price_egp', product.price_egp).eq('discount_percent', product.discount_percent);
+      return query.select(productFields).maybeSingle();
+    };
     const { data, error, status } = editing
-      ? await products.update({ ...product, ...metadata }).eq('id', productId).eq('store_id', storeId).select(productFields).maybeSingle()
+      ? await updateProduct()
       : await products.insert({ ...product, ...metadata, store_id: storeId }).select(productFields).single();
     // An ambiguous response may arrive after a successful write. Only request
     // cleanup on an explicit rejection or an edit that matched no row.
