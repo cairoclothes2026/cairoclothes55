@@ -1,0 +1,32 @@
+name: Verify repository history
+on:
+  push:
+    branches: [release/vertical-silk-family, main]
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check all reachable commits with redacted results
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse --is-shallow-repository)" = false
+          echo "Reachable commits: $(git rev-list --all --count)"
+          GOBIN="$RUNNER_TEMP" go install github.com/zricethezav/gitleaks/v8@v8.28.0
+          cd "$RUNNER_TEMP"
+          report=$(mktemp)
+          trap 'rm -f -- "$report"' EXIT
+          status=0
+          ./gitleaks git "$GITHUB_WORKSPACE" --log-opts="--all" --no-banner --redact=100 --exit-code=42 --report-format=json --report-path="$report" >/dev/null 2>&1 || status=$?
+          if [[ "$status" = 42 ]]; then
+            jq -c 'group_by(.RuleID)[]|{check:.[0].RuleID,count:length}' "$report"
+          fi
+          if [[ "$status" = 0 ]]; then echo "No matches in scanned history"; fi
+          exit "$status"
