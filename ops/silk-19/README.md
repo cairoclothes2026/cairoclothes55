@@ -1,5 +1,21 @@
 # Cairo Clothes · Vertical silk 19, family hero and background photo jobs
 
+## Motion v15 (22 December 2026)
+
+The active entry points now use cc-header-15.css, cc-interface-15 and cc-hero-15.
+The header moves a repeated static stripe tile left by one period every eight seconds.
+The original cream ink and its outline are stationary. More rises above the desktop
+trigger in both locales. Sheet transitions run at 80% of the earlier speed with
+960 timing samples per second. Display refresh determines the visible frame rate.
+
+The hero renders 180 poses over six seconds using cc-scene-15 and two WebPs.
+The poster remains available for reduced motion, data saver, mobile and WebGL failure.
+Run `node ops/silk-19/test-motion.mjs`, then `node ops/silk-19/build-assets.mjs`
+to bundle the public assets. The guarded adapter accepts the eight v15 entries only.
+The photo consumer changes its private release checks only. Rollback versions
+are web 2d8324b4-6f96-49c7-9387-abc393b096cf and consumer a7458f58-eabd-47f5-91b9-80c2cb93b548.
+The release branch is release/vertical-silk-family. The following history describes prior builds.
+
 Cloudflare rollout a5f71bdc-5ec7-447e-a0c4-08c2095771c4 based on 9eafa381 (build 462e0f7). The GitHub baseline 39f0960 predates the public catalog revision and image cache changes running on Cloudflare. Reconcile that baseline before a clean application deployment. This archive records the source changes for the new release and does not trigger a main deployment.
 
 ## Header

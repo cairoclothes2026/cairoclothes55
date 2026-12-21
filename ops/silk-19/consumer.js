@@ -2,12 +2,17 @@ import {validId,record} from "./metrics.js";
 async function checkRelease(env){
   // Triggered only from the private queue. No user-supplied paths or credentials.
   const checks=[
-    ["style","/cc-silk-19a.css",[".wordmark-player","/cc-silk-19a.svg","71.5%","prefers-reduced-motion"]],
-    ["motion","/cc-silk-19a.svg",["<animate","<path","rotate(180"]],
+    ["style","/cc-header-15.css",[".wordmark-player","cc-field-left","71.5%","prefers-reduced-motion"]],
+    ["motion","/cc-scene-15.mjs",["makeScene","poseAt","cycles:5"]],
+    ["hero","/cc-hero-15.mjs",["cc-family-15.webp","cc-street-15.webp","cc-scene-15.mjs"]],
+    ["menu","/cc-interface-15.css",["cc15-rise",".625s"]],
+    ["nav","/cc-nav-15.mjs",["initNav","960"]],
+    ["family","/cc-family-15.webp",[]],
+    ["street","/cc-street-15.webp",[]],
     ["still","/cc-silk-19a-still.svg",["<path","rotate(180"]],
-    ["home","/",["cc-silk-19a.css","wordmark-player","cc-mobile-brand","/images/cc-grid-"]],
-    ["catalog","/ar/stores",["cc-silk-19a.css","wordmark-player","/images/cc-grid-"]],
-    ["home-repeat","/",["cc-silk-19a.css","wordmark-player","cc-mobile-brand","/images/cc-grid-"]],
+    ["home","/",["cc-header-15.css","cc-interface-15.css","wordmark-player","cc-mobile-brand","cc-hero-15.mjs","/images/cc-grid-"]],
+    ["catalog","/ar/stores",["cc-header-15.css","cc-interface-15.css","wordmark-player","/images/cc-grid-"]],
+    ["home-repeat","/",["cc-header-15.css","cc-interface-15.css","wordmark-player","cc-mobile-brand","cc-hero-15.mjs","/images/cc-grid-"]],
     ["logo","/cairo-signature-cream.webp",[]],
     ["grid-one","/images/cc-grid-ff16602e-9005-4fdd-87be-c77cf88fb256.jpg",[]],
     ["grid-two","/images/cc-grid-ff16602e-9005-4fdd-87be-c77cf88fb256.jpg",[]]
@@ -22,7 +27,7 @@ async function checkRelease(env){
       if(kind==="grid-one"||kind==="grid-two"){
         size=(await r.arrayBuffer()).byteLength;
         ok=r.headers.get("content-type")?.startsWith("image/")&&size>0&&size<=5242880;
-      }else if(kind==="logo"){
+      }else if(kind==="logo"||kind==="family"||kind==="street"){
         size=(await r.arrayBuffer()).byteLength;
         ok=r.headers.get("content-type")?.includes("image/webp")&&size>3000;
       }else{
