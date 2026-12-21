@@ -25,7 +25,7 @@
     }
   ],
   "annotations": {
-    "workers/tag": "silk-19-walk-v8",
-    "workers/message": "Mount after homepage hydration, preserve paused pose | previous 0a15b564"
+    "workers/message": "One pass header, continuous walking with independent steps and steady street | previous ab376338",
+    "workers/tag": "silk-19-walk-v9"
   }
 }

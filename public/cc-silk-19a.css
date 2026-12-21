@@ -36,7 +36,7 @@
     --silk-w: calc(clamp(284px,43vw,586px) - 28px);
     --silk-gap: clamp(5px,1.4vw,13px);
     --silk-top: 0px;
-    --silk-asset: url("/cc-silk-19a-still.svg?v=3");
+    --silk-asset: url("/cc-silk-19a-still.svg?v=4");
     --silk-shade: linear-gradient(to right,#000 calc(100% - 23px),transparent);
   }
   html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player)::before,
@@ -62,7 +62,7 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player) {
-      --silk-asset: url("/cc-silk-19a.svg?v=3");
+      --silk-asset: url("/cc-silk-19a.svg?v=4");
     }
   }
   @media (min-width: 601px) {

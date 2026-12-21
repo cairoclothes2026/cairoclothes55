@@ -12,7 +12,7 @@ export default function DefaultRootLayout({ children }: { children: React.ReactN
   return (
     <html lang="ar-u-nu-latn" dir="rtl">
       <head>
-        <link rel="stylesheet" href="/cc-silk-19a.css?v=3" />
+        <link rel="stylesheet" href="/cc-silk-19a.css?v=4" />
         <link rel="preload" href="/fonts/Impact.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/Alyamama-Regular.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
       </head>

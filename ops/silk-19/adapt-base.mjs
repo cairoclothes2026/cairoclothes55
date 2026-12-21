@@ -68,7 +68,7 @@ export function adaptVertical(mods){
 }
 
 export function adaptWalk(mods){
- if(mods.size!==226||!mods.get('silk-assets.js')?.includes('cc-silk-19a.svg?v=3')||!mods.has('cc-release.js'))throw Error('Unexpected release');
+ if(mods.size!==226||!mods.get('silk-assets.js')?.includes('cc-silk-19a.svg?v=')||!mods.has('cc-release.js'))throw Error('Unexpected release');
  const key='_next/static/HomePage-ziaapbkl.js',file=mods.get(key);
  const needle='(0,f.jsx)(d,{locale:t,initialCatalog:gridCatalog(i)})';
  if(!file||file.split(needle).length!==2||file.includes('cc-walk-1.mjs'))throw Error('Unexpected home page');
@@ -90,4 +90,14 @@ export function adaptHydration(mods){
  if(mods.size!==226||!file||file.split(needle).length!==2)throw Error('Unexpected home page');
  mods.set(key,file.replace(needle,'src:`/cc-walk-1.mjs?v=3`'));
  return mods
+}
+
+export function adaptEndless(mods){
+ if(mods.size!==226||!mods.has('grid-catalog.js')||!mods.has('cc-release.js'))throw Error('Unexpected release');
+ for(const key of ['_next/static/layout-CP-Swm2_.js','_next/static/worker-entry-_JldUzuT.js','_next/static/HomePage-ziaapbkl.js']){
+  const file=mods.get(key),needle=key.includes('HomePage')?'src:`/cc-walk-1.mjs?v=3`':'href:`/cc-silk-19a.css?v=3`';
+  if(!file||file.split(needle).length!==2)throw Error('Unexpected home or layout module: '+key);
+  mods.set(key,file.replace(needle,needle.replace('?v=3','?v=4')));
+ }
+ return mods;
 }

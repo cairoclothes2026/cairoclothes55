@@ -6,10 +6,11 @@ const outline={
 };
 const vertex=`precision highp float;
 attribute vec2 p;
+attribute vec4 profile;
 uniform float person,clock;
 uniform vec2 size,origin;
-varying vec2 uv;
-varying float light;
+varying vec2 uv,altUV;
+varying float light,cloth;
 const float D=1840.;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 vec2 project(vec2 point,float z,vec2 center){
@@ -17,38 +18,76 @@ vec2 project(vec2 point,float z,vec2 center){
 }
 void main(){
   uv=(p-origin)/size;
-  light=1.;
+  light=1.;cloth=0.;altUV=uv;
   vec2 s=p;
   float loop=clock;
   if(person<0.){
-    // Ground and shop windows meet at the street's vanishing point.
-    vec2 van=vec2(1790.,285.);
-    float depth=clamp(max((van.x-p.x)*.00061,(p.y-van.y)*.00235),0.,1.);
-    float dolly=sin(loop-.35)*.023;
-    float travel=-13.*sin(loop+.14)+4.*sin(loop*2.);
-    s=project(p,D*depth*dolly,van);
-    s+=vec2(travel,3.2*sin(loop*2.)+1.6*sin(8.*loop-.8))*(.25+.75*depth);
-    s=vec2(1086.,362.)+(s-vec2(1086.,362.))*vec2(1.067,1.060);
-    light=1.+.012*sin(loop+.001*p.x);
+    s=vec2(1086.,362.)+(s-vec2(1086.,362.))*1.009;
+    s.y+=.74*sin(26.*loop+.3);
+  }else if(person>2.5){
+    bool man=person<4.5;
+    bool back=person==4.||person==6.;
+    float direction=back?1.:-1.;
+    float angle=man?13.*loop:14.*loop+2.61;
+    float beat=cos(angle)*(-direction);
+    float passing=sin(angle)*(-direction);
+    float lean=sin(angle-.60)*(man?4.1:3.8);
+    float rise=cos(2.*angle-.21)*(man?3.8:3.3);
+    float start=man?480.:495.;
+    float hipY=man?444.:427.;
+    float legHeight=max(0.,p.y-hipY);
+    float thigh=min(legHeight,man?167.:174.);
+    float shank=legHeight-thigh;
+    float loadKnee=.095+.08*max(0.,passing);
+    float swingKnee=.67*pow(max(0.,-passing+.05),2.);
+    float hipAngle=.075+.31*beat-.13*passing;
+    float shinAngle=hipAngle-loadKnee-swingKnee;
+    float depth=thigh*sin(hipAngle)+shank*sin(shinAngle);
+    float radius=p.x*2.-1.;
+    float blend=smoothstep(start,start+104.,p.y);
+    // Surface coordinates follow the two trouser seams, even when the knees overlap.
+    vec2 range=profile.xy;
+    uv=vec2(mix(range.x,range.y,p.x)/2172.,(min(p.y,722.)-.38*max(0.,p.y-722.))/724.);
+    float rearWidth=man?mix(76.,65.,smoothstep(495.,672.,p.y)):mix(77.,78.,smoothstep(500.,675.,p.y));
+    float w=range.y-range.x;
+    if(back)w=mix(w,rearWidth,smoothstep(start,625.,p.y));
+    float frontX=man?451.:903.;
+    float backX=man?524.:974.;
+    float center=mix(.5*(range.x+range.y),back?backX:frontX,blend);
+    float track=smoothstep(start,790.,p.y);
+    float inward=track*((man?5.:6.)+(man?15.:19.)*beat*beat+2.*beat);
+    float advance=depth*(man?.086:.099);
+    float joinWidth=(man?5.8:2.)*(1.-blend);
+    float x=center+.5*(w+joinWidth)*radius+direction*.35*joinWidth-direction*inward+advance*blend;
+    float y=hipY+thigh*cos(hipAngle)+shank*cos(shinAngle);
+    vec2 q=project(vec2(x,y),depth*blend,vec2(man?484.:931.,339.));
+    s=vec2(q.x+lean,mix(p.y,q.y,blend)+rise);
+    light=1.+blend*((back?.10:-.035)+.082*beat+.018*(1.-radius*radius));
+    if(back){
+      // The concealed calf uses the facing trouser fabric in the same light.
+      cloth=smoothstep(man?545.:522.,man?673.:608.,p.y);
+      altUV=vec2(mix(profile.w,profile.z,p.x)/2172.,(min(p.y,722.)-.38*max(0.,p.y-722.))/724.);
+    }
+    s.x+=2.7*sin(2.*loop+.42);
+
   }else{
     bool m=person<.5, kid=person>.5&&person<1.5;
-    float phase=kid?5.*loop+.48:4.*loop+(m?0.:2.61);
-    float swing=sin(phase), lift=cos(2.*phase+.24);
+    float phase=kid?16.*loop+.48:m?13.*loop:14.*loop+2.61;
+    float swing=cos(phase), lift=cos(2.*phase-.21);
     vec2 hip=m?vec2(484.,450.):kid?vec2(717.,464.):vec2(931.,419.);
     vec2 neck=m?vec2(484.,166.):kid?vec2(717.,337.):vec2(912.,180.);
     vec2 rel=p-hip;
-    float side=sign(rel.x);
-    vec2 walk=vec2((kid?4.3:6.8)*sin(phase-.36),-(kid?5.5:5.)*lift);
-    float turn=.092*cos(phase-.18);
+    vec2 walk=vec2((kid?3.1:m?4.1:3.8)*sin(phase-.60),(kid?3.1:m?3.8:3.3)*lift);
+    float turn=.071*cos(phase-.18);
     float torso=1.-smoothstep(hip.y-142.,hip.y+4.,p.y);
     float head=1.-smoothstep(neck.y-28.,neck.y+18.,p.y);
     float yaw=mix(-turn,turn,torso)*(1.-.82*head);
-    float tilt=.012*sin(phase-.83);
+    float tilt=.005*sin(phase-.83);
     vec2 body=rot(tilt)*(p-hip)+hip;
     body.x=hip.x+(body.x-hip.x)*cos(yaw);
     body=project(body,-rel.x*sin(yaw),vec2(hip.x,342.));
     body+=walk;
-    vec2 headPoint=rot(.016*sin(phase-.67)+.01*sin(loop*2.))*(p-neck)+neck+walk+vec2(-2.5*sin(phase-.83),1.25*cos(2.*phase-.24));
+    vec2 headPoint=p+vec2(.48*walk.x,.43*walk.y-.33*cos(phase*2.+.54));
     s=mix(body,headPoint,head);
     // Alternating hip flexion and delayed knee flexion, perspective foreshortening.
     float seam=m?490.+.048*(p.y-475.):kid?709.:937.-.139*(p.y-500.);
@@ -66,12 +105,12 @@ void main(){
     legPoint.x+=forward*(m?.092:kid?.105:.118)+gait*leg*.012*cos(phase);
     legPoint.x-=leg*gait*(kid?.019:m?.049:.067)*(.5-.5*swing);
     legPoint=project(legPoint,forward,vec2(hip.x,380.))+walk;
-    float trouser=smoothstep(hip.y-6.,hip.y+80.,p.y);
+    float trouser=0.;
     if(kid){
       // The hem trails the hips and ripples with the leading knee.
       float hem=smoothstep(433.,645.,p.y);
-      s.x+=hem*(7.7*sin(phase-.94)+3.*sin(phase*2.+p.x*.031));
-      s.y+=hem*(4.8*sin(phase+p.x*.019)+.024*rel.x*cos(phase));
+      s.x+=hem*(4.6*sin(phase-.94)+1.5*sin(phase*2.+p.x*.031));
+      s.y+=hem*(2.3*sin(phase+p.x*.019)+.015*rel.x*cos(phase));
       trouser=smoothstep(628.,684.,p.y);
     }
     s=mix(s,legPoint,trouser);
@@ -83,14 +122,14 @@ void main(){
       float dir=m?-1.:1.;
       vec2 shoulder=m?vec2(395.,205.):vec2(989.,211.);
       vec2 grip=m?vec2(344.,499.):vec2(1062.,482.);
-      float flex=dir*(m?.235:.183)*sin(phase+.14);
+      float flex=dir*(m?.132:.109)*cos(phase-.14);
       float armZ=sin(flex)*(grip.y-shoulder.y);
-      float follow=.076*sin(phase-.61)+.022*sin(2.*phase);
-      vec2 wrist=vec2(grip.x+(m?8.:4.5)*sin(phase+.19),shoulder.y+(grip.y-shoulder.y)*cos(flex))+walk;
+      float follow=dir*(.031*cos(phase-.84)+.005*sin(2.*phase));
+      vec2 wrist=vec2(grip.x+(m?1.45:1.15)*cos(phase-.19),shoulder.y+(grip.y-shoulder.y)*cos(flex))+walk;
       wrist=project(wrist,armZ,vec2(hip.x,340.));
       vec2 hanging=rot(follow)*(p-grip);
-      hanging.x*=cos(.18*sin(phase-.86));
-      vec2 bag=wrist+hanging*(D/(D-armZ-32.*sin(phase-.78)));
+      hanging.x*=cos(.09*cos(phase-.86));
+      vec2 bag=wrist+hanging*(D/(D-armZ-10.*cos(phase-.78)));
       vec2 arm=p+mix(walk,wrist-grip,smoothstep(shoulder.y,grip.y,p.y));
       vec2 outer=mix(arm,bag,smoothstep(grip.y-6.,grip.y+13.,p.y));
       float edge=m?399.-23.*smoothstep(340.,448.,p.y)+15.*smoothstep(484.,540.,p.y):1010.+34.*smoothstep(340.,469.,p.y)-21.*smoothstep(487.,531.,p.y);
@@ -99,30 +138,66 @@ void main(){
       light=mix(light,1.+.035*sin(phase+.14),outW);
       if(!m && p.y<274. && p.x<836.){
         float hair=(1.-smoothstep(796.,836.,p.x))*smoothstep(128.,222.,p.y);
-        s.x-=hair*(4.5+4.*sin(phase-1.1)+1.5*sin(phase*2.));
+        s.x-=hair*(2.7+2.2*sin(phase-1.1)+.68*sin(phase*2.));
       }
     }
     // One target per pair of hands, shared across both meshes.
     bool left=m||(kid&&p.x<710.);
     vec2 joint=left?vec2(593.,508.):vec2(836.,519.);
-    float t=4.*loop+(left?0.:2.61);
-    vec2 target=p+vec2(6.*sin(t-.5),-3.8*cos(t*2.+.2)+5.2*sin(t-.23)-1.5*cos(10.*loop));
+    float t=left?13.*loop:14.*loop+2.61;
+    vec2 target=p+vec2(3.4*sin(t-.5),2.3*cos(t*2.-.21)+2.8*cos(t-.23)+.95*cos(32.*loop));
     float inner=kid?(left?1.-smoothstep(620.,666.,p.x):smoothstep(771.,816.,p.x)):
       (m?smoothstep(553.,580.,p.x):1.-smoothstep(852.,871.,p.x));
     float hand=(1.-smoothstep(36.,61.,abs(p.x-joint.x)))*smoothstep(413.,486.,p.y)*(1.-smoothstep(541.,574.,p.y));
     float hold=inner*smoothstep(kid?360.:259.,482.,p.y)*(1.-smoothstep(542.,568.,p.y));
     s=mix(s,target,max(hold,hand));
-    s=project(s,7.5*sin(loop-.3),vec2(706.,375.));
-    s.x+=7.*sin(loop+.42);
+    s.x+=2.7*sin(2.*loop+.42);
   }
   gl_Position=vec4(s.x/1086.-1.,1.-s.y/362.,0.,1.);
 }`;
-const fragment=`precision mediump float;
+const fragment=`precision highp float;
 uniform sampler2D art;
-varying vec2 uv;
-varying float light;
+uniform float person,clock;
+varying vec2 uv,altUV;
+varying float light,cloth;
+// A repeated section of the shop wall moves away from a tracking camera.
+// Wrap in world distance so the near windows pass faster than distant ones.
+vec4 avenue(vec2 point){
+  float x=point.x, y=point.y;
+  float floorLine=677.-.18*x;
+  float dist=4290./(4290.-x);
+  float period=4290./3573.-4290./4279.;
+  float phase=clock/6.283185307;
+  float texZ=4290./4279.+period*fract((dist-4290./4279.)/period-2.*phase);
+  float xx=4290.-4290./texZ;
+  float floorSample=677.-.18*xx;
+  float scale=dist/texZ;
+  float yy=floorSample*pow(max(.00001,y/floorLine),clamp(scale*floorLine/floorSample,.90,1.11));
+  float glass=1.-smoothstep(floorLine-3.,floorLine+2.,y);
+  float fade=1.-smoothstep(1010.,1150.,x);
+  vec4 shop=texture2D(art,vec2(xx/2172.,yy/724.));
+  float distanceToJoin=min(xx-11.,717.-xx);
+  shop.rgb=mix(vec3(.107,.15,.141),shop.rgb,smoothstep(.0,8.,distanceToJoin));
+  vec4 street=texture2D(art,point/vec2(2172.,724.));
+  if(glass<1. && x<1190.){
+    float near=clamp((y-310.)/425.,0.,1.);
+    float offset=phase*2.;
+    vec2 tile=vec2(x+y*1.7,1./max(.42,near));
+    vec2 wave=abs(2.*fract(vec2(tile.x/1770.,1.1*tile.y-offset))-1.);
+    vec2 st=vec2(840.+845.*wave.x,552.+161.*wave.y);
+    vec3 pavement=texture2D(art,st/vec2(2172.,724.)).rgb;
+    street.rgb=mix(street.rgb,pavement*vec3(.91,.90,.91),.38*fade);
+  }
+  return mix(street,shop,fade*glass);
+}
 void main(){
+  if(person<0.){gl_FragColor=avenue(uv*vec2(2172.,724.));return;}
   vec4 color=texture2D(art,uv);
+  if(cloth>0.){
+    vec4 facing=texture2D(art,altUV);
+    facing.rgb*=vec3(.797,.774,.747);
+    color=mix(color,facing,cloth);
+  }
   gl_FragColor=vec4(color.rgb*light,color.a);
 }`;
 
@@ -149,24 +224,47 @@ function buildScene(canvas,photo,street){
   function buffer(target,data){
     const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b;
   }
+  // Heights and horizontal texture intervals in the 2172 x 724 photograph.
+  const pants=[
+    [[480,405,489,565],[496,408,491,563],[522,411,490,559],[544,416,490,554],[562,421,491,552],[570,421,491,550],[586,423,492,547],[592,429,492,546],[608,431,493,542],[618,430,493,536],[627,429,492,535],[643,427,494,529],[660,426,499,528],[683,430,501,520],[722,435,503,515],[767,433,498,518],[812,430,498,523]],
+    [[495,859,940,1014],[515,861,943,1010],[544,868,948,1005],[565,872,953,998],[582,877,957,994],[596,882,958,990],[609,884,960,986],[622,887,961,983],[637,890,963,979],[654,896,969,975],[676,900,976,981],[701,908,985,990],[722,913,990,995],[767,912,979,988],[812,907,977,990]]
+  ];
+  const profileLoc=gl.getAttribLocation(program,'profile');
   function mesh(id,left,width,name){
     const height=id<0?724:804;
-    let source=street;
+    let source=id>2?photo:street;
     if(name){
       source=document.createElement('canvas');source.width=width;source.height=height;
       const ctx=source.getContext('2d');
-      ctx.translate(-left,0);ctx.clip(new Path2D(outline[name]),'evenodd');
+      ctx.translate(-left,0);
+      if(id===0||id===2){
+        const cut=new Path2D();
+        cut.rect(left,0,width,height);
+        if(id===0)cut.rect(390,499,176,320);
+        else cut.rect(855,514,166,300);
+        ctx.clip(cut,'evenodd');
+      }
+      ctx.clip(new Path2D(outline[name]),'evenodd');
       ctx.drawImage(photo,0,0,2172,724);
       ctx.drawImage(photo,0,photo.naturalHeight-2,photo.naturalWidth,2,0,724,2172,80);
     }
-    const texture=gl.createTexture();textures.push(texture);gl.bindTexture(gl.TEXTURE_2D,texture);
+    // One shared photograph texture for all four trouser meshes.
+    const reuse=id>=4&&id<=6,texture=reuse?textures[1]:gl.createTexture();
+    if(!reuse)textures.push(texture);
+    gl.bindTexture(gl.TEXTURE_2D,texture);
     for(const field of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,field,gl.CLAMP_TO_EDGE);
     for(const field of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,field,gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
-    const nx=Math.ceil(width/(name?5:32)),ny=Math.ceil(height/(name?5:32));
+    if(!reuse)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
+    const leg=id>2?pants[id<5?0:1]:null,back=id===4||id===6;
+    const nx=leg?12:Math.ceil(width/(name?5:32)),ny=leg?leg.length-1:Math.ceil(height/(name?5:32));
+    const curve=leg?new Float32Array((nx+1)*(ny+1)*4):null;
     const points=new Float32Array((nx+1)*(ny+1)*2),triangles=new Uint16Array(nx*ny*6);
     for(let y=0,k=0,v=0;y<=ny;y++)for(let x=0;x<=nx;x++){
-      points[v++]=left+x*width/nx;points[v++]=y*height/ny;
+      if(leg){
+        const [row,a,c,d]=leg[y];
+        curve.set(back?[c,d,a,c]:[a,c,a,c],v*2);
+        points[v++]=x/nx;points[v++]=row;
+      }else{points[v++]=left+x*width/nx;points[v++]=y*height/ny;}
       if(x<nx && y<ny){
         const a=y*(nx+1)+x,b=a+nx+1;
         triangles[k++]=a;triangles[k++]=b;triangles[k++]=a+1;
@@ -174,21 +272,30 @@ function buildScene(canvas,photo,street){
       }
     }
     const vertices=buffer(gl.ARRAY_BUFFER,points),indices=buffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
+    const seam=leg?buffer(gl.ARRAY_BUFFER,curve):null;
     meshes.push(()=>{
+      if(leg){gl.enableVertexAttribArray(profileLoc);gl.bindBuffer(gl.ARRAY_BUFFER,seam);gl.vertexAttribPointer(profileLoc,4,gl.FLOAT,false,0,0)}
+      else gl.disableVertexAttribArray(profileLoc);
       gl.uniform1f(person,id);gl.uniform2f(size,width,height);gl.uniform2f(origin,left,0);
       gl.bindBuffer(gl.ARRAY_BUFFER,vertices);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indices);gl.bindTexture(gl.TEXTURE_2D,texture);
       gl.drawElements(gl.TRIANGLES,triangles.length,gl.UNSIGNED_SHORT,0);
     });
   }
-  mesh(-1,0,2172);mesh(0,269,366,'man');mesh(2,760,410,'woman');mesh(1,562,304,'girl');
+  mesh(-1,0,2172);
+  for(const id of [3,4,5,6])mesh(id,0,2172);
+  mesh(0,269,366,'man');mesh(2,760,410,'woman');mesh(1,562,304,'girl');
   if(gl.getError()!==gl.NO_ERROR||gl.isContextLost())throw Error('Texture initialization failed');
   return {
     draw(seconds){
-      const tick=Math.floor(seconds*480)%2208;
+      const tick=Math.floor(seconds*480)%7680;
       gl.viewport(0,0,canvas.width,canvas.height);
-      gl.uniform1f(clock,tick*(Math.PI*2/2208));
-      for(const draw of meshes)draw();
+      const phase=tick*Math.PI*2/7680;
+      gl.uniform1f(clock,phase);
+      meshes[0]();
+      const man=Math.cos(13*phase)>0,woman=Math.cos(14*phase+2.61)>0;
+      meshes[man?2:1]();meshes[man?1:2]();meshes[woman?4:3]();meshes[woman?3:4]();
+      meshes[5]();meshes[6]();meshes[7]();
     },
     dispose(){
       for(const b of buffers)gl.deleteBuffer(b);
