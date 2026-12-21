@@ -56,3 +56,22 @@ export function adaptEdges(mods){
  }
  return mods
 }
+
+export function adaptVertical(mods){
+ if(mods.size!==226||!mods.get('silk-assets.js')?.includes('cc-silk-19a-still.svg'))throw Error('Unexpected release');
+ for(const key of ['_next/static/layout-CP-Swm2_.js','_next/static/worker-entry-_JldUzuT.js']){
+  const file=mods.get(key),needle='href:`/cc-silk-19a.css?v=2`';
+  if(!file||file.split(needle).length!==2)throw Error('Unexpected stylesheet in '+key);
+  mods.set(key,file.replace(needle,'href:`/cc-silk-19a.css?v=3`'))
+ }
+ return mods
+}
+
+export function adaptWalk(mods){
+ if(mods.size!==226||!mods.get('silk-assets.js')?.includes('cc-silk-19a.svg?v=3')||!mods.has('cc-release.js'))throw Error('Unexpected release');
+ const key='_next/static/HomePage-ziaapbkl.js',file=mods.get(key);
+ const needle='(0,f.jsx)(d,{locale:t,initialCatalog:gridCatalog(i)})';
+ if(!file||file.split(needle).length!==2||file.includes('cc-walk-1.mjs'))throw Error('Unexpected home page');
+ mods.set(key,file.replace(needle,needle+',(0,f.jsx)(`script`,{type:`module`,async:!0,src:`/cc-walk-1.mjs`})'));
+ return mods
+}

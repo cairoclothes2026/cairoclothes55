@@ -108,6 +108,7 @@ export async function HomePage({ locale }: { locale: Locale }) {
     <>
       {schema && <JsonLd data={schema} />}
       <Discovery locale={locale} initialCatalog={catalog} />
+      <script type="module" async src="/cc-walk-1.mjs" />
     </>
   );
 }

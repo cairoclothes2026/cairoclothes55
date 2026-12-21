@@ -1,5 +1,4 @@
-/* Cairo Clothes 19 • Silk wave. The original artwork is 1695×288.
-   Only its first 1182 pixels contain the emblem and wordmark. */
+/* Cairo Clothes 19. The name and emblem use the original 1182 x 288 crop. */
 @supports selector(:has(> .wordmark-player)) {
   html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player) {
     display: grid !important;
@@ -18,7 +17,6 @@
     width: 100%;
     aspect-ratio: 1200 / 304;
     pointer-events: none;
-    background: url("/cc-silk-19a-still.svg?v=2") center / 100% 100% no-repeat;
   }
   html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::after {
     width: 71.5%;
@@ -26,37 +24,77 @@
     background: url("/cairo-signature-cream.webp") left center / 143.40101523% 100% no-repeat;
     filter: url("#cc-light-ink");
   }
-  /* Cover the padding of the header row without resizing the logo or extending its link. */
-  html body :is(.cc-header .brand-signature-art,.persistent-brand>a,.cc-mobile-brand .brand-signature-art):has(> .wordmark-player)::before {
-    box-sizing: content-box;
-    --silk-top: 14px;
-    --silk-base: 14px;
-    padding-block: var(--silk-top) var(--silk-base);
-    margin-block: calc(0px - var(--silk-top)) calc(0px - var(--silk-base));
-    background-origin: border-box;
+
+  /* Leave layout and hit targets intact. The two strips belong to the whole bar. */
+  html body :is(.persistent-brand,.cc-home .cc-mobile-brand):has(.wordmark-player) {
+    position: relative;
   }
-  @media (max-width: 600px) {
-    html body .cc-home .cc-mobile-brand .brand-signature-art:has(> .wordmark-player)::before {
-      --silk-top: clamp(2px,calc(18px - 3.8vw),8px);
-      --silk-base: var(--silk-top);
-    }
-    html body .persistent-brand>a:has(> .wordmark-player)::before {
-      --silk-top: 6px;
-      --silk-base: 10px;
-    }
-    html body .persistent-brand:has(.cc-site-tools)>a:has(> .wordmark-player)::before {
-      --silk-top: 16px;
-    }
+  html body :is(.persistent-brand,:where(.cc-home) .cc-header,:where(.cc-home) .cc-mobile-brand):has(.wordmark-player) {
+    isolation: isolate;
+    --silk-gutter: clamp(14px,4vw,64px);
+    --silk-x: calc(var(--silk-gutter) + 14px);
+    --silk-w: calc(clamp(284px,43vw,586px) - 28px);
+    --silk-gap: clamp(5px,1.4vw,13px);
+    --silk-top: 0px;
+    --silk-asset: url("/cc-silk-19a-still.svg?v=3");
+    --silk-shade: linear-gradient(to right,#000 calc(100% - 23px),transparent);
+  }
+  html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player)::before,
+  html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player)::after {
+    content: "";
+    position: absolute;
+    top: var(--silk-top);
+    bottom: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--silk-asset) left top / clamp(70px,20vw,132px) 100% repeat-x;
+    -webkit-mask-image: var(--silk-shade);
+    mask-image: var(--silk-shade);
+  }
+  html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player)::before {
+    left: 0;
+    width: calc(var(--silk-x) + .1425 * var(--silk-w) - var(--silk-gap));
+  }
+  html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player)::after {
+    right: 0;
+    width: calc(100% - var(--silk-x) - .8575 * var(--silk-w) - var(--silk-gap));
+    transform: scaleX(-1);
   }
   @media (prefers-reduced-motion: no-preference) {
-    html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::before {
-      background-image: url("/cc-silk-19a.svg?v=2");
+    html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player) {
+      --silk-asset: url("/cc-silk-19a.svg?v=3");
+    }
+  }
+  @media (min-width: 601px) {
+    /* Keep the nav quiet while retaining full contrast at the two edges. */
+    html body :is(.persistent-brand,.cc-home .cc-header):has(.wordmark-player)::after {
+      --silk-shade: linear-gradient(to right,#000 0,#000 calc(var(--silk-gutter) - 12px),
+        #0003 calc(var(--silk-gutter) + 12px),#0003 min(70%,410px),
+        #000b max(75%,calc(100% - 115px)),#000 calc(100% - 26px),transparent);
+    }
+  }
+  @media (min-width: 601px) and (max-width: 850px) {
+    html body :is(.persistent-brand,.cc-home .cc-header):has(.wordmark-player) {
+      --silk-w: calc(.42 * (100% - 2 * var(--silk-gutter)) - 28px);
     }
   }
   @media (max-width: 860px) {
     html body .cc-home .cc-mobile-brand:has(.wordmark-player) {
       padding-block: clamp(2px,calc(18px - 3.8vw),8px);
       justify-content: center;
+    }
+  }
+  @media (max-width: 600px) {
+    html body .cc-home .cc-mobile-brand:has(.wordmark-player) {
+      --silk-x: max(14px,50% - 230px);
+      --silk-w: min(90vw,356px);
+    }
+    html body .persistent-brand:has(> a > .wordmark-player) {
+      --silk-x: 14px;
+      --silk-w: min(100% - 28px,460px);
+    }
+    html body .persistent-brand:has(.cc-site-tools):has(.wordmark-player) {
+      --silk-top: 60px;
     }
   }
 }
