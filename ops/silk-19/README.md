@@ -1,6 +1,6 @@
 # Cairo Clothes · Vertical silk 19, family hero and background photo jobs
 
-Cloudflare rollout 87b8019f-4e3d-4ba1-a750-fa9c0a98fa9f based on 9eafa381 (build 462e0f7). The GitHub baseline 39f0960 predates the public catalog revision and image cache changes running on Cloudflare. Reconcile that baseline before a clean application deployment. This archive records the source changes for the new release and does not trigger a main deployment.
+Cloudflare rollout a5f71bdc-5ec7-447e-a0c4-08c2095771c4 based on 9eafa381 (build 462e0f7). The GitHub baseline 39f0960 predates the public catalog revision and image cache changes running on Cloudflare. Reconcile that baseline before a clean application deployment. This archive records the source changes for the new release and does not trigger a main deployment.
 
 ## Header
 
@@ -50,3 +50,11 @@ Apply apply13 from adapt-sale.mjs to that Worker only, passing the four public v
 Editing the card price opens the full editor to review the stored discount. A new or changed selling price rounds to the nearest 50 EGP with ties up and a floor of 50 for positive amounts. Explicit zero prices or full discounts stay free. When a change is needed, the merchant reviews the adjusted list price at the same discount percentage and confirms before saving. Unchanged legacy price pairs remain valid for non-pricing edits. The server validates the sale in piastres before upload or quota usage. Older quick writes check the stored discount and match both fields at write time.
 
 Run node ops/silk-19/test-price.mjs and node ops/silk-19/test-sale-route.mjs <path-to-staged-merchant-route> with a local copy of the adapted route. The latter uses a simulated session and database.
+
+## Site request and response controls
+
+The production entry is cc-protected.js. It wraps the v13 cc-release.js module and loads guard.js. These two modules bring the staged Worker to 228 modules. Existing queue, analytics, catalog, images, private bindings, OAuth redirects and cookie refresh remain in place. Use node --test tests/site-guard.test.mjs. Workflow cc-history checks reachable history and only reports counts by rule, with no raw matches in logs or uploaded artifacts.
+
+There is no payment provider or AI agent in this release. The reserved routes reject requests. Activation requires a separate provider integration with verified callbacks, event deduplication and server-side reconciliation. Agent integrations require an explicit tool allowlist and per-user authorization. The browser-managed Supabase session uses secure same-site cookies and the independent reset marker is HttpOnly.
+
+Only apply require_sale_multiple_50 after the price review interface is active. The migration verifies behavior on temporary fixtures and never rewrites catalog data. For a coordinated rollback to pre-v13, first remove only the cc_validate_sale_50 trigger on public.products and the public.cc_validate_sale_50() function, then restore the pre-change Worker. Use the v13 Worker 87b8019f-4e3d-4ba1-a750-fa9c0a98fa9f for a guard-only rollback with mandatory pricing retained.

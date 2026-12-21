@@ -1,5 +1,5 @@
 {
-  "main_module": "cc-release.js",
+  "main_module": "cc-protected.js",
   "compatibility_date": "2026-11-05",
   "compatibility_flags": [
     "nodejs_compat"
@@ -25,7 +25,7 @@
     }
   ],
   "annotations": {
-    "workers/message": "Directional menus and required merchant sale review | 20ffd6c",
-    "workers/tag": "cc-drawer-sale-13"
+    "workers/message": "Directional drawer, merchant price review and private API responses | v13",
+    "workers/tag": "cc-site-guard-13"
   }
 }
