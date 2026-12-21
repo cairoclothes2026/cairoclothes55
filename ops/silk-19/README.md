@@ -1,6 +1,6 @@
 # Cairo Clothes · Vertical silk 19, family hero and background photo jobs
 
-Cloudflare rollout 6e9160dc-50b2-4bce-8d1b-77bc9ace895b based on 9eafa381 (build 462e0f7). The GitHub baseline 39f0960 predates the public catalog revision and image cache changes running on Cloudflare. Reconcile that baseline before a clean application deployment. This archive records the source changes for the new release and does not trigger a main deployment.
+Cloudflare rollout 5b074795-f19d-47ed-9073-aaba1231cb6e based on 9eafa381 (build 462e0f7). The GitHub baseline 39f0960 predates the public catalog revision and image cache changes running on Cloudflare. Reconcile that baseline before a clean application deployment. This archive records the source changes for the new release and does not trigger a main deployment.
 
 ## Header
 

@@ -59,7 +59,7 @@ export default {
     const start=Date.now(),path=new URL(request.url).pathname;
     const read=request.method==="GET"||request.method==="HEAD";
     // Resolve previously indexed favicon paths to the same shirt mark.
-    if(read && ['/cairo-clothes-shirt.png','/favicon.png','/icon.png','/apple-icon.png','/apple-touch-icon.png'].includes(path) && artwork['/cairo-clothes-hanger.png'])
+    if(read && ['/cairo-clothes-shirt.png','/cairo-clothes-mark.png','/favicon.png','/icon.png','/apple-icon.png','/apple-touch-icon.png'].includes(path) && artwork['/cairo-clothes-hanger.png'])
       return staticArt(artwork['/cairo-clothes-hanger.png'],path,request.method==="HEAD");
     if(read&&Object.hasOwn(artwork,path))return staticArt(artwork[path],path,request.method==="HEAD");
     // Use the same publication guard and byte cache as the detail page.
