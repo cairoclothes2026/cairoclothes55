@@ -20,13 +20,13 @@ const shop = '00000000-0000-4000-8000-000000000010';
 const id = '00000000-0000-4000-8000-000000000020';
 const draft = {
   store_id: shop, product_id: id, name_ar: 'قميص', name_en: 'Shirt', category: 'men',
-  price_egp: 20, attributes: {piece_type: 'Shirt', color: 'White', pattern: 'Solid', fabric: 'Cotton'},
+  price_egp: 150, attributes: {piece_type: 'Shirt', color: 'White', pattern: 'Solid', fabric: 'Cotton'},
 };
 
 function fixture(t, { wait = 17, error = null, role = 'owner', atLimit = false,
   failure = null, cleanup = false } = {}) {
   const calls = [];
-  const product = { id, images: ['old'] };
+  const product = { id, images: ['old'], price_egp: 100, discount_percent: 0 };
   globalThis.merchantTestDb = {
     auth: { getUser: async () => ({ data: { user: { id: 'merchant' } } }) },
     from(table) {
@@ -154,4 +154,23 @@ test('cleanup uses a specific server claim only after a definite product rejecti
       assert.deepEqual(removals, []);
     }
   }
+});
+
+test('unrounded sales never consume quota or write through either editor', async t => {
+  const calls = fixture(t, {wait:0});
+  for (const input of [
+    {...draft, price_egp:20}, {...draft, price_egp:500, discount_percent:15},
+    {...draft, price_egp:450.001}, {...draft, price_egp:450, discount_percent:0.001},
+    {...draft, action:'price', price_egp:199, previous_price_egp:100},
+  ]) {
+    assert.equal((await save({input})).status,400);
+  }
+  assert.equal((await save({input:{...draft,price_egp:20},create:true,upload:true})).status,400);
+  assert.deepEqual(calls, []);
+});
+
+test('verified 15 percent sale of 450 EGP proceeds to the normal limiter', async t => {
+  const calls = fixture(t);
+  assert.equal((await save({input:{...draft,price_egp:529.41,discount_percent:15}})).status,429);
+  assert.deepEqual(calls, [['reserve_merchant_product_write', {p_store_id:shop,p_upload:false}]]);
 });
