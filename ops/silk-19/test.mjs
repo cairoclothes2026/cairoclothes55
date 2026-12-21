@@ -23,6 +23,8 @@ const walk=readFileSync(new URL('../../public/cc-walk-1.mjs',import.meta.url),'u
 const street=readFileSync(new URL('../../public/cc-street-1.webp',import.meta.url));
 assert.equal(street.toString('ascii',8,12),'WEBP');
 assert.match(walk,/prefers-reduced-motion/);
+assert.ok(walk.includes("document.addEventListener('DOMContentLoaded',start"));
+assert.ok(walk.includes('watcher.observe(document,'));
 assert.match(walk,/seconds\*480\)%2208/);
 write('silk-assets.js','export default '+JSON.stringify({...Object.fromEntries(assets.map(name=>['/'+name,readFileSync(new URL('../../public/'+name,import.meta.url),'utf8')])), '/cc-walk-1.mjs':walk, '/cc-street-1.webp':street.toString('base64')}));
 for (const key of ['cc-release.js','metrics.js','grid-catalog.js','consumer.js'])copyFileSync(new URL(key,import.meta.url),join(dir,key));

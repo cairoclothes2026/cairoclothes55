@@ -271,5 +271,9 @@ function connect(){
 }
 allowed.addEventListener('change',connect);
 const watcher=new MutationObserver(()=>{if(current?.img.isConnected)return;connect()});
-watcher.observe(document.body,{subtree:true,childList:true});
-connect();
+function start(){
+  watcher.observe(document,{subtree:true,childList:true});
+  connect();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});
+else start();

@@ -75,3 +75,11 @@ export function adaptWalk(mods){
  mods.set(key,file.replace(needle,needle+',(0,f.jsx)(`script`,{type:`module`,async:!0,src:`/cc-walk-1.mjs`})'));
  return mods
 }
+
+export function adaptStart(mods){
+ const key='_next/static/HomePage-ziaapbkl.js',file=mods.get(key);
+ const needle='src:`/cc-walk-1.mjs`';
+ if(mods.size!==226||!file||file.split(needle).length!==2)throw Error('Unexpected home page');
+ mods.set(key,file.replace(needle,'src:`/cc-walk-1.mjs?v=2`'));
+ return mods
+}
