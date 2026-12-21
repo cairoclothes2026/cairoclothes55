@@ -174,3 +174,24 @@ test('verified 15 percent sale of 450 EGP proceeds to the normal limiter', async
   assert.equal((await save({input:{...draft,price_egp:529.41,discount_percent:15}})).status,429);
   assert.deepEqual(calls, [['reserve_merchant_product_write', {p_store_id:shop,p_upload:false}]]);
 });
+
+test('edits reject noncanonical or unrelated photo links before quota or storage', async t => {
+  const before = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const origin = 'https://catalogtest.supabase.co';
+  process.env.NEXT_PUBLIC_SUPABASE_URL = origin;
+  t.after(() => {
+    if (before === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = before;
+  });
+  const calls = fixture(t);
+  const photo = origin + '/storage/v1/object/public/product-images/' + shop + '/' + id + '.jpg';
+  for (const image_url of [photo + '?share=sample', photo.replace(shop, id),
+    photo.replace('.jpg', '.txt'), photo.replace(origin, 'https://other.invalid'),
+    photo.replace(origin, origin + ':443')]) {
+    const response = await save({ input: { ...draft, image_url } });
+    assert.equal(response.status, 400);
+  }
+  assert.deepEqual(calls, []);
+  assert.equal((await save({ input: { ...draft, image_url: photo } })).status, 429);
+  assert.equal(calls.length, 1);
+});

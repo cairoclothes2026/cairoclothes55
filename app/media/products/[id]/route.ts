@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { filterDemoProducts } from '@/lib/demo-filter';
 import { matchesImageContent } from '@/lib/image-content';
 import { productImageMaxBytes } from '@/lib/product-image';
-import { isProductImageId, productImagePath } from '@/lib/product-image-path';
+import { isProductImageId, storageImageUrl } from '@/lib/product-image-path';
 
 type Context = { params: Promise<{ id: string }> };
 type Photo = { id: string; store_id: string; images: string[] };
@@ -25,10 +25,8 @@ async function publishedPhoto(id: string) {
     .select('id,store_id,images,stores!inner(status)')
     .eq('id', id).eq('active', true).eq('stores.status', 'active').maybeSingle<Photo>();
   if (error) return fail(503);
-  const image = data?.images?.[0];
-  if (!data || data.id !== id || !data.store_id || !filterDemoProducts([data]).length || !image
-    || !productImagePath(id, image, data.store_id)) return fail(404);
-  return image;
+  if (!data || data.id !== id || !data.store_id || !filterDemoProducts([data]).length) return fail(404);
+  return storageImageUrl(data.images?.[0], data.store_id) ?? fail(404);
 }
 
 async function readPhoto(body: ReadableStream<Uint8Array>, type: string) {
@@ -56,7 +54,7 @@ async function serve(ctx: Context, method: 'GET' | 'HEAD') {
     // Public storage responds with X-Robots-Tag: none. Serve only validated
     // bytes under our own URL, with no upstream cookies or forwarded headers.
     const res = await fetch(image, {
-      method, redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(8_000),
+      method, credentials: 'omit', redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(8_000),
     });
     const mime = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
     const length = res.headers.get('content-length');

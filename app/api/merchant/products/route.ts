@@ -63,7 +63,7 @@ function parseProduct(body: ProductInput) {
   if (imageUrl) {
     try {
       const parsedUrl = new URL(imageUrl);
-      if (parsedUrl.protocol !== 'https:' || parsedUrl.username || parsedUrl.password) return null;
+      if (parsedUrl.protocol !== 'https:' || parsedUrl.username || parsedUrl.password || parsedUrl.href !== imageUrl) return null;
       normalizedImageUrl = parsedUrl.toString();
     } catch {
       return null;

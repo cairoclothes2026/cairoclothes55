@@ -25,7 +25,7 @@
     }
   ],
   "annotations": {
-    "workers/message": "Directional drawer, merchant price review and private API responses | v13",
-    "workers/tag": "cc-site-guard-13"
+    "workers/message": "Allowlisted product media and short map links | v14",
+    "workers/tag": "cc-outbound-14"
   }
 }
