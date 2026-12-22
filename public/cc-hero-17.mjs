@@ -1,11 +1,12 @@
-import { makeScene } from './cc-scene-17.mjs';
+import { makeScene } from './cc-scene-17.mjs?v=2';
 
-// The overlay breakpoints match the AR and EN layouts. Split layouts, mobile
-// and reduced-motion visitors keep the original accessible picture.
+// The animated layout mounts one canvas. Only static layouts and unavailable
+// renderers need the still exported from this scene's first frame.
 const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+const visibleHero = matchMedia('(min-width: 601px)');
 const wideAR = matchMedia('(min-width: 621px)');
 const wideEN = matchMedia('(min-width: 861px)');
-const poster = '.cc-home .cc-hero-media picture img[src*="cairo-shopping-family.webp"]';
+const target = '.cc-home .cc-hero-media[data-cc-scene]';
 const shade = [
   'rgba(24,23,21,.72) 0%', 'rgba(24,23,21,.69) 24%', 'rgba(24,23,21,.62) 34%',
   'rgba(24,23,21,.53) 40%', 'rgba(24,23,21,.36) 46%', 'rgba(24,23,21,.13) 52%',
@@ -17,19 +18,26 @@ let pausedAt = null;
 async function loadImage(src) {
   const image = new Image();
   image.decoding = 'async';
-  image.fetchPriority = 'low';
+  image.fetchPriority = 'high';
   image.src = src;
   await image.decode();
   return image;
 }
 
-function attach(img, mode) {
-  const hero = img.closest('.cc-hero');
-  const media = img.closest('.cc-hero-media');
+function stillFrame(media) {
+  const image = new Image();
+  image.alt = '';
+  image.src = media.dataset.ccScene;
+  media.append(image);
+  return image;
+}
+
+function attach(media, mode) {
+  const hero = media.closest('.cc-hero');
   const previousShade = hero.style.getPropertyValue('--cc-hero-shade');
   const ar = mode === 'ar';
   const canvas = document.createElement('canvas');
-  // Neither the poster's object-fit:cover nor its English mirror applies here.
+  // Only the fallback image uses object-fit and the English mirror.
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none';
   const button = document.createElement('button');
@@ -37,7 +45,7 @@ function attach(img, mode) {
   button.style.cssText = 'position:absolute;bottom:13px;' + (ar ? 'left' : 'right') +
     ':14px;display:grid;place-items:center;width:34px;height:34px;z-index:3;cursor:pointer;background:rgba(37,36,34,.64);color:#fffcf2;border:1px solid rgba(255,252,242,.52);border-radius:50%;padding:0';
 
-  let scene, request = 0, last = null, elapsed = pausedAt ?? 0, drawn = -1;
+  let scene, fallback, request = 0, last = null, elapsed = pausedAt ?? 0;
   let visible = false, loading = false, closed = false;
 
   function describe() {
@@ -50,17 +58,15 @@ function attach(img, mode) {
   }
 
   function draw() {
-    const frame = Math.floor(elapsed * 60 / 1000) / 2 % 720;
-    if (frame === drawn) return;
+    const frame = (elapsed * 24 / 1000) % 900;
     scene.draw(frame, mode);
-    drawn = frame;
   }
 
   function tick(now) {
     if (closed || !visible || pausedAt !== null || document.hidden) return;
-    if (last !== null) elapsed = (elapsed + now - last) % 24000;
+    if (last !== null) elapsed = (elapsed + now - last) % 37500;
     last = now;
-    try { draw(); } catch { close(); return; }
+    try { draw(); } catch { fail(); return; }
     request = requestAnimationFrame(tick);
   }
 
@@ -81,8 +87,7 @@ function attach(img, mode) {
     if (canvas.width === w && canvas.height === h) return;
     canvas.width = w;
     canvas.height = h;
-    drawn = -1;
-    if (scene) try { draw(); } catch { close(); }
+    if (scene) try { draw(); } catch { fail(); }
   }
 
   const sizing = new ResizeObserver(resize);
@@ -93,6 +98,7 @@ function attach(img, mode) {
   });
 
   function close() {
+    fallback?.remove();
     if (closed) return;
     closed = true;
     cancelAnimationFrame(request);
@@ -107,6 +113,12 @@ function attach(img, mode) {
     scene = null;
   }
 
+  function fail() {
+    if (closed) return;
+    close();
+    if (media.isConnected) fallback = stillFrame(media);
+  }
+
   async function init() {
     loading = true;
     try {
@@ -117,8 +129,8 @@ function attach(img, mode) {
       if (closed || !media.isConnected || !visible) return;
       resize();
       scene = makeScene(canvas, family, street, shops, floor);
-      canvas.addEventListener('webglcontextlost', close, { once: true });
-      canvas.addEventListener('contextlost', close, { once: true });
+      canvas.addEventListener('webglcontextlost', fail, { once: true });
+      canvas.addEventListener('contextlost', fail, { once: true });
       // Present a complete frame atomically. A crossfade would show two families.
       draw();
       describe();
@@ -135,29 +147,35 @@ function attach(img, mode) {
       sizing.observe(hero);
       document.addEventListener('visibilitychange', sync);
       sync();
-    } catch { close(); }
+    } catch { fail(); }
     finally { loading = false; }
   }
   visibility.observe(hero);
-  return { img, mode, close };
+  return { media, mode, close };
 }
 
 function connect() {
   // Wait for the toolbar's post-hydration signal before touching the DOM.
   const ready = document.documentElement.style.getPropertyValue('--mobile-toolbar-height');
-  const img = ready && motion.matches && !navigator.connection?.saveData && document.querySelector(poster);
-  const mode = img && img.closest('.cc-home').lang === 'ar' ? 'ar' : 'en';
-  const show = img && (mode === 'ar' ? wideAR : wideEN).matches;
-  if (current && (!show || current.img !== img || current.mode !== mode)) {
+  const media = ready && visibleHero.matches && document.querySelector(target);
+  const lang = media && media.closest('.cc-home').lang === 'ar' ? 'ar' : 'en';
+  const play = motion.matches && !navigator.connection?.saveData && (lang === 'ar' ? wideAR : wideEN).matches;
+  const mode = play ? lang : 'still';
+  if (current && (current.media !== media || current.mode !== mode)) {
     current.close();
     current = null;
   }
-  if (!current && show) current = attach(img, mode);
+  if (!media || current) return;
+  if (play) current = attach(media, mode);
+  else {
+    const image = stillFrame(media);
+    current = { media, mode, close: () => image.remove() };
+  }
 }
-for (const query of [motion, wideAR, wideEN]) query.addEventListener('change', connect);
+for (const query of [motion, visibleHero, wideAR, wideEN]) query.addEventListener('change', connect);
 navigator.connection?.addEventListener?.('change', connect);
 const watcher = new MutationObserver(records => {
-  if (current?.img.isConnected && records.every(record => record.type === 'childList')) return;
+  if (current?.media.isConnected && records.every(record => record.type === 'childList')) return;
   connect();
 });
 function start() {

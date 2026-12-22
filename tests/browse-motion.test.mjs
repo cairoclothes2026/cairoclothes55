@@ -36,29 +36,37 @@ test('The compact strip moves by one list width, left in Arabic and right in Eng
   assert.match(css,/animation-play-state: paused/);
 });
 
-test('People walk together on a 30 degree ground plane with a straight supporting knee',()=>{
-  assert.deepEqual(poseAt(0),poseAt(720));
+test('Feet match the moving street during stance across all five cycles at 60 and 120 Hz',()=>{
+  assert.deepEqual(poseAt(0),poseAt(900));
+  for (const hz of [60,120]) checkGait(hz);
+});
+
+function checkGait(hz) {
+  const samples=37.5*hz, distance=7920/samples;
   const steps=[0,0,0];
-  let flat=0;
-  for(let i=0;i<360;++i) {
-    const now=poseAt(i/2),next=poseAt((i+1)/2);
+  let flat=0,flex=0;
+  for(let i=0;i<samples;++i) {
+    const now=poseAt(i*24/hz),next=poseAt((i+1)*24/hz);
     for(const [j,p] of now.entries()){
       assert.equal(p.origin,648+170*j);
       for(const [k,l] of p.legs.entries()){
         const after=next[j].legs[k];
         if(after.q<l.q)steps[j]++;
         assert.ok(l.clearance>=-1e-6);
-        if(l.q<.425)assert.ok(l.bend<1e-6);
-        if(l.q<.59)assert.ok(Math.abs(l.clearance)<1e-6);
-        if(l.q>.09&&after.q<.40&&after.q>l.q) {
+        if(l.q<.425){
+          assert.ok(l.bend>=0&&l.bend<12);
+          if(l.bend>.1)flex++;
+        }
+        if(l.q<.60)assert.ok(Math.abs(l.clearance)<1e-6);
+        if(l.q>=.095&&after.q<=.42&&after.q>l.q) {
           const dx=(after.ax-818)/after.scale-(l.ax-818)/l.scale;
-          assert.ok(Math.abs(dx-1980/360*Math.cos(Math.PI/6))<1e-6);
-          assert.ok(Math.abs(after.z-l.z+1980/360*.5)<1e-6);
+          assert.ok(Math.abs(dx-distance*Math.cos(Math.PI/6))<1e-6);
+          assert.ok(Math.abs(after.z-l.z+distance*.5)<1e-6);
           ++flat;
         }
       }
     }
   }
-  assert.deepEqual(steps,[10,12,10]);
-  assert.ok(flat>600);
-});
+  assert.deepEqual(steps,[50,60,50]);
+  assert.ok(flat>samples&&flex>samples);
+}
