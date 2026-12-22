@@ -1,5 +1,14 @@
 # Cairo Clothes · Vertical silk 19, family hero and background photo jobs
 
+## Mobile toolbar and language link v16 (22 December 2026)
+
+Both layouts request the v16 header and interface assets. The controls row on phones
+has a 50% shade that gradually blends into the brand background below. The menu links
+straight to the alternate language in the same tab using the existing switcher URL.
+The mobile filter button restores its own palette on touch release and keeps keyboard focus visible. Desktop navigation and the v15 walking scene are unchanged. Keep old asset paths
+for cached documents. Run `node ops/silk-19/test-toolbar.mjs` to verify the adapter.
+Rollback versions are web 03d3d008-9c88-4e10-b22c-45a91455a204 and consumer 70977d85-336a-4fa4-89c4-4c75b2683370.
+
 ## Motion v15 (22 December 2026)
 
 The active entry points now use cc-header-15.css, cc-interface-15 and cc-hero-15.

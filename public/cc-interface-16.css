@@ -1,0 +1,548 @@
+@media screen and (max-width:600px) {
+  html body .cc-mobile-toolbar-actions:has(>.ccu-trigger)>.cc-mobile-notifications,
+  html body .cc-home .cc-mobile-tabbar:has(>.ccu-compare)>button[aria-controls="cc-mobile-more"],
+  html body .persistent-dock:has(>.ccu-compare)>button[popovertarget="page-more"] { display:none!important }
+  html body :is(.cc-mobile-toolbar-actions,.cc-site-tools)>.ccu-trigger,
+  html body .ccu-menu .ccu-close {
+    display:grid; place-items:center; flex:none; inline-size:42px; block-size:42px; border-radius:10px;
+    padding:0; border:0; background:transparent; color:var(--paper,#fffcf2); cursor:pointer;
+  }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area {
+    flex:0 1 clamp(108px,35vw,166px); min-width:96px;
+  }
+  html body .cc-site-tools:has(>.ccu-trigger) { gap:4px; padding-inline:10px }
+  html body .cc-site-tools:has(>.ccu-trigger)>.cc-site-lang { display:none }
+  html body .cc-site-tools:has(>.ccu-trigger)>.cc-site-places { margin-right:auto }
+  html body .ccu-trigger svg { width:23px; height:23px }
+  html:has(.ccu-menu[open]), html body:has(.ccu-menu[open]) { overflow:hidden; overscroll-behavior:none }
+  html body .ccu-menu {
+    --ink:#252422; --surface:#fffcf2; --hairline:#25242225; --accent:#eb5e28;
+    position:fixed; inset:0; margin:0; padding:0; width:100%; height:100%; height:100dvh;
+    max-width:none; max-height:none; background:var(--surface); color:var(--ink); border:0;
+    border-radius:0; font-family:inherit; overflow:hidden; text-align:start;
+  }
+  html body .ccu-menu[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto }
+  html body .ccu-menu::backdrop { background:rgb(28 25 20 / 38%) }
+  html body .ccu-menu :is(summary,a,button) {
+    color:inherit; text-decoration:none; text-align:start; font:inherit; background:none;
+    border:0; padding:0; cursor:pointer; box-sizing:border-box; margin:0; border-radius:0;
+  }
+  html body .ccu-menu .ccu-top {
+    display:flex; align-items:center; justify-content:space-between; gap:20px;
+    padding:calc(13px + env(safe-area-inset-top,0px)) 15px 13px 20px;
+    background:var(--ink); border-bottom:2px solid var(--accent);
+  }
+  html body .ccu-menu .ccu-top>a {
+    display:flex; align-items:center; justify-content:flex-start; width:min(52vw,188px);
+    min-height:44px; --cc-interactive-surface:var(--ink); direction:ltr; overflow:hidden;
+  }
+  /* The name and emblem occupy the first 1182 of the 1695 original pixels. */
+  .ccu-top img { inline-size:143.40101523%; max-width:none; flex:none; block-size:auto; display:block }
+  html body .ccu-menu .ccu-groups {
+    display:block; overflow-y:auto; overscroll-behavior:contain; line-height:1.5;
+    width:100%; padding:8px clamp(20px,6vw,32px) 24px; box-sizing:border-box;
+  }
+  html body .ccu-groups>details {
+    border:0; margin:0; padding:0; border-radius:0; background:none; border-bottom:1px solid var(--hairline);
+  }
+  html body .ccu-groups>details>summary,
+  html body .ccu-groups>a.ccu-language {
+    min-height:clamp(52px,8dvh,70px); display:flex; gap:10px; align-items:center;
+    justify-content:space-between; font-size:18px; line-height:1.45; list-style:none; font-weight:600;
+  }
+  html body .ccu-groups summary::-webkit-details-marker { display:none }
+  html body .ccu-groups summary svg:last-child { inline-size:20px; margin-inline-start:auto; transition:transform .225s ease }
+  html body .ccu-groups>details[open]>summary svg:last-child { transform:rotate(180deg); color:#bc4217 }
+  html body .ccu-groups>details[open] { padding-block-end:12px }
+  html body .ccu-groups details :is(a,button) {
+    display:flex; align-items:center; min-height:44px; padding:7px 12px;
+    width:100%; border-radius:9px; font-size:16px; line-height:1.5; overflow-wrap:anywhere;
+  }
+  html body .ccu-groups .ccu-latest { background:#2524220a; border-radius:12px; padding-block:10px 4px; margin-top:6px }
+  html body .ccu-groups .ccu-latest :is(b,p) { display:block; margin:0; padding:4px 12px; color:#665748; font-size:14px }
+  html body .ccu-groups .ccu-latest a { font-size:15px }
+  html body .ccu-groups>a.ccu-language { width:100%; justify-content:flex-start }
+  html body .ccu-menu .ccu-bottom {
+    display:flex; gap:12px; padding:16px 20px calc(16px + env(safe-area-inset-bottom,0px));
+    border-top:1px solid var(--hairline); background:var(--surface);
+  }
+  html body .ccu-menu .ccu-bottom a {
+    display:flex; flex:1; min-height:48px; align-items:center; justify-content:center; padding:8px;
+    font-size:16px; font-weight:600; text-align:center; border:1px solid var(--ink); border-radius:100px;
+  }
+  html body .ccu-menu .ccu-bottom a:last-child {
+    background:var(--accent); border-color:var(--accent); color:#211c17; font-weight:700;
+  }
+  html body .ccu-hint {
+    position:fixed; inset:calc(var(--mobile-toolbar-height,60px) + 8px) 14px auto;
+    z-index:59; padding:14px; border-radius:12px; box-shadow:0 6px 20px #0002;
+    background:#252422; color:#fffcf2; text-align:center; font:inherit; pointer-events:none;
+  }
+}
+@media screen and (max-width:370px) {
+  html body .cc-mobile-toolbar:has(.ccu-trigger) { padding-inline:8px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area { flex-basis:98px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area select { padding-inline:16px; font-size:11px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area>svg { inset-inline-start:3px; width:13px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area::after { inset-inline-end:5px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-mobile-auth-link { padding-inline:4px }
+  html body .cc-site-tools:has(>.ccu-trigger)>.cc-site-places { display:none }
+  html body .cc-site-tools:has(>.ccu-trigger)>.ccu-trigger { margin-left:auto }
+}
+@media (prefers-reduced-motion:reduce) {
+  html body .ccu-groups summary svg:last-child { transition:none }
+}
+
+/* The account screens share a single incoming transition and a quiet
+   fabric motif behind the title. Keep all form controls in document flow. */
+html body .onboarding-page .account-portal-card,
+html body .onboarding-page .onboarding-card:has(#merchant-password-1) {
+  --cc-wave: #252422;
+  --cc-edge: clamp(18px, 4vw, 32px);
+  --cc-enter: cubic-bezier(.21,.78,.22,1);
+  width: min(100% - 32px, 36rem);
+  margin-inline: auto;
+  display: grid;
+  row-gap: 14px;
+  color: var(--green, #252422);
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > .eyebrow.dark:has(+h1) {
+  padding: 18px var(--cc-edge) 4px;
+  color: #fffcf2;
+  background: var(--cc-wave);
+  border-radius: 20px 20px 0 0;
+  line-height: 1.5;
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1 {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fffcf2;
+  background: var(--cc-wave);
+  border-radius: 20px;
+  padding: 18px var(--cc-edge) 42px;
+  margin-block-end: 0;
+  font-size: clamp(1.55rem, 5.4vw, 2.12rem);
+  text-wrap: balance;
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > .eyebrow.dark + h1 {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  margin-block-start: -14px;
+  padding-block-start: 0;
+}
+html body .onboarding-page .account-portal-card > p:not(.onboarding-message) {
+  margin-block: 0;
+  line-height: 1.7;
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::before,
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after {
+  content: "";
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  z-index: -1;
+  height: 88px;
+  width: 98%;
+  inset: auto;
+  inset-block-end: -73px;
+  inset-inline-end: -22%;
+  border-radius: 48% 53% 0 0 / 52% 78% 0 0;
+  background: #eb5e28;
+  box-shadow: 0 -7px #a44826, 0 -14px #693922;
+  transform: rotate(-4deg);
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after {
+  inset-inline-end: auto;
+  inset-inline-start: -25%;
+  inset-block-end: -82px;
+  background: #ffb36e;
+  box-shadow: 0 -5px #f48446, 0 -10px #c35325;
+  transform: rotate(5deg);
+}
+html body .onboarding-page[dir="rtl"] .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::before,
+html body .onboarding-page[dir="rtl"] .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after { scale:-1 1 }
+html body .onboarding-page .account-portal-card:has(.account-type-choices,.account-back-button,.account-choice-followup) > h1::before {
+  inset-inline-end: -4%;
+  rotate: 6deg;
+}
+html body .onboarding-page .account-portal-card .account-type-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr));
+}
+html body .onboarding-page .account-portal-card .account-type-choices button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  text-align: start;
+}
+html body .onboarding-page .account-portal-card .account-type-choices svg {
+  grid-row: span 2;
+  padding: 9px;
+  width: 40px;
+  height: 40px;
+  box-sizing: border-box;
+}
+html body .onboarding-page .account-portal-card .onboarding-form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+html body .onboarding-page .account-portal-card .onboarding-form > :is(label,.onboarding-field) {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+html body .onboarding-page .account-portal-card .onboarding-form input:not([type=checkbox],[type=radio],.cc-code-native) {
+  font-size: max(1rem,16px);
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+html body .onboarding-page .account-portal-card .onboarding-form input:not([type=checkbox],[type=radio],.cc-code-native):focus-visible {
+  background: #fffaf1;
+  box-shadow: inset 0 -3px #eb5e28;
+}
+html body .onboarding-page .account-portal-card .sign-in-submit {
+  min-height: 50px;
+  border-radius: 14px;
+}
+html body .onboarding-page .account-portal-card .account-register-prompt {
+  text-align: center;
+  margin-block: 20px 4px;
+}
+html body .onboarding-page .account-portal-card .account-register-prompt a {
+  font-weight: 700;
+  display: inline-flex;
+  padding: 6px 15px;
+  border-radius: 12px;
+}
+/* Native input in front of empty decorative slots. Keep all 6–10 digits
+   visible with proportional layout at narrow widths and at zoom. */
+html body label.cc-otp-label {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 25rem);
+  min-width: 0;
+  margin-inline: auto;
+  text-align: center;
+  gap: 10px;
+  --cc-row: clamp(48px, 10vw, 60px);
+  --cc-space: clamp(2px, .55vw, 4px);
+  container-type: inline-size;
+}
+html body label.cc-otp-label .cc-otp-slots {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  height: var(--cc-row);
+  grid-template-columns: repeat(var(--cc-cells),minmax(0,1fr));
+  pointer-events: none;
+  z-index: 0;
+}
+html body label.cc-otp-label .cc-otp-slots > i {
+  display: block;
+  margin-inline: var(--cc-space);
+  border-radius: 12px;
+  border: 1px solid #b1aca3;
+  background: #fffdf9;
+}
+html body label.cc-otp-label .cc-otp-slots > i.marked {
+  background: #fff4e7;
+  border-color: #955134;
+}
+html body label.cc-otp-label:focus-within .cc-otp-slots > i.current {
+  border-color: #ae3a12;
+  box-shadow: 0 0 0 2px #eb5e28, inset 0 -3px #ea7338;
+}
+html body .cc-otp-label.cc-otp-invalid .cc-otp-slots > i {
+  border-color: #a42c25;
+  background: #fff4f2;
+}
+html body label.cc-otp-label > input.cc-code-native[autocomplete="one-time-code"] {
+  --cc-cell: calc(100cqi / var(--cc-cells));
+  display: block;
+  position: relative;
+  z-index: 1;
+  direction: ltr;
+  text-align: left !important;
+  box-sizing: border-box;
+  padding: 0 !important;
+  margin: 0 !important;
+  height: var(--cc-row) !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  min-width: 0;
+  max-width: none;
+  font: 600 clamp(16px,calc(var(--cc-cell)*.46),28px)/1 ui-monospace,Consolas,monospace !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: calc(var(--cc-cell) - 1ch) !important;
+  text-indent: calc((var(--cc-cell) - 1ch) / 2);
+  color: #252422;
+  caret-color: transparent;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+html body .account-portal-card button[data-cc-wait] {
+  text-decoration: none;
+  opacity: .8;
+  cursor: wait;
+}
+html body .account-portal-card button[data-cc-wait]::after {
+  content: " · " attr(data-cc-wait);
+  display: inline-block;
+  margin-inline-start: .4em;
+  font-variant-numeric: tabular-nums;
+}
+html body .cc-otp-valid::after {
+  content: "✓";
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  border-radius: 50%;
+  color: #fffdf9;
+  background: #23644a;
+  margin: 10px auto;
+  width: 46px;
+  height: 46px;
+  font: 700 28px/1 system-ui;
+}
+html body label.cc-otp-valid::after {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  margin: 0 auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::before,
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after {
+    animation: cc-unfold .85s var(--cc-enter) both;
+    transition: inset-inline-end .55s var(--cc-enter),rotate .55s var(--cc-enter);
+  }
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after { animation-delay: .07s }
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > :is(.eyebrow,h1,p,.account-social-buttons,.account-type-choices,.account-choice-followup,.account-back-button,.legal-consent-control),
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) .onboarding-form > :is(label,.onboarding-field,button,.onboarding-message) {
+    animation: cc-enter-field .43s var(--cc-enter) both;
+  }
+  html body .onboarding-page .account-portal-card .onboarding-form > :nth-child(2){ animation-delay: .04s }
+  html body .onboarding-page .account-portal-card .onboarding-form > :nth-child(3){ animation-delay: .08s }
+  html body .onboarding-page .account-portal-card .onboarding-form > :nth-child(n+4){ animation-delay: .12s }
+  html body .onboarding-page .account-portal-card :is(input,button,.account-register-prompt a),
+  html body label.cc-otp-label .cc-otp-slots > i {
+    transition: background-color .2s, box-shadow .2s, border-color .2s, transform .18s;
+  }
+  html body .account-portal-card :is(.account-type-choices button,.account-social-buttons button,.primary-btn):active:not(:disabled) { transform: scale(.982) }
+  html body .cc-otp-label.cc-otp-invalid .cc-otp-slots { animation: cc-retry .35s ease-out both }
+  html body .cc-otp-valid::after { animation: cc-code-confirm .42s ease-out both }
+}
+@media (forced-colors: active) {
+  html body label.cc-otp-label:focus-within .cc-otp-slots > i.current { outline: 3px solid Highlight }
+}
+@keyframes cc-unfold { from { translate: 4% 28px; opacity: .3 } to {translate: 0 0; opacity: 1} }
+@keyframes cc-enter-field { from { opacity: .15; transform: translateY(13px) } to { opacity: 1; transform: none } }
+@keyframes cc-retry { 0%,100% {transform: translateX(0)} 23%,70% {transform: translateX(4px)} 44%,85% {transform: translateX(-4px)} }
+@keyframes cc-code-confirm { from { opacity: 0; transform: scale(.65) } 65% { transform: scale(1.08) } to { opacity: 1; transform: scale(1) } }
+
+.merchant-products-page .cc-price-review {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  color: #292622;
+  background: #fff6e9;
+  border: 1px solid #e4d6c4;
+  border-inline-start: 3px solid #dd612d;
+  border-radius: 10px;
+  line-height: 1.5;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.merchant-products-page .cc-price-review [role="status"] {
+  flex: 1 1 230px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.merchant-products-page .cc-price-review strong { display: block; }
+.merchant-products-page .cc-price-review strong + strong { color: #92390f; }
+.merchant-products-page .cc-price-review [role="status"] > div {
+  margin-block-start: 4px;
+  font-size: 14px;
+}
+.merchant-products-page .cc-price-review button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #292622;
+  border-radius: 8px;
+  background: #292622;
+  color: #fffaf0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.merchant-products-page .cc-price-review button:focus-visible {
+  outline: 3px solid #a84414;
+  outline-offset: 3px;
+}
+.merchant-products-page .cc-price-review button:hover:not(:disabled) { background: #594331; }
+.merchant-products-page .cc-price-review[hidden],
+.merchant-products-page .cc-price-review [hidden] { display: none; }
+
+/* Both docks keep More in the physical rightmost column, even in Arabic. */
+@media screen and (min-width:601px), screen and (width > 600px) {
+  html body :is(.cc-home .cc-mobile-more,#page-more,#page-more:popover-open) {
+    position:fixed;
+    inset:auto clamp(4px,2vw,22px) calc(var(--cc-dock-height,var(--cc-bottom,58px)) + 6px) auto;
+    margin:0;
+    box-sizing:border-box;
+    min-width:200px;
+    max-width:calc(100% - 44px);
+    max-height:calc(100vh - var(--cc-dock-height,var(--cc-bottom,58px)) - 18px);
+    max-height:calc(100dvh - var(--cc-dock-height,var(--cc-bottom,58px)) - 18px);
+    overflow:auto;
+    overscroll-behavior:contain;
+  }
+}
+/* At browser zoom levels between the two legacy breakpoints there is no
+   mobile menu and the original desktop positioning rules do not match. */
+@media screen and (600px < width < 601px) {
+  html body .cc-home .cc-site-navigation { position:fixed; inset:auto 0 0; z-index:45 }
+  html body .cc-home .cc-mobile-more:not([hidden]) {
+    display:grid; padding:7px; border:1px solid var(--line);
+    border-radius:10px; background:var(--paper); box-shadow:0 10px 28px #25242229;
+  }
+  html body .cc-home .cc-mobile-more a { padding:10px 14px }
+}
+
+/* At 80% playback speed: 600, 420 and 390 intervals at 960 samples/s.
+   Timing curves are interpolated by the browser, never a high frequency timer.
+   The fallback cubic-beziers apply when linear() is unavailable. */
+@media (prefers-reduced-motion:no-preference) {
+  :root { --cc-sheet-ease:cubic-bezier(.22,.74,.22,1); --cc-drop-ease:var(--cc-sheet-ease); --cc-leave-ease:cubic-bezier(.5,0,.8,.6) }
+  @supports (animation-timing-function:linear(0,1)) {
+    :root {
+      --cc-sheet-ease:linear(0,0.0025871,0.0051815,0.0077833,0.0103923,0.0130085,0.0156317,0.0182618,0.0208988,0.0235425,0.0261929,0.0288499,0.0315134,0.0341833,0.0368595,0.039542,0.0422305,0.0449252,0.0476257,0.0503322,0.0530444,0.0557623,0.0584858,0.0612148,0.0639493,0.0666891,0.0694342,0.0721844,0.0749398,0.0777001,0.0804653,0.0832354,0.0860102,0.0887897,0.0915737,0.0943622,0.0971552,0.0999525,0.102754,0.1055596,0.1083694,0.1111831,0.1140008,0.1168222,0.1196475,0.1224763,0.1253088,0.1281448,0.1309842,0.1338269,0.1366729,0.1395221,0.1423744,0.1452297,0.148088,0.1509491,0.153813,0.1566796,0.1595489,0.1624207,0.165295,0.1681717,0.1710507,0.173932,0.1768154,0.1797009,0.1825884,0.1854779,0.1883693,0.1912624,0.1941573,0.1970538,0.1999519,0.2028514,0.2057524,0.2086548,0.2115584,0.2144632,0.2173692,0.2202762,0.2231842,0.2260931,0.2290029,0.2319134,0.2348246,0.2377365,0.2406489,0.2435618,0.2464752,0.2493888,0.2523028,0.255217,0.2581313,0.2610457,0.2639601,0.2668745,0.2697887,0.2727027,0.2756164,0.2785299,0.2814429,0.2843555,0.2872675,0.2901789,0.2930897,0.2959998,0.2989091,0.3018175,0.304725,0.3076315,0.3105369,0.3134413,0.3163444,0.3192464,0.322147,0.3250463,0.3279441,0.3308405,0.3337353,0.3366285,0.33952,0.3424098,0.3452978,0.3481839,0.3510682,0.3539504,0.3568306,0.3597087,0.3625847,0.3654585,0.36833,0.3711991,0.3740659,0.3769302,0.3797921,0.3826513,0.385508,0.388362,0.3912132,0.3940617,0.3969073,0.3997501,0.4025899,0.4054266,0.4082604,0.411091,0.4139184,0.4167426,0.4195635,0.4223811,0.4251953,0.4280061,0.4308134,0.4336171,0.4364173,0.4392138,0.4420066,0.4447956,0.4475809,0.4503623,0.4531398,0.4559133,0.4586828,0.4614483,0.4642097,0.466967,0.46972,0.4724688,0.4752133,0.4779535,0.4806892,0.4834206,0.4861474,0.4888697,0.4915874,0.4943005,0.4970089,0.4997127,0.5024116,0.5051057,0.507795,0.5104794,0.5131588,0.5158332,0.5185027,0.521167,0.5238262,0.5264803,0.5291291,0.5317727,0.534411,0.537044,0.5396716,0.5422937,0.5449104,0.5475217,0.5501273,0.5527274,0.5553219,0.5579107,0.5604938,0.5630712,0.5656428,0.5682086,0.5707685,0.5733225,0.5758706,0.5784127,0.5809488,0.5834788,0.5860028,0.5885207,0.5910324,0.5935379,0.5960371,0.5985301,0.6010168,0.6034972,0.6059712,0.6084388,0.6108999,0.6133546,0.6158028,0.6182444,0.6206795,0.6231079,0.6255297,0.6279448,0.6303533,0.632755,0.6351499,0.637538,0.6399193,0.6422937,0.6446612,0.6470219,0.6493755,0.6517222,0.6540618,0.6563945,0.65872,0.6610384,0.6633498,0.6656539,0.6679509,0.6702407,0.6725232,0.6747984,0.6770664,0.679327,0.6815803,0.6838263,0.6860648,0.6882959,0.6905195,0.6927357,0.6949444,0.6971456,0.6993392,0.7015252,0.7037036,0.7058745,0.7080376,0.7101932,0.712341,0.7144811,0.7166135,0.7187381,0.720855,0.7229641,0.7250653,0.7271587,0.7292443,0.731322,0.7333917,0.7354536,0.7375075,0.7395535,0.7415915,0.7436215,0.7456435,0.7476574,0.7496633,0.7516612,0.7536509,0.7556326,0.7576061,0.7595716,0.7615288,0.7634779,0.7654189,0.7673516,0.7692761,0.7711924,0.7731005,0.7750003,0.7768918,0.7787751,0.78065,0.7825167,0.784375,0.786225,0.7880667,0.7898999,0.7917249,0.7935414,0.7953496,0.7971493,0.7989406,0.8007236,0.802498,0.8042641,0.8060216,0.8077707,0.8095114,0.8112435,0.8129672,0.8146824,0.816389,0.8180872,0.8197768,0.8214579,0.8231304,0.8247944,0.8264499,0.8280968,0.8297352,0.8313649,0.8329861,0.8345988,0.8362028,0.8377983,0.8393851,0.8409634,0.8425331,0.8440941,0.8456466,0.8471904,0.8487257,0.8502523,0.8517703,0.8532797,0.8547805,0.8562726,0.8577561,0.859231,0.8606973,0.862155,0.863604,0.8650444,0.8664762,0.8678993,0.8693139,0.8707198,0.8721171,0.8735058,0.8748858,0.8762573,0.8776201,0.8789744,0.88032,0.881657,0.8829855,0.8843053,0.8856166,0.8869192,0.8882133,0.8894989,0.8907758,0.8920442,0.893304,0.8945553,0.8957981,0.8970323,0.8982579,0.8994751,0.9006837,0.9018839,0.9030755,0.9042586,0.9054333,0.9065994,0.9077572,0.9089064,0.9100472,0.9111796,0.9123036,0.9134191,0.9145262,0.915625,0.9167153,0.9177973,0.9188709,0.9199362,0.9209931,0.9220418,0.9230821,0.9241141,0.9251378,0.9261533,0.9271605,0.9281595,0.9291502,0.9301327,0.9311071,0.9320732,0.9330312,0.933981,0.9349228,0.9358563,0.9367818,0.9376992,0.9386086,0.9395098,0.9404031,0.9412883,0.9421656,0.9430349,0.9438962,0.9447495,0.945595,0.9464326,0.9472622,0.948084,0.948898,0.9497042,0.9505025,0.9512931,0.9520759,0.952851,0.9536184,0.9543781,0.9551301,0.9558745,0.9566112,0.9573404,0.958062,0.958776,0.9594825,0.9601816,0.9608731,0.9615572,0.9622338,0.9629031,0.963565,0.9642195,0.9648667,0.9655066,0.9661392,0.9667646,0.9673828,0.9679938,0.9685976,0.9691943,0.9697839,0.9703665,0.970942,0.9715104,0.9720719,0.9726264,0.973174,0.9737147,0.9742485,0.9747755,0.9752957,0.9758092,0.9763158,0.9768158,0.9773091,0.9777958,0.9782758,0.9787493,0.9792162,0.9796766,0.9801305,0.980578,0.9810191,0.9814538,0.9818822,0.9823042,0.98272,0.9831296,0.9835329,0.9839301,0.9843212,0.9847062,0.9850851,0.985458,0.985825,0.986186,0.9865411,0.9868903,0.9872338,0.9875714,0.9879033,0.9882295,0.98855,0.9888649,0.9891742,0.989478,0.9897762,0.990069,0.9903564,0.9906384,0.9909151,0.9911864,0.9914525,0.9917134,0.9919692,0.9922198,0.9924653,0.9927058,0.9929413,0.9931718,0.9933975,0.9936183,0.9938342,0.9940454,0.9942519,0.9944537,0.9946509,0.9948434,0.9950315,0.995215,0.9953941,0.9955688,0.9957392,0.9959053,0.9960671,0.9962247,0.9963781,0.9965275,0.9966727,0.996814,0.9969513,0.9970848,0.9972143,0.9973401,0.9974621,0.9975804,0.997695,0.997806,0.9979135,0.9980175,0.9981181,0.9982153,0.9983091,0.9983996,0.9984869,0.9985711,0.9986521,0.9987301,0.998805,0.998877,0.9989461,0.9990123,0.9990757,0.9991364,0.9991945,0.9992499,0.9993027,0.9993531,0.9994009,0.9994464,0.9994896,0.9995305,0.9995691,0.9996056,0.9996401,0.9996724,0.9997028,0.9997313,0.9997579,0.9997827,0.9998058,0.9998271,0.9998469,0.9998651,0.9998818,0.9998971,0.999911,0.9999237,0.999935,0.9999452,0.9999543,0.9999623,0.9999693,0.9999754,0.9999806,0.9999851,0.9999888,0.9999918,0.9999942,0.9999961,0.9999976,0.9999986,0.9999993,0.9999997,0.9999999,1,1);
+      --cc-drop-ease:linear(0,0.0036981,0.0074112,0.0111391,0.0148815,0.0186381,0.0224087,0.0261929,0.0299906,0.0338015,0.0376253,0.0414618,0.0453106,0.0491715,0.0530444,0.0569288,0.0608246,0.0647316,0.0686494,0.0725777,0.0765165,0.0804653,0.084424,0.0883923,0.09237,0.0963568,0.1003524,0.1043567,0.1083694,0.1123902,0.1164189,0.1204553,0.1244992,0.1285502,0.1326082,0.1366729,0.1407442,0.1448216,0.1489052,0.1529945,0.1570894,0.1611896,0.165295,0.1694053,0.1735202,0.1776396,0.1817632,0.1858909,0.1900223,0.1941573,0.1982956,0.2024371,0.2065815,0.2107287,0.2148783,0.2190302,0.2231842,0.2273401,0.2314976,0.2356565,0.2398167,0.243978,0.2481401,0.2523028,0.256466,0.2606294,0.2647928,0.2689561,0.273119,0.2772813,0.2814429,0.2856036,0.2897631,0.2939213,0.2980779,0.3022329,0.3063859,0.3105369,0.3146856,0.3188319,0.3229755,0.3271163,0.3312541,0.3353887,0.33952,0.3436477,0.3477717,0.3518919,0.3560079,0.3601197,0.3642271,0.36833,0.372428,0.3765212,0.3806093,0.3846921,0.3887695,0.3928413,0.3969073,0.4009675,0.4050216,0.4090694,0.4131109,0.4171458,0.421174,0.4251953,0.4292096,0.4332168,0.4372166,0.441209,0.4451937,0.4491707,0.4531398,0.4571007,0.4610535,0.4649979,0.4689339,0.4728611,0.4767797,0.4806892,0.4845898,0.4884811,0.4923631,0.4962356,0.5000985,0.5039517,0.507795,0.5116283,0.5154515,0.5192644,0.523067,0.526859,0.5306404,0.534411,0.5381707,0.5419195,0.5456571,0.5493834,0.5530984,0.5568019,0.5604938,0.564174,0.5678424,0.5714988,0.5751432,0.5787754,0.5823953,0.5860028,0.5895979,0.5931803,0.5967501,0.600307,0.603851,0.607382,0.6108999,0.6144046,0.617896,0.621374,0.6248385,0.6282893,0.6317265,0.6351499,0.6385594,0.6419549,0.6453364,0.6487037,0.6520568,0.6553956,0.65872,0.6620299,0.6653252,0.6686059,0.6718718,0.6751229,0.6783591,0.6815803,0.6847865,0.6879776,0.6911535,0.6943141,0.6974594,0.7005893,0.7037036,0.7068025,0.7098857,0.7129532,0.716005,0.719041,0.7220611,0.7250653,0.7280535,0.7310256,0.7339816,0.7369215,0.7398451,0.7427525,0.7456435,0.7485181,0.7513763,0.754218,0.7570431,0.7598517,0.7626436,0.7654189,0.7681774,0.7709192,0.7736441,0.7763522,0.7790434,0.7817177,0.784375,0.7870153,0.7896386,0.7922447,0.7948338,0.7974057,0.7999605,0.802498,0.8050183,0.8075214,0.8100071,0.8124756,0.8149267,0.8173604,0.8197768,0.8221757,0.8245573,0.8269213,0.8292679,0.8315971,0.8339087,0.8362028,0.8384794,0.8407385,0.84298,0.8452039,0.8474103,0.8495991,0.8517703,0.8539239,0.85606,0.8581784,0.8602793,0.8623625,0.8644281,0.8664762,0.8685066,0.8705195,0.8725147,0.8744924,0.8764525,0.878395,0.88032,0.8822274,0.8841173,0.8859896,0.8878445,0.8896818,0.8915017,0.893304,0.895089,0.8968565,0.8986066,0.9003393,0.9020546,0.9037526,0.9054333,0.9070966,0.9087428,0.9103716,0.9119833,0.9135778,0.9151551,0.9167153,0.9182584,0.9197845,0.9212936,0.9227857,0.9242608,0.9257191,0.9271605,0.9285851,0.9299929,0.9313839,0.9327583,0.9341161,0.9354572,0.9367818,0.9380899,0.9393816,0.9406568,0.9419158,0.9431584,0.9443848,0.945595,0.9467891,0.9479671,0.9491291,0.9502752,0.9514054,0.9525198,0.9536184,0.9547013,0.9557686,0.9568204,0.9578566,0.9588774,0.9598829,0.9608731,0.9618481,0.9628079,0.9637527,0.9646825,0.9655974,0.9664975,0.9673828,0.9682535,0.9691095,0.9699511,0.9707782,0.9715911,0.9723896,0.973174,0.9739443,0.9747007,0.9754431,0.9761718,0.9768867,0.977588,0.9782758,0.9789502,0.9796112,0.980259,0.9808937,0.9815154,0.9821241,0.98272,0.9833032,0.9838737,0.9844318,0.9849775,0.9855108,0.986032,0.9865411,0.9870382,0.9875235,0.9879971,0.988459,0.9889094,0.9893485,0.9897762,0.9901929,0.9905985,0.9909931,0.991377,0.9917503,0.992113,0.9924653,0.9928073,0.9931392,0.9934611,0.993773,0.9940752,0.9943678,0.9946509,0.9949246,0.9951891,0.9954445,0.995691,0.9959286,0.9961576,0.9963781,0.9965902,0.9967941,0.9969899,0.9971777,0.9973577,0.9975301,0.997695,0.9978525,0.9980029,0.9981462,0.9982826,0.9984123,0.9985354,0.9986521,0.9987625,0.9988669,0.9989653,0.9990579,0.9991449,0.9992264,0.9993027,0.9993739,0.9994401,0.9995015,0.9995583,0.9996107,0.9996588,0.9997028,0.9997429,0.9997793,0.999812,0.9998414,0.9998676,0.9998908,0.999911,0.9999287,0.9999438,0.9999567,0.9999674,0.9999762,0.9999833,0.9999888,0.9999929,0.9999959,0.9999979,0.9999991,0.9999997,1,1);
+      --cc-leave-ease:linear(0,0.0000131,0.0000525,0.0001179,0.0002093,0.0003266,0.0004697,0.0006385,0.0008329,0.0010528,0.0012981,0.0015686,0.0018644,0.0021852,0.002531,0.0029017,0.0032972,0.0037173,0.004162,0.0046312,0.0051248,0.0056427,0.0061847,0.0067508,0.0073409,0.0079549,0.0085926,0.009254,0.0099389,0.0106474,0.0113792,0.0121342,0.0129124,0.0137137,0.0145379,0.015385,0.0162549,0.0171474,0.0180625,0.019,0.0199599,0.020942,0.0219463,0.0229726,0.0240209,0.025091,0.0261829,0.0272964,0.0284315,0.029588,0.0307659,0.031965,0.0331852,0.0344265,0.0356887,0.0369717,0.0382755,0.0395999,0.0409449,0.0423102,0.0436959,0.0451019,0.046528,0.0479741,0.0494401,0.0509259,0.0524315,0.0539567,0.0555014,0.0570655,0.058649,0.0602517,0.0618735,0.0635143,0.065174,0.0668525,0.0685498,0.0702656,0.072,0.0737528,0.0755239,0.0773132,0.0791206,0.080946,0.0827893,0.0846504,0.0865292,0.0884256,0.0903395,0.0922708,0.0942194,0.0961852,0.0981681,0.100168,0.1021847,0.1042183,0.1062685,0.1083354,0.1104187,0.1125184,0.1146344,0.1167666,0.1189149,0.1210791,0.1232593,0.1254552,0.1276668,0.1298939,0.1321365,0.1343946,0.1366678,0.1389563,0.1412598,0.1435783,0.1459117,0.1482598,0.1506226,0.153,0.1553918,0.157798,0.1602185,0.1626531,0.1651018,0.1675644,0.1700409,0.1725311,0.175035,0.1775525,0.1800834,0.1826277,0.1851852,0.1877558,0.1903396,0.1929362,0.1955457,0.198168,0.2008028,0.2034503,0.2061102,0.2087824,0.2114668,0.2141634,0.216872,0.2195926,0.222325,0.2250691,0.2278249,0.2305922,0.2333709,0.2361609,0.2389622,0.2417746,0.2445981,0.2474324,0.2502776,0.2531335,0.256,0.258877,0.2617645,0.2646623,0.2675703,0.2704884,0.2734165,0.2763545,0.2793023,0.2822599,0.2852271,0.2882037,0.2911898,0.2941852,0.2971898,0.3002035,0.3032262,0.3062577,0.3092981,0.3123472,0.3154049,0.3184711,0.3215457,0.3246286,0.3277196,0.3308188,0.3339259,0.337041,0.3401638,0.3432943,0.3464324,0.349578,0.352731,0.3558912,0.3590586,0.3622332,0.3654147,0.368603,0.3717982,0.375,0.3782084,0.3814233,0.3846445,0.387872,0.3911057,0.3943455,0.3975912,0.4008428,0.4041001,0.4073632,0.4106317,0.4139058,0.4171852,0.4204698,0.4237597,0.4270546,0.4303544,0.4336591,0.4369685,0.4402826,0.4436013,0.4469244,0.4502518,0.4535835,0.4569194,0.4602593,0.4636031,0.4669508,0.4703022,0.4736573,0.4770159,0.4803779,0.4837433,0.4871119,0.4904837,0.4938584,0.4972362,0.5006167,0.504,0.5073859,0.5107744,0.5141652,0.5175584,0.5209538,0.5243514,0.527751,0.5311524,0.5345558,0.5379608,0.5413674,0.5447756,0.5481852,0.5515961,0.5550082,0.5584214,0.5618357,0.5652508,0.5686668,0.5720834,0.5755007,0.5789185,0.5823366,0.5857551,0.5891738,0.5925926,0.5960114,0.5994301,0.6028485,0.6062667,0.6096845,0.6131018,0.6165184,0.6199344,0.6233495,0.6267638,0.630177,0.6335891,0.637,0.6404096,0.6438177,0.6472244,0.6506294,0.6540327,0.6574342,0.6608338,0.6642313,0.6676268,0.67102,0.6744108,0.6777993,0.6811852,0.6845685,0.687949,0.6913267,0.6947015,0.6980733,0.7014419,0.7048073,0.7081693,0.7115279,0.714883,0.7182344,0.7215821,0.7249259,0.7282658,0.7316017,0.7349334,0.7382608,0.7415839,0.7449026,0.7482167,0.7515261,0.7548308,0.7581306,0.7614255,0.7647153,0.768,0.7712794,0.7745534,0.777822,0.781085,0.7843424,0.787594,0.7908397,0.7940795,0.7973132,0.8005407,0.8037619,0.8069768,0.8101852,0.813387,0.8165822,0.8197705,0.822952,0.8261265,0.829294,0.8324542,0.8356072,0.8387528,0.8418909,0.8450214,0.8481442,0.8512593,0.8543664,0.8574656,0.8605566,0.8636395,0.8667141,0.8697803,0.872838,0.8758871,0.8789274,0.881959,0.8849817,0.8879954,0.891,0.8939954,0.8969815,0.8999581,0.9029253,0.9058828,0.9088307,0.9117687,0.9146968,0.9176149,0.9205229,0.9234207,0.9263081,0.9291852,0.9320517,0.9349076,0.9377528,0.9405871,0.9434106,0.946223,0.9490242,0.9518143,0.954593,0.9573603,0.9601161,0.9628602,0.9655926,0.9683132,0.9710218,0.9737184,0.9764028,0.979075,0.9817349,0.9843823,0.9870172,0.9896395,0.992249,0.9948456,0.9974293,1);
+    }
+  }
+  @keyframes cc15-shade { from { opacity:0 } to { opacity:1 } }
+  @keyframes cc15-unshade { from { opacity:1 } to { opacity:0 } }
+  @keyframes cc15-row { from { opacity:0; translate:0 -13px } to { opacity:1; translate:0 0 } }
+  @keyframes cc15-sheet { from { opacity:0; translate:var(--cc-from,32px) -12px } to { opacity:1; translate:0 0 } }
+  html body .ccu-menu[open]::backdrop { animation:cc15-shade .4375s var(--cc-drop-ease) }
+  html body .ccu-menu[data-leaving]::backdrop { animation:cc15-unshade .40625s var(--cc-leave-ease) both }
+  html body .ccu-menu[data-leaving] { pointer-events:none }
+  @keyframes cc15-rise {
+    from { opacity:0; translate:0 100%; clip-path:inset(0 0 100% 0 round 12px) }
+    to { opacity:1; translate:0 0; clip-path:inset(0 round 12px) }
+  }
+  @keyframes cc15-lift { from { opacity:0; translate:0 13px } to { opacity:1; translate:0 0 } }
+  html body :is(.cc-mobile-more,#page-more:popover-open) {
+    animation:cc15-rise .625s var(--cc-sheet-ease) backwards;
+  }
+  html body :is(.cc-mobile-more,#page-more:popover-open)[data-cc-exit] {
+    pointer-events:none;
+    animation:cc15-rise .40625s var(--cc-leave-ease) reverse both;
+  }
+  html body :is(.cc-mobile-more,#page-more:popover-open)[data-cc-exit]>a { animation:none }
+  @supports (transition-behavior:allow-discrete) {
+    /* Keep the native popover in the top layer only through its descent. */
+    @media screen and (min-width:601px), screen and (width > 600px) {
+      html body #page-more {
+        opacity:0; translate:0 100%; clip-path:inset(0 0 100% 0 round 12px);
+        background:var(--paper); color:var(--green); border:0; border-radius:14px; padding:8px;
+        transition-property:opacity,translate,clip-path,display,overlay;
+        transition-duration:.40625s;
+        transition-timing-function:var(--cc-leave-ease);
+        transition-behavior:allow-discrete;
+      }
+      html body #page-more a { min-block-size:42px }
+      html body #page-more:popover-open {
+        opacity:1; translate:0 0; clip-path:inset(0 round 12px);
+        animation:none; transition-duration:.625s; transition-timing-function:var(--cc-sheet-ease);
+      }
+      @starting-style {
+        html body #page-more:popover-open {
+          opacity:0; translate:0 100%; clip-path:inset(0 0 100% 0 round 12px);
+        }
+      }
+    }
+  }
+  html body :is(.ccu-menu[open] .ccu-groups>:is(details,a.ccu-language),.cc-mobile-more>a,#page-more:popover-open>a) {
+    animation:cc15-row .4375s var(--cc-drop-ease) calc(100ms + 40ms * var(--cc-row,0)) backwards;
+  }
+  html body :is(.cc-mobile-more>a,#page-more:popover-open>a) { animation-name:cc15-lift }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(2) { --cc-row:1 }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(3) { --cc-row:2 }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(4) { --cc-row:3 }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(5) { --cc-row:4 }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(6) { --cc-row:5 }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(7) { --cc-row:6 }
+  html body .ccu-menu[open] .ccu-bottom { animation:cc15-row .4375s var(--cc-drop-ease) .3s backwards }
+  html body :is(.cc-filters.is-mobile-open,.cc-compare-panel,.cc-compare-bar,
+    .product-modal,.admin-deletion-dialog,.account-choice-followup,.ccu-hint,#catalog-updates:popover-open) {
+    --cc-from:-38px;
+    animation:cc15-sheet .625s var(--cc-sheet-ease) backwards;
+  }
+  html body :is(.cc-filters.is-mobile-open,.cc-compare-panel,.cc-compare-bar,
+    .product-modal,.admin-deletion-dialog,.account-choice-followup,.ccu-hint,#catalog-updates:popover-open):dir(rtl) { --cc-from:38px }
+  html body .modal-backdrop { animation:cc15-shade .4375s ease-out }
+  html body :is(.ccu-groups,.cc-visit-faq,.admin-review-details,.customer-account-details,.merchant-products-page) details[open]>:not(summary),
+  html body details:is(.admin-review-details,.customer-account-details)[open]>:not(summary) {
+    animation:cc15-row .4375s var(--cc-drop-ease) backwards;
+  }
+  @supports (interpolate-size:allow-keywords) and (transition-behavior:allow-discrete) {
+    html body :is(.ccu-groups,.cc-visit-faq) details::details-content {
+      interpolate-size:allow-keywords; block-size:0; overflow:clip;
+      transition:block-size .4375s var(--cc-drop-ease),content-visibility .4375s allow-discrete;
+    }
+    html body :is(.ccu-groups,.cc-visit-faq) details[open]::details-content { block-size:auto }
+  }
+}
+
+html body .merchant-products-page .merchant-price-adjust.cc-price-checked {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px; width:100%; max-width:100%;
+}
+.cc-price-checked .price-step-btn { display:none!important }
+html body .cc-price-checked .merchant-price-input[readonly] {
+  appearance:textfield; pointer-events:none; border:0; background:none; color:inherit;
+  font-weight:700; width:10ch; padding:0; text-align:start;
+}
+.cc-price-checked input::-webkit-inner-spin-button { appearance:none }
+html body .cc-price-checked .cc-price-change {
+  display:inline-flex; align-items:center; justify-content:center; min-height:40px; max-width:100%;
+  padding:7px 12px; font:inherit; font-size:14px; font-weight:600; color:#252422;
+  background:#fff6e9; border:1px solid #d58b5f; border-radius:9px; cursor:pointer;
+}
+.cc-price-checked .cc-price-change:focus-visible {outline:3px solid #a84414;outline-offset:2px}
+.cc-price-checked .cc-price-change:disabled {opacity:.6;cursor:wait}
+
+/* Safari can keep :hover after a tap. Match the shared interaction layer so
+   a released filter uses its original palette, even when it retains focus. */
+@layer ccInteractive {
+  @media (hover: none), (any-pointer: coarse) {
+    html body .cc-home .cc-mobile-search > button[type="button"][aria-controls="cc-filters"]:enabled {
+      -webkit-appearance: none;
+      appearance: none;
+      -webkit-tap-highlight-color: transparent;
+      --cc-interactive-ink: var(--paper);
+      --cc-interactive-surface: var(--cc-navy);
+      color: var(--paper) !important;
+      background-color: var(--cc-navy) !important;
+      border-color: var(--gold) !important;
+    }
+    html body .cc-home .cc-mobile-search > button[type="button"][aria-controls="cc-filters"]:enabled > svg {
+      color: inherit !important;
+    }
+    html body .cc-home .cc-mobile-search > button[type="button"][aria-controls="cc-filters"]:enabled:active {
+      background-color: var(--burgundy) !important;
+    }
+    html body .cc-home .cc-mobile-search:has(> button[aria-controls="cc-filters"]:focus:not(:focus-visible)) {
+      outline: none;
+    }
+  }
+}

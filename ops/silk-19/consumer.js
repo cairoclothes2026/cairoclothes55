@@ -2,17 +2,18 @@ import {validId,record} from "./metrics.js";
 async function checkRelease(env){
   // Triggered only from the private queue. No user-supplied paths or credentials.
   const checks=[
-    ["style","/cc-header-15.css",[".wordmark-player","cc-field-left","71.5%","prefers-reduced-motion"]],
+    ["style","/cc-header-16.css",[".wordmark-player","cc-field-left","71.5%","prefers-reduced-motion"]],
     ["motion","/cc-scene-15.mjs",["makeScene","poseAt","cycles:5"]],
     ["hero","/cc-hero-15.mjs",["cc-family-15.webp","cc-street-15.webp","cc-scene-15.mjs"]],
-    ["menu","/cc-interface-15.css",["cc15-rise",".625s"]],
-    ["nav","/cc-nav-15.mjs",["initNav","960"]],
+    ["menu","/cc-interface-16.css",["cc15-rise",".625s","a.ccu-language"]],
+    ["nav","/cc-nav-16.mjs",["initNav","960","ccu-language","other.hreflang","English"]],
+    ["interface","/cc-interface-16.mjs",["cc-nav-16.mjs","cc-price-13.mjs"]],
     ["family","/cc-family-15.webp",[]],
     ["street","/cc-street-15.webp",[]],
     ["still","/cc-silk-19a-still.svg",["<path","rotate(180"]],
-    ["home","/",["cc-header-15.css","cc-interface-15.css","wordmark-player","cc-mobile-brand","cc-hero-15.mjs","/images/cc-grid-"]],
-    ["catalog","/ar/stores",["cc-header-15.css","cc-interface-15.css","wordmark-player","/images/cc-grid-"]],
-    ["home-repeat","/",["cc-header-15.css","cc-interface-15.css","wordmark-player","cc-mobile-brand","cc-hero-15.mjs","/images/cc-grid-"]],
+    ["home","/",["cc-header-16.css","cc-interface-16.css","wordmark-player","cc-mobile-brand","cc-hero-15.mjs","/images/cc-grid-"]],
+    ["catalog","/ar/stores",["cc-header-16.css","cc-interface-16.css","wordmark-player","/images/cc-grid-"]],
+    ["home-repeat","/",["cc-header-16.css","cc-interface-16.css","wordmark-player","cc-mobile-brand","cc-hero-15.mjs","/images/cc-grid-"]],
     ["logo","/cairo-signature-cream.webp",[]],
     ["grid-one","/images/cc-grid-ff16602e-9005-4fdd-87be-c77cf88fb256.jpg",[]],
     ["grid-two","/images/cc-grid-ff16602e-9005-4fdd-87be-c77cf88fb256.jpg",[]]

@@ -34,9 +34,9 @@ export default async function LocaleLayout({
   return (
     <html lang={language} dir={locale === 'en' ? 'ltr' : 'rtl'}>
       <head>
-        <link rel="stylesheet" href="/cc-header-15.css" />
-        <link rel="stylesheet" href="/cc-interface-15.css" />
-        <script type="module" async src="/cc-interface-15.mjs" />
+        <link rel="stylesheet" href="/cc-header-16.css" />
+        <link rel="stylesheet" href="/cc-interface-16.css" />
+        <script type="module" async src="/cc-interface-16.mjs" />
         <link rel="preload" href="/fonts/Impact.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/Alyamama-Regular.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
       </head>

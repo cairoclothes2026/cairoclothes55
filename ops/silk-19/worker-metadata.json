@@ -25,7 +25,7 @@
     }
   ],
   "annotations": {
-    "workers/message": "Full-width header, upward More menu and side-view family | v15",
-    "workers/tag": "cc-motion-15"
+    "workers/message": "Mobile controls contrast and one-tap language switching | v16",
+    "workers/tag": "cc-toolbar-16"
   }
 }
