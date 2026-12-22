@@ -524,7 +524,7 @@ html body .cc-price-checked .cc-price-change {
 /* Safari can keep :hover after a tap. Match the shared interaction layer so
    a released filter uses its original palette, even when it retains focus. */
 @layer ccInteractive {
-  @media (hover: none), (any-pointer: coarse) {
+  @media (max-width: 600px) {
     html body .cc-home .cc-mobile-search > button[type="button"][aria-controls="cc-filters"]:enabled {
       -webkit-appearance: none;
       appearance: none;

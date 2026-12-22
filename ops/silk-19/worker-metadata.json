@@ -25,7 +25,7 @@
     }
   ],
   "annotations": {
-    "workers/message": "Mobile controls contrast and one-tap language switching | v16",
-    "workers/tag": "cc-toolbar-16"
+    "workers/message": "Keep filter colors consistent for narrow mouse and touch layouts | v16.1",
+    "workers/tag": "cc-filter-16-1"
   }
 }

@@ -5,9 +5,11 @@
 Both layouts request the v16 header and interface assets. The controls row on phones
 has a 50% shade that gradually blends into the brand background below. The menu links
 straight to the alternate language in the same tab using the existing switcher URL.
-The mobile filter button restores its own palette on touch release and keeps keyboard focus visible. Desktop navigation and the v15 walking scene are unchanged. Keep old asset paths
+The mobile filter button restores its own palette on touch or mouse release and keeps keyboard focus visible. Desktop navigation and the v15 walking scene are unchanged. Keep old asset paths
 for cached documents. Run `node ops/silk-19/test-toolbar.mjs` to verify the adapter.
 Rollback versions are web 03d3d008-9c88-4e10-b22c-45a91455a204 and consumer 70977d85-336a-4fa4-89c4-4c75b2683370.
+
+The v16.1 filter-only update uses ?v=2 on the interface stylesheet so previously cached copies do not retain mouse hover. Its web rollback is 4ebbacd1-3a26-46d6-a627-12a2e56937ea. The v16 probe consumer stays in place.
 
 ## Motion v15 (22 December 2026)
 
