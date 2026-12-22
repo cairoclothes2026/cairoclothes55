@@ -6,7 +6,7 @@ const read = name => readFileSync(new URL(name,root),'utf8').replaceAll('\r\n','
 const names = ["cc-header-16.css","cc-interface-16.css","cc-interface-16.mjs","cc-nav-16.mjs"];
 const assets = Object.fromEntries(names.map(name=>['/'+name, read('public/'+name)]));
 const entries = ['_next/static/worker-entry-_JldUzuT.js','_next/static/layout-CP-Swm2_.js'];
-const layouts = ['app/(default)/layout.tsx','app/[locale]/layout.tsx'].map(path=>read(path).replaceAll('-17.','-16.').replace('cc-interface-16.css','cc-interface-16.css?v=2').replace(/^.*cc-strip-16.*\n/m,''));
+const layouts = ['app/(default)/layout.tsx','app/[locale]/layout.tsx'].map(path=>read(path).replaceAll('-17.','-16.').replace('cc-interface-16.mjs?v=2','cc-interface-16.mjs').replace('cc-interface-16.css','cc-interface-16.css?v=2').replace(/^.*cc-strip-16.*\n/m,''));
 const mods = new Map(Array.from({length:223},(_,i)=>[i,'fixture']));
 mods.set('cc-protected.js','entry');
 mods.set('guard.js','guard');

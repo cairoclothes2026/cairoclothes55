@@ -7,6 +7,12 @@ import { AnimatedWordmark } from './AnimatedWordmark';
 import { homePath } from '@/lib/home-path';
 import type { Locale } from '@/lib/catalog';
 
+// Only the client commit sets this marker. The progressive comparison button
+// must not change the server-rendered children before React has matched them.
+function markDockReady(node: HTMLElement | null) {
+  node?.setAttribute('data-cc-dock-ready', '');
+}
+
 export function PageNavigation({ locale }: { locale: Locale }) {
   const path = usePathname();
   const home = homePath(locale);
@@ -35,7 +41,7 @@ export function PageNavigation({ locale }: { locale: Locale }) {
         </button>
       </nav>
     </div>
-    <nav className="persistent-dock" aria-label={ar ? 'أقسام الموقع' : 'Site navigation'}>
+    <nav ref={markDockReady} className="persistent-dock" aria-label={ar ? 'أقسام الموقع' : 'Site navigation'}>
       {links.map(({ href, name, Icon }) => <a href={href} key={href} aria-current={path === href ? 'page' : undefined}><Icon size={20} aria-hidden="true" />{name}</a>)}
       <button type="button" popoverTarget="page-more"><Menu size={20} aria-hidden="true" />{ar ? 'المزيد' : 'More'}</button>
       <div id="page-more" popover="auto">

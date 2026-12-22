@@ -17,6 +17,9 @@ test('Both locales include the initial menu, current styles and journey controls
     assert.match(src,/className="ccu-trigger" popoverTarget=/);
   }
   assert.match(read('components/home/HomeSections.tsx'),/<ol aria-hidden="true">/);
+  assert.match(read('components/PageNavigation.tsx'),/ref=\{markDockReady\}/);
+  assert.match(read('public/cc-nav-17.mjs'),/!dock\.hasAttribute\("data-cc-dock-ready"\)/);
+  assert.ok(read('public/cc-interface-17.mjs').includes('/cc-nav-17.mjs?v=2'));
   assert.match(read('public/cc-strip-17.css'),/prefers-reduced-motion: reduce/);
   assert.match(read('public/cc-strip-17.css'),/animation-play-state: paused/);
   assert.doesNotMatch(read('app/storefront.css'),/var\(--cc-interactive-\w+,\s*revert-layer/);

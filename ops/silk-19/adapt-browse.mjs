@@ -83,5 +83,41 @@ export function applyBrowse17(mods, update) {
     next.set(name,manifest);
   }
   next.set('silk-assets.js','export default '+JSON.stringify({...old,...assets})+';\n');
+  return applyDock17(next,update);
+}
+
+// The narrow 17.0 -> 17.1 rollout keeps the published catalog and all shared
+// bundles. Path keys are query-free in the worker's static asset dictionary.
+export function applyDock17(mods,update) {
+  const key='ssr/_next/static/PageNavigation-McoUoCGB.js';
+  if(mods.size!==228||!mods.get(key)?.includes('ccu-trigger')||!update.ssr[key]?.includes('data-cc-dock-ready'))throw Error('Unexpected navigation build');
+  const old=JSON.parse(mods.get('silk-assets.js').slice(15,-2));
+  if(Object.keys(old).length!==43)throw Error('Unexpected v17 assets');
+  const next=new Map(mods);
+  next.set(key,update.ssr[key]);
+  const once=(text,from)=>{
+    if(text.includes(from+'?')||text.split(from).length!==2)throw Error('Unexpected reference '+from);
+    return text.replace(from,from+'?v=2');
+  };
+  for(const layout of ['_next/static/worker-entry-_JldUzuT.js','_next/static/layout-CP-Swm2_.js'])
+    next.set(layout,once(next.get(layout),'/cc-interface-17.mjs'));
+  for(const file of ['interface','nav','pagenav','pagelinks']){
+    const path='/cc-'+file+'-17.mjs';
+    if(!old[path]||!update.assets[path])throw Error('Missing '+path);
+    old[path]=update.assets[path];
+  }
+  if(!old['/cc-pagenav-17.mjs'].includes('data-cc-dock-ready')||
+     !old['/cc-nav-17.mjs'].includes('data-cc-dock-ready')||
+     !old['/cc-interface-17.mjs'].includes('/cc-nav-17.mjs?v=2'))throw Error('Incomplete v17.1 assets');
+  old['/cc-pagelinks-17.mjs']=once(old['/cc-pagelinks-17.mjs'],'/cc-pagenav-17.mjs');
+  for(const key of ['vinext-client-assets.js','__vite_rsc_assets_manifest.js']){
+    let src=next.get(key);
+    for(const url of ['/cc-pagelinks-17.mjs','/cc-pagenav-17.mjs']){
+      if(!src.includes(url)||src.includes(url+'?'))throw Error('Unexpected manifest');
+      src=src.replaceAll(url,url+'?v=2');
+    }
+    next.set(key,src);
+  }
+  next.set('silk-assets.js','export default '+JSON.stringify(old)+';\n');
   return next;
 }

@@ -333,7 +333,9 @@ export function initNav() {
       current.dispose();
       current = null;
     }
-    if (!dock || !toolbar || (home && !document.documentElement.style.getPropertyValue("--mobile-toolbar-height"))) return;
+    if (!dock || !toolbar) return;
+    if (home ? !document.documentElement.style.getPropertyValue("--mobile-toolbar-height")
+             : !dock.hasAttribute("data-cc-dock-ready")) return;
     current = mount(dock, toolbar, home, locale);
   }
   let scheduled = false;
@@ -344,7 +346,7 @@ export function initNav() {
     }
   }
   const watcher = new MutationObserver(schedule);
-  watcher.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["href","lang"]});
+  watcher.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["href","lang","data-cc-dock-ready"]});
   watcher.observe(document.documentElement,{attributes:true,attributeFilter:["style"]});
   phone.addEventListener("change",schedule);
   window.addEventListener("pageshow",schedule);
