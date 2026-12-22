@@ -58,6 +58,11 @@ export default {
   async fetch(request,env,ctx){
     const start=Date.now(),path=new URL(request.url).pathname;
     const read=request.method==="GET"||request.method==="HEAD";
+    // A cached document can still request a retired poster from the previous
+    // asset bundle. Serve the current scene's first frame on either old URL.
+    const frame='/images/cc-walk-frame-17-2.webp';
+    if(read && artwork[frame] && ['/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp'].includes(path))
+      return staticArt(artwork[frame],frame,request.method==="HEAD");
     // Resolve previously indexed favicon paths to the same shirt mark.
     if(read && ['/cairo-clothes-shirt.png','/cairo-clothes-mark.png','/favicon.png','/icon.png','/apple-icon.png','/apple-touch-icon.png'].includes(path) && artwork['/cairo-clothes-hanger.png'])
       return staticArt(artwork['/cairo-clothes-hanger.png'],path,request.method==="HEAD");
