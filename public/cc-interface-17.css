@@ -530,10 +530,27 @@ html body .cc-price-checked .cc-price-change {
 :where(input,textarea,[contenteditable]) { caret-color: currentColor }
 :where(input[type=checkbox],input[type=radio],input[type=range]) { accent-color: var(--green) }
 
+/* Absorb differences in titles, sizes and shop names above both actions. */
+.cc-home .cc-card .cc-contact-row {
+  display: flex;
+  flex-flow: column nowrap;
+  margin-top: auto;
+}
+.cc-home .cc-card .cc-contact-row .cc-whatsapp { align-self: stretch; flex: none; }
+.cc-home .cc-card .cc-card-actions { margin-top: 0; }
+/* A two-line comparison label must fit its existing button below the link. */
+@media (max-width: 600px) {
+  .cc-home .cc-card .cc-compare-btn { line-height: 1.35; }
+}
+@media (min-width: 601px) {
+  .cc-home .cc-card .cc-contact-row { gap: inherit; }
+}
+
 /* Cached storefront sheets also apply the interaction variables after release.
    Supply valid palette values for this state until those sheets age out. The
    rules deliberately exclude active presses and keyboard focus. */
 @media (hover: none), (pointer: coarse) {
+  .cc-home .cc-grid .cc-card:hover { transform: none; }
   :where(a[href],button,[role],summary,select,input,label,[tabindex]):hover:not(:active,:focus-visible,[aria-controls=cc-filters]) {
     --cc-interactive-ink: currentColor;
     --cc-interactive-surface: transparent;
@@ -555,6 +572,7 @@ html body .cc-price-checked .cc-price-change {
   :is(.cc-mobile-categories,.cc-chips) button:hover:not(:active,:focus-visible) {
     --cc-interactive-surface: var(--cream);
   }
+  .cc-contact-row .cc-whatsapp:hover:not(:active,:focus-visible),
   :is(.cc-compare-btn,.cc-chips button).is-active:hover:not(:active,:focus-visible) {
     --cc-interactive-ink: var(--paper);
     --cc-interactive-surface: var(--green);

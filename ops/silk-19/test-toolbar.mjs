@@ -6,14 +6,22 @@ const read = name => readFileSync(new URL(name,root),'utf8').replaceAll('\r\n','
 const names = ["cc-header-16.css","cc-interface-16.css","cc-interface-16.mjs","cc-nav-16.mjs"];
 const assets = Object.fromEntries(names.map(name=>['/'+name, read('public/'+name)]));
 const entries = ['_next/static/worker-entry-_JldUzuT.js','_next/static/layout-CP-Swm2_.js'];
-const layouts = ['app/(default)/layout.tsx','app/[locale]/layout.tsx'].map(path=>read(path).replaceAll('-17.','-16.').replace('cc-interface-16.mjs?v=2','cc-interface-16.mjs').replace('cc-interface-16.css','cc-interface-16.css?v=2').replace(/^.*cc-strip-16.*\n/m,''));
+const layouts = ['app/(default)/layout.tsx','app/[locale]/layout.tsx'].map(path=>{
+  // The current interface stylesheet already has the v16.1 cache suffix.
+  const layout=read(path).replaceAll('-17.','-16.')
+    .replace('cc-interface-16.mjs?v=2','cc-interface-16.mjs')
+    .replace(/^.*cc-strip-16.*\n/m,'');
+  assert.equal(layout.match(/href="\/cc-interface-16\.css\?v=2"/g)?.length,1);
+  return layout;
+});
+const unversioned=layouts.map(html=>html.replace('cc-interface-16.css?v=2','cc-interface-16.css'));
 const mods = new Map(Array.from({length:223},(_,i)=>[i,'fixture']));
 mods.set('cc-protected.js','entry');
 mods.set('guard.js','guard');
 const art = Object.fromEntries(Array.from({length:23},(_,i)=>[i,'previous']));
 art['/cc-hero-15.mjs']='keep hero';
 mods.set('silk-assets.js','export default '+JSON.stringify(art)+';\n');
-entries.forEach((name,i)=>mods.set(name,layouts[i].replaceAll('-16.','-15.').replace('?v=2','')));
+entries.forEach((name,i)=>mods.set(name,unversioned[i].replaceAll('-16.','-15.')));
 assert.throws(()=>applyToolbar(new Map(mods),{}),/Unexpected assets/);
 const mutated=new Map(mods);
 mutated.set(entries[1],'changed');
@@ -28,7 +36,7 @@ const oldArt=JSON.parse(older.get('silk-assets.js').slice(15,-2));
 const key='/cc-interface-16.css';
 oldArt[key]=assets[key].replace('@media (max-width: 600px) {\n    html body .cc-home .cc-mobile-search', '@media (hover: none), (any-pointer: coarse) {\n    html body .cc-home .cc-mobile-search');
 older.set('silk-assets.js','export default '+JSON.stringify(oldArt)+';\n');
-entries.forEach((name,i)=>older.set(name,layouts[i].replace('?v=2','')));
+entries.forEach((name,i)=>older.set(name,unversioned[i]));
 applyFilterPalette(older,assets[key]);
 assert.deepEqual(older,mods);
 assert.throws(()=>applyFilterPalette(older,assets[key]),/Unexpected filter styles/);

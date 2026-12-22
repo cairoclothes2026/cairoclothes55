@@ -8,7 +8,7 @@ const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 test('Both locales include the initial menu, current styles and journey controls',()=>{
   for(const l of ['(default)','[locale]']){
     const src=read('app/'+l+'/layout.tsx');
-    for (const asset of ['header-17.css','interface-17.css','interface-17.mjs','strip-17.css'])
+    for (const asset of ['header-17.css','interface-17.css','interface-17.mjs','strip-17.css?v=2'])
       assert.ok(src.includes('/cc-'+asset));
   }
   for(const name of ['Discovery','PageNavigation']){
@@ -20,10 +20,20 @@ test('Both locales include the initial menu, current styles and journey controls
   assert.match(read('components/PageNavigation.tsx'),/ref=\{markDockReady\}/);
   assert.match(read('public/cc-nav-17.mjs'),/!dock\.hasAttribute\("data-cc-dock-ready"\)/);
   assert.ok(read('public/cc-interface-17.mjs').includes('/cc-nav-17.mjs?v=2'));
-  assert.match(read('public/cc-strip-17.css'),/prefers-reduced-motion: reduce/);
-  assert.match(read('public/cc-strip-17.css'),/animation-play-state: paused/);
   assert.doesNotMatch(read('app/storefront.css'),/var\(--cc-interactive-\w+,\s*revert-layer/);
   assert.throws(()=>applyBrowse17(new Map(),{}),/Unexpected v16/);
+});
+
+test('The compact strip moves by one list width, left in Arabic and right in English',()=>{
+  const css=read('public/cc-strip-17.css');
+  assert.match(css,/\.cc-strip\s*\{\s*--steps-start:\s*-50%/);
+  assert.match(css,/\.cc-home\[lang="ar"\] \.cc-strip\s*\{\s*--steps-start:\s*50%/);
+  const motion=css.split('@keyframes cc-steps')[1].split('@media')[0];
+  assert.match(motion,/from\s*\{\s*transform:\s*translateX\(var\(--steps-start\)\)/);
+  assert.match(motion,/to\s*\{\s*transform:\s*translateX\(0\)/);
+  assert.match(css,/animation:\s*cc-steps [\d.]+s linear infinite/);
+  assert.match(css,/prefers-reduced-motion: reduce/);
+  assert.match(css,/animation-play-state: paused/);
 });
 
 test('People walk together on a 30 degree ground plane with a straight supporting knee',()=>{

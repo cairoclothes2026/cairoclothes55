@@ -66,7 +66,9 @@ Version 13 requires the discounted sale price to be a multiple of 50 EGP on crea
 Run node ops/silk-19/test.mjs, node ops/silk-19/test-interface.mjs, node ops/silk-19/test-price.mjs and node ops/silk-19/test-perf.mjs. Use monitor-interface.sql for aggregated timings, grid revalidation and background job counts.
 
 ## Search icon
-The search icon uses the supplied charcoal C, hanger and orange shirt. The 384 × 384 PNG and the Organization logo share /cairo-clothes-hanger.png. The previous shirt URL remains available. /favicon.ico also provides 16, 32 and 48 pixel versions. The icon patch uses addSearchIcon on the interface version ba40ff19-462c-4183-8e7c-4116502eabea and updates cc-release.js to serve the binary assets. Run node ops/silk-19/test-icon.mjs for the icon checks.
+The search icon uses the supplied charcoal C, hanger and orange shirt. The 384 × 384 PNG and the Organization logo share `/cairo-clothes-hanger.png`. Keep this URL stable. The Worker includes an ICO fallback in 16, 32 and 48 px. The public edge currently redirects `/favicon.ico` to `/cairo-clothes-mark.png`, which serves the same approved PNG. The icon patch uses addSearchIcon on the interface version ba40ff19-462c-4183-8e7c-4116502eabea and updates cc-release.js to serve the binary assets.
+
+Run `node ops/silk-19/test-icon.mjs` before release. After deployment add `--live` to compare the public homepage's initial HTML and all eight icon responses with the local artwork. Check that `/robots.txt` allows the home page and icon. [Google's favicon guidance](https://developers.google.com/search/docs/appearance/favicon-in-search) explains how to request a fresh homepage crawl from Search Console. These checks verify site delivery only. Search results can take days to weeks to refresh.
 
 ## Navigation and merchant review, version 13
 
