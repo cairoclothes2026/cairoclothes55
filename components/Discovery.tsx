@@ -4,7 +4,7 @@ import { ProductLink } from './ProductLink';
 import { WhatsAppLink } from './WhatsAppLink';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CompareScale } from '@/components/CompareScale';
-import { Bell, Heart, Home as HomeIcon, MapPin, Menu, Search, ShoppingBag, SlidersHorizontal, Store as StoreIcon, X, Tag, Navigation, Check, LocateFixed } from 'lucide-react';
+import { Heart, Home as HomeIcon, MapPin, Menu, Search, ShoppingBag, SlidersHorizontal, Store as StoreIcon, X, Tag, Navigation, Check, LocateFixed } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { comparisonIds, COMPARE_KEY, DISPLAY_BATCH, isProductKey, MAX_COMPARE, MAX_PRICE, isPriceOrder, normalizeDigits, parseReturnState, toggleId, type PriceOrder } from '@/lib/discovery-state';
 import { CatalogPlaceholder } from './home/CatalogPlaceholder';
@@ -448,14 +448,21 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
             <a className={`cc-mobile-auth-link is-primary${hasAccountSession ? '' : ' cc-signup-attention'}` } href={hasAccountSession ? accountPath : `/${locale}/register`}>
               {hasAccountSession ? t(locale, 'حسابي', 'My account') : t(locale, 'إنشاء حساب', 'Create account')}
             </a>
-            <button type="button" className="cc-mobile-notifications" popoverTarget="catalog-updates" aria-label={t(locale, 'جديد المحلات', 'Store updates')}>
-              <Bell size={19} aria-hidden="true" />
+            <button type="button" className="ccu-trigger" popoverTarget="catalog-updates" aria-label={t(locale, 'القائمة', 'Menu')} aria-haspopup="dialog">
+              <Menu size={23} strokeWidth={1.7} aria-hidden="true" />
             </button>
-            <section id="catalog-updates" popover="auto" dir={ar ? 'rtl' : 'ltr'} aria-labelledby="catalog-updates-title">
+            <section id="catalog-updates" popover="auto" role="dialog" dir={ar ? 'rtl' : 'ltr'} aria-labelledby="catalog-updates-title">
               <header>
-                <h2 id="catalog-updates-title">{t(locale, 'أحدث القطع', 'Latest arrivals')}</h2>
+                <h2 id="catalog-updates-title">{t(locale, 'القائمة', 'Menu')}</h2>
                 <button type="button" popoverTarget="catalog-updates" popoverTargetAction="hide" aria-label={t(locale, 'إغلاق', 'Close')}><X size={18} /></button>
               </header>
+              <nav aria-label={t(locale, 'التنقل الرئيسي', 'Main navigation')}>
+                <a href={homePath(otherLocale)} lang={otherLocale} hrefLang={otherLocale}>{ar ? 'English' : 'العربية'}</a>
+                <a href={`/${locale}/stores`}>{t(locale, 'دليل المحلات', 'Store directory')}</a>
+                <a href={favoritesPath}>{t(locale, 'المفضلة', 'Favorites')}</a>
+                <a href={`/${locale}/join-store`}>{t(locale, 'تسجيل محل', 'List your store')}</a>
+              </nav>
+              <h2>{t(locale, 'أحدث القطع', 'Latest arrivals')}</h2>
               {products.length > 0 ? (
                 <ul>{products.slice(0, 3).map(product => (
                   <li key={product.id}><ProductLink href={`/${locale}/products/${encodeURIComponent(product.id)}`}>{ar ? product.ar : product.en}</ProductLink></li>
@@ -708,6 +715,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                 </li>
               );
             })}
+            <li role="presentation" className="cc-strip-row"><JourneyStrip locale={locale} /></li>
           </ul>
         ) : catalog && !hasMore && (
           <div className="cc-empty">
@@ -716,6 +724,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
             <button type="button" className="cc-btn cc-btn-primary" onClick={resetFilters}>{t(locale, 'عرض كل القطع', 'Show everything')}</button>
           </div>
         )}
+        {!visible.length && <div className="cc-strip-row"><JourneyStrip locale={locale} /></div>}
         {catalogError && hasMore && (
           <p className="cc-data-message is-error" role="alert">
             {t(locale, 'تعذر تحميل بقية النتائج.', 'Could not load the remaining results.')}

@@ -1,0 +1,169 @@
+import { makeScene } from './cc-scene-17.mjs';
+
+// The overlay breakpoints match the AR and EN layouts. Split layouts, mobile
+// and reduced-motion visitors keep the original accessible picture.
+const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+const wideAR = matchMedia('(min-width: 621px)');
+const wideEN = matchMedia('(min-width: 861px)');
+const poster = '.cc-home .cc-hero-media picture img[src*="cairo-shopping-family.webp"]';
+const shade = [
+  'rgba(24,23,21,.72) 0%', 'rgba(24,23,21,.69) 24%', 'rgba(24,23,21,.62) 34%',
+  'rgba(24,23,21,.53) 40%', 'rgba(24,23,21,.36) 46%', 'rgba(24,23,21,.13) 52%',
+  'rgba(24,23,21,0) 58%'
+].join(',');
+let current = null;
+let pausedAt = null;
+
+async function loadImage(src) {
+  const image = new Image();
+  image.decoding = 'async';
+  image.fetchPriority = 'low';
+  image.src = src;
+  await image.decode();
+  return image;
+}
+
+function attach(img, mode) {
+  const hero = img.closest('.cc-hero');
+  const media = img.closest('.cc-hero-media');
+  const previousShade = hero.style.getPropertyValue('--cc-hero-shade');
+  const ar = mode === 'ar';
+  const canvas = document.createElement('canvas');
+  // Neither the poster's object-fit:cover nor its English mirror applies here.
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.style.cssText = 'position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.style.cssText = 'position:absolute;bottom:13px;' + (ar ? 'left' : 'right') +
+    ':14px;display:grid;place-items:center;width:34px;height:34px;z-index:3;cursor:pointer;background:rgba(37,36,34,.64);color:#fffcf2;border:1px solid rgba(255,252,242,.52);border-radius:50%;padding:0';
+
+  let scene, request = 0, last = null, elapsed = pausedAt ?? 0, drawn = -1;
+  let visible = false, loading = false, closed = false;
+
+  function describe() {
+    const paused = pausedAt !== null;
+    button.setAttribute('aria-label', paused
+      ? (ar ? 'تشغيل الحركة' : 'Play animation')
+      : (ar ? 'إيقاف الحركة مؤقتًا' : 'Pause animation'));
+    button.innerHTML = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="' +
+      (paused ? 'M4 2L14 8L4 14Z' : 'M3 2h3.5v12H3zM9.5 2H13v12H9.5z') + '"/></svg>';
+  }
+
+  function draw() {
+    const frame = Math.floor(elapsed * 60 / 1000) / 2 % 720;
+    if (frame === drawn) return;
+    scene.draw(frame, mode);
+    drawn = frame;
+  }
+
+  function tick(now) {
+    if (closed || !visible || pausedAt !== null || document.hidden) return;
+    if (last !== null) elapsed = (elapsed + now - last) % 24000;
+    last = now;
+    try { draw(); } catch { close(); return; }
+    request = requestAnimationFrame(tick);
+  }
+
+  function sync() {
+    cancelAnimationFrame(request);
+    last = null;
+    if (!closed && scene && visible && pausedAt === null && !document.hidden) {
+      request = requestAnimationFrame(tick);
+    }
+  }
+
+  function resize() {
+    const { width, height } = hero.getBoundingClientRect();
+    if (!width || !height) return;
+    // Cap GPU work without changing the ratio, including on tall screens.
+    const scale = Math.min(devicePixelRatio, 1.5, 2172 / width, Math.sqrt(2e6 / (width * height)));
+    const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
+    if (canvas.width === w && canvas.height === h) return;
+    canvas.width = w;
+    canvas.height = h;
+    drawn = -1;
+    if (scene) try { draw(); } catch { close(); }
+  }
+
+  const sizing = new ResizeObserver(resize);
+  const visibility = new IntersectionObserver(entries => {
+    visible = entries[entries.length - 1].isIntersecting;
+    if (visible && !loading && !scene && !closed) void init();
+    sync();
+  });
+
+  function close() {
+    if (closed) return;
+    closed = true;
+    cancelAnimationFrame(request);
+    sizing.disconnect();
+    visibility.disconnect();
+    document.removeEventListener('visibilitychange', sync);
+    canvas.remove();
+    button.remove();
+    if (previousShade) hero.style.setProperty('--cc-hero-shade', previousShade);
+    else hero.style.removeProperty('--cc-hero-shade');
+    scene?.dispose?.();
+    scene = null;
+  }
+
+  async function init() {
+    loading = true;
+    try {
+      const [family, street, shops, floor] = await Promise.all([
+        loadImage('/cc-family-17.webp'), loadImage('/cc-shopA-17.webp'),
+        loadImage('/cc-shopB-17.webp'), loadImage('/cc-floor-17.webp')
+      ]);
+      if (closed || !media.isConnected || !visible) return;
+      resize();
+      scene = makeScene(canvas, family, street, shops, floor);
+      canvas.addEventListener('webglcontextlost', close, { once: true });
+      canvas.addEventListener('contextlost', close, { once: true });
+      // Present a complete frame atomically. A crossfade would show two families.
+      draw();
+      describe();
+      media.append(canvas);
+      hero.style.setProperty('--cc-hero-shade', shade);
+      hero.append(button);
+      button.onclick = event => {
+        event.preventDefault();
+        event.stopPropagation();
+        pausedAt = pausedAt === null ? elapsed : null;
+        describe();
+        sync();
+      };
+      sizing.observe(hero);
+      document.addEventListener('visibilitychange', sync);
+      sync();
+    } catch { close(); }
+    finally { loading = false; }
+  }
+  visibility.observe(hero);
+  return { img, mode, close };
+}
+
+function connect() {
+  // Wait for the toolbar's post-hydration signal before touching the DOM.
+  const ready = document.documentElement.style.getPropertyValue('--mobile-toolbar-height');
+  const img = ready && motion.matches && !navigator.connection?.saveData && document.querySelector(poster);
+  const mode = img && img.closest('.cc-home').lang === 'ar' ? 'ar' : 'en';
+  const show = img && (mode === 'ar' ? wideAR : wideEN).matches;
+  if (current && (!show || current.img !== img || current.mode !== mode)) {
+    current.close();
+    current = null;
+  }
+  if (!current && show) current = attach(img, mode);
+}
+for (const query of [motion, wideAR, wideEN]) query.addEventListener('change', connect);
+navigator.connection?.addEventListener?.('change', connect);
+const watcher = new MutationObserver(records => {
+  if (current?.img.isConnected && records.every(record => record.type === 'childList')) return;
+  connect();
+});
+function start() {
+  watcher.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['lang'] });
+  watcher.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+  connect();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+else start();

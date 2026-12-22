@@ -30,6 +30,9 @@ export function PageNavigation({ locale }: { locale: Locale }) {
           ? <a href={prefix + '/account'} className="cc-site-action">{ar ? 'حسابي' : 'My account'}</a>
           : <a href={prefix + '/register'} className="cc-site-action">{ar ? 'إنشاء حساب' : 'Create account'}</a>}
         <LanguageLink locale={locale} short />
+        <button type="button" className="ccu-trigger" popoverTarget="page-more" aria-label={ar ? 'القائمة' : 'Menu'}>
+          <Menu size={23} strokeWidth={1.7} aria-hidden="true" />
+        </button>
       </nav>
     </div>
     <nav className="persistent-dock" aria-label={ar ? 'أقسام الموقع' : 'Site navigation'}>

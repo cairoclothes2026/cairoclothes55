@@ -1,0 +1,93 @@
+/* Reserve a full row after however many cards fit in the first phone row. */
+.cc-home .cc-strip-row { display: none; }
+@media (max-width: 600px) {
+  .cc-home .cc-strip-row {
+    display: block;
+    min-width: 0;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-block: 10px;
+  }
+  .cc-strip-row .cc-strip { border-radius: 12px; }
+}
+
+.cc-home .cc-strip {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.cc-strip-toggle, .cc-strip-track > ol[aria-hidden] { display: none; }
+
+/* Each copy fills at least one viewport. In RTL the track starts at the
+   right edge, so offset it by one copy before travelling to the left. */
+@keyframes cc-steps-left {
+  from { transform: translateX(var(--steps-start)); }
+  to { transform: translateX(calc(var(--steps-start) - 50%)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cc-strip {
+    --steps-start: 0%;
+    display: flex;
+    align-items: center;
+  }
+  .cc-home[lang="ar"] .cc-strip { --steps-start: 50%; }
+  .cc-strip-window {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    mask-image: linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent);
+  }
+  .cc-strip-track {
+    display: flex;
+    width: max-content;
+    min-width: 200%;
+    animation: cc-steps-left 40s linear infinite;
+  }
+  .cc-strip .cc-strip-track > ol {
+    display: flex;
+    flex: 1 0 auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .cc-strip .cc-strip-track > ol > li {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding: 17px clamp(28px, 3vw, 56px);
+    white-space: nowrap;
+    border: 0;
+    border-inline-start: 1px solid rgb(255 252 242 / 14%);
+  }
+  .cc-strip-toggle {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-inline: 2px;
+    cursor: pointer;
+    border-radius: 50%;
+    color: var(--paper);
+  }
+  .cc-strip-toggle:has(:focus-visible) { outline: 2px solid var(--orange); outline-offset: -4px; }
+  .cc-strip-toggle input:checked + svg,
+  .cc-strip-toggle input:not(:checked) ~ svg:last-child { display: none; }
+  .cc-strip:has(input:checked) .cc-strip-track,
+  .cc-strip-window:active .cc-strip-track { animation-play-state: paused; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .cc-strip-window:hover .cc-strip-track { animation-play-state: paused; }
+}
+@media (max-width: 600px) and (prefers-reduced-motion: no-preference) {
+  .cc-strip .cc-strip-track > ol > li { padding: 11px 19px; gap: 10px; }
+  .cc-strip .cc-strip-track li b { font-size: 14px; }
+  .cc-strip .cc-strip-track li div > span { font-size: 12px; }
+  .cc-strip-track { animation-duration: 32s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-strip .cc-strip-track > ol { padding-inline: 14px; }
+  .cc-strip .cc-strip-track li { min-width: 0; }
+  .cc-strip .cc-strip-track li div { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 600px) and (prefers-reduced-motion: reduce) {
+  .cc-strip .cc-strip-track > ol > li { flex-direction: column; text-align: center; }
+}

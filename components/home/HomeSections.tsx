@@ -1,5 +1,5 @@
 import { CompareScale } from '@/components/CompareScale';
-import { ArrowUpLeft, ArrowUpRight, CalendarCheck, MapPin, MessageCircle, Search, Footprints, Info } from 'lucide-react';
+import { ArrowUpLeft, ArrowUpRight, CalendarCheck, MapPin, MessageCircle, Search, Footprints, Info, Pause, Play } from 'lucide-react';
 import Image from 'next/image';
 import { BrandSignature } from '@/components/BrandSignature';
 import { homePath } from '@/lib/home-path';
@@ -72,19 +72,28 @@ export function JourneyStrip({ locale }: { locale: Locale }) {
     { icon: MapPin, ar: 'اعرف المكان', en: 'Find the store', dar: 'العنوان ورقم الهاتف واللوكيشن', den: 'address, phone number and location' },
     { icon: Footprints, ar: 'زر واشترِ', en: 'Visit & buy', dar: 'الشراء يتم مباشرة من المحل', den: 'purchase happens at the store' },
   ];
+  const items = steps.map((s, i) => (
+    <li key={s.en}>
+      <span className="cc-journey-icon" aria-hidden="true"><s.icon size={20} /></span>
+      <div>
+        <b><span aria-hidden="true">{String(i + 1).padStart(2, '0')}</span> {t(locale, s.ar, s.en)}</b>
+        <span>{t(locale, s.dar, s.den)}</span>
+      </div>
+    </li>
+  ));
   return (
-    <section className="cc-journey" aria-label={t(locale, 'كيف يعمل الدليل', 'How the guide works')}>
-      <ol>
-        {steps.map((s, i) => (
-          <li key={s.en}>
-            <span className="cc-journey-icon" aria-hidden="true"><s.icon size={20} /></span>
-            <div>
-              <b><span aria-hidden="true">{String(i + 1).padStart(2, '0')}</span> {t(locale, s.ar, s.en)}</b>
-              <span>{t(locale, s.dar, s.den)}</span>
-            </div>
-          </li>
-        ))}
-      </ol>
+    <section className="cc-journey cc-strip" aria-label={t(locale, 'كيف يعمل الدليل', 'How the guide works')}>
+      <div className="cc-strip-window">
+        <div className="cc-strip-track">
+          <ol>{items}</ol>
+          <ol aria-hidden="true">{items}</ol>
+        </div>
+      </div>
+      <label className="cc-strip-toggle">
+        <input type="checkbox" className="cc-sr" aria-label={t(locale, 'إيقاف حركة الخطوات مؤقتًا', 'Pause steps animation')} />
+        <Pause size={16} aria-hidden="true" />
+        <Play size={16} aria-hidden="true" />
+      </label>
     </section>
   );
 }

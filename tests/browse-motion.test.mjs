@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {poseAt} from '../public/cc-scene-17.mjs';
+import {applyBrowse17} from '../ops/silk-19/adapt-browse.mjs';
+const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
+
+test('Both locales include the initial menu, current styles and journey controls',()=>{
+  for(const l of ['(default)','[locale]']){
+    const src=read('app/'+l+'/layout.tsx');
+    for (const asset of ['header-17.css','interface-17.css','interface-17.mjs','strip-17.css'])
+      assert.ok(src.includes('/cc-'+asset));
+  }
+  for(const name of ['Discovery','PageNavigation']){
+    const src=read('components/'+name+'.tsx');
+    assert.doesNotMatch(src,/cc-mobile-notifications|<Bell\b/);
+    assert.match(src,/className="ccu-trigger" popoverTarget=/);
+  }
+  assert.match(read('components/home/HomeSections.tsx'),/<ol aria-hidden="true">/);
+  assert.match(read('public/cc-strip-17.css'),/prefers-reduced-motion: reduce/);
+  assert.match(read('public/cc-strip-17.css'),/animation-play-state: paused/);
+  assert.doesNotMatch(read('app/storefront.css'),/var\(--cc-interactive-\w+,\s*revert-layer/);
+  assert.throws(()=>applyBrowse17(new Map(),{}),/Unexpected v16/);
+});
+
+test('People walk together on a 30 degree ground plane with a straight supporting knee',()=>{
+  assert.deepEqual(poseAt(0),poseAt(720));
+  const steps=[0,0,0];
+  let flat=0;
+  for(let i=0;i<360;++i) {
+    const now=poseAt(i/2),next=poseAt((i+1)/2);
+    for(const [j,p] of now.entries()){
+      assert.equal(p.origin,648+170*j);
+      for(const [k,l] of p.legs.entries()){
+        const after=next[j].legs[k];
+        if(after.q<l.q)steps[j]++;
+        assert.ok(l.clearance>=-1e-6);
+        if(l.q<.425)assert.ok(l.bend<1e-6);
+        if(l.q<.59)assert.ok(Math.abs(l.clearance)<1e-6);
+        if(l.q>.09&&after.q<.40&&after.q>l.q) {
+          const dx=(after.ax-818)/after.scale-(l.ax-818)/l.scale;
+          assert.ok(Math.abs(dx-1980/360*Math.cos(Math.PI/6))<1e-6);
+          assert.ok(Math.abs(after.z-l.z+1980/360*.5)<1e-6);
+          ++flat;
+        }
+      }
+    }
+  }
+  assert.deepEqual(steps,[10,12,10]);
+  assert.ok(flat>600);
+});

@@ -25,7 +25,7 @@
     }
   ],
   "annotations": {
-    "workers/message": "Keep filter colors consistent for narrow mouse and touch layouts | v16.1",
-    "workers/tag": "cc-filter-16-1"
+    "workers/message": "Compact header, source menu, category cards, tap colors, steps and family walk | v17",
+    "workers/tag": "cc-browse-17"
   }
 }

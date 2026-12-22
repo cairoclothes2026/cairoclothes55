@@ -50,10 +50,15 @@ html body :is(.cc-home .cc-mobile-tabbar,.persistent-dock)>:is(a,button):is([ari
   background: var(--orange) !important;
   color: var(--green) !important;
 }
-html body :is(.cc-home .cc-mobile-tabbar,.persistent-dock)>:is(a,button):is(:hover,:focus-visible) {
+html body :is(.cc-home .cc-mobile-tabbar,.persistent-dock)>:is(a,button):focus-visible {
   border-color: currentColor !important;
   outline-offset: -3px;
   outline-color: currentColor;
+}
+@media (hover: hover) and (pointer: fine) {
+  html body :is(.cc-home .cc-mobile-tabbar,.persistent-dock)>:is(a,button):hover {
+    border-color: currentColor !important;
+  }
 }
 html body .cc-legal-site-footer :is(h2,p,nav,a) {
   color: var(--paper);
@@ -857,29 +862,38 @@ html body .cc-home .cc-mobile-tabbar,html body .persistent-dock {
 /* Layered interaction states win over the individual component themes. */
 @layer ccInteractive {
   html body :is(a[href],button,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[role="option"],summary,select,input:is([type="button"],[type="submit"],[type="reset"],[type="image"]),label[for]:has(+input[type=checkbox]),label:has(input:is([type=radio],[type=checkbox])),[tabindex="0"][onclick]):not(:disabled,[disabled],[aria-disabled="true"],[inert],[inert] *) {
-    @media (hover: hover), (any-hover: hover) {
+    /* Touch browsers can keep :hover matched after the finger leaves. */
+    @media (hover: hover) and (pointer: fine) {
       &:hover {
-        --cc-interactive-surface: var(--stone);
-        --cc-interactive-ink: var(--green);
+        color: var(--cc-interactive-ink, var(--green)) !important;
+        background-color: var(--cc-interactive-surface, var(--stone)) !important;
+        border-color: var(--cc-interactive-ink, var(--green)) !important;
+        text-decoration-color: var(--cc-interactive-ink, var(--green)) !important;
+        & :where(svg:not(.account-type-choices svg),b,small,span,strong,h2,h3,p):not(.cc-discount-ribbon,.cc-wordmark,.brand-signature-art,.brand-signature,.wordmark-player,.cc-category-panorama) {
+          color: var(--cc-interactive-ink, var(--green)) !important;
+        }
+        & :is(.cc-nav-short,.cc-nav-full,.cc-store-name,.cc-category-title,.cc-card-info,.cc-card-body,.cc-category-panorama+span) {
+          background-color: var(--cc-interactive-surface, var(--stone)) !important;
+        }
+        &:has(img, picture, .cc-category-panorama) {
+          outline: 3px solid var(--cc-interactive-surface, var(--stone)) !important;
+          outline-offset: -3px !important;
+        }
       }
     }
     &:active, &:focus-visible {
-      --cc-interactive-surface: var(--stone);
-      --cc-interactive-ink: var(--green);
-    }
-    &:hover, &:active, &:focus-visible {
-      color: var(--cc-interactive-ink, revert-layer) !important;
-      background-color: var(--cc-interactive-surface, revert-layer) !important;
-      border-color: var(--cc-interactive-ink, revert-layer) !important;
-      text-decoration-color: var(--cc-interactive-ink, revert-layer) !important;
+      color: var(--cc-interactive-ink, var(--green)) !important;
+      background-color: var(--cc-interactive-surface, var(--stone)) !important;
+      border-color: var(--cc-interactive-ink, var(--green)) !important;
+      text-decoration-color: var(--cc-interactive-ink, var(--green)) !important;
       & :where(svg:not(.account-type-choices svg),b,small,span,strong,h2,h3,p):not(.cc-discount-ribbon,.cc-wordmark,.brand-signature-art,.brand-signature,.wordmark-player,.cc-category-panorama) {
-        color: var(--cc-interactive-ink, revert-layer) !important;
+        color: var(--cc-interactive-ink, var(--green)) !important;
       }
       & :is(.cc-nav-short,.cc-nav-full,.cc-store-name,.cc-category-title,.cc-card-info,.cc-card-body,.cc-category-panorama+span) {
-        background-color: var(--cc-interactive-surface, revert-layer) !important;
+        background-color: var(--cc-interactive-surface, var(--stone)) !important;
       }
       &:has(img, picture, .cc-category-panorama) {
-        outline: 3px solid var(--cc-interactive-surface, transparent) !important;
+        outline: 3px solid var(--cc-interactive-surface, var(--stone)) !important;
         outline-offset: -3px !important;
       }
     }
@@ -889,10 +903,17 @@ html body .cc-home .cc-mobile-tabbar,html body .persistent-dock {
       box-shadow: 0 0 0 3px var(--cream) !important;
     }
   }
-  html body :is(input[type=checkbox],input[type=radio],input[type=range]):enabled:is(:hover,:active,:focus-visible) {
+  html body :is(input[type=checkbox],input[type=radio],input[type=range]):enabled:is(:active,:focus-visible) {
     accent-color: var(--stone);
     outline: 2px solid var(--green);
     outline-offset: 2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    html body :is(input[type=checkbox],input[type=radio],input[type=range]):enabled:hover {
+      accent-color: var(--stone);
+      outline: 2px solid var(--green);
+      outline-offset: 2px;
+    }
   }
 }
 .cc-missing {
