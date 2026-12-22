@@ -17,7 +17,7 @@ for (const [name,oldServer,oldClient,marker] of components17) {
     const production=get(prev,i?oldClient:oldServer);
     const file=rebase17(get(dir,hits[0]),production,!!i);
     if(name==='Discovery'){
-      assert.ok(file.includes('ccu-trigger')&&file.includes('cc-strip-row'));
+      assert.ok(file.includes('ccu-trigger')&&file.includes('cc-mobile-categories')&&!file.includes('cc-strip-row'));
       if(i)assert.ok(file.includes('9e2bee8d70ed')&&file.includes(client17['DHdL7cBl.js']));
     }
     if(i)assets[client17[oldClient]]=file;

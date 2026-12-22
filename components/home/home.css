@@ -1191,7 +1191,6 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   }
   .cc-home-first-screen > .cc-hero .cc-hero-lead,
   .cc-home-first-screen > .cc-hero .cc-hero-actions { display: none; }
-  .cc-home-first-screen > .cc-journey { display: none; }
 
   .cc-mobile-categories {
     display: grid;

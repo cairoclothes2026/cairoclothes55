@@ -3,7 +3,7 @@
 // old browser tabs and their original module graph intact.
 export const priorBrowseVersion = '032391d2-2566-40d9-85ff-646e823bc7f9';
 export const components17 = [
-  ['Discovery','Discovery-fgruqcHk.js','DFwjvyFI.js','cc-strip-row'],
+  ['Discovery','Discovery-fgruqcHk.js','DFwjvyFI.js','cc-mobile-categories'],
   ['home','home-Dcvja-1a.js','DHdL7cBl.js','cc-strip-toggle'],
   ['PageNavigation','PageNavigation-McoUoCGB.js','BiJNbcgn.js','cc-site-tools'],
 ];

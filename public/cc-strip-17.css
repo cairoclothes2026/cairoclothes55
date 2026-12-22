@@ -1,14 +1,12 @@
-/* Reserve a full row after however many cards fit in the first phone row. */
-.cc-home .cc-strip-row { display: none; }
+/* Keep the same strip above search and filters, including on older base styles. */
 @media (max-width: 600px) {
-  .cc-home .cc-strip-row {
-    display: block;
-    min-width: 0;
-    grid-column: 1 / -1;
-    grid-row: 2;
-    margin-block: 6px;
+  .cc-home .cc-home-first-screen > .cc-strip {
+    display: flex;
+    width: 100%;
+    margin: 0;
+    border-radius: 0;
   }
-  .cc-strip-row .cc-strip { border-radius: 12px; }
+  .cc-home .cc-strip-window { flex: 1; min-width: 0; }
 }
 
 .cc-home .cc-strip {

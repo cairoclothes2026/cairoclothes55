@@ -8,7 +8,7 @@ const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 test('Both locales include the initial menu, current styles and journey controls',()=>{
   for(const l of ['(default)','[locale]']){
     const src=read('app/'+l+'/layout.tsx');
-    for (const asset of ['header-17.css','interface-17.css','interface-17.mjs','strip-17.css?v=2'])
+    for (const asset of ['header-17.css','interface-17.css','interface-17.mjs','strip-17.css?v=3'])
       assert.ok(src.includes('/cc-'+asset));
   }
   for(const name of ['Discovery','PageNavigation']){
@@ -34,6 +34,16 @@ test('The compact strip moves by one list width, left in Arabic and right in Eng
   assert.match(css,/animation:\s*cc-steps [\d.]+s linear infinite/);
   assert.match(css,/prefers-reduced-motion: reduce/);
   assert.match(css,/animation-play-state: paused/);
+});
+
+test('A single edge-to-edge strip stays above search and filters even with zero results',()=>{
+  const src=read('components/Discovery.tsx');
+  assert.equal(src.match(/<JourneyStrip\b/g)?.length,1);
+  assert.match(src,/cc-mobile-categories[\s\S]*<JourneyStrip[\s\S]*cc-mobile-search[\s\S]*id="cc-filters"/);
+  const css=read('public/cc-strip-17.css');
+  assert.doesNotMatch(src+css,/cc-strip-row/);
+  assert.doesNotMatch(read('components/home/home.css'),/\.cc-home-first-screen > \.cc-journey\s*\{\s*display:\s*none/);
+  assert.match(css,/\.cc-home-first-screen > \.cc-strip\s*\{[^}]*width:\s*100%;\s*margin:\s*0;\s*border-radius:\s*0;/);
 });
 
 test('Feet match the moving street during stance across all five cycles at 60 and 120 Hz',()=>{

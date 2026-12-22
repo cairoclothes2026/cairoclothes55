@@ -517,8 +517,6 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         </div>
       </div>
       <Hero locale={locale} />
-      <JourneyStrip locale={locale} />
-      </div>
 
       <section className="cc-mobile-categories" aria-label={t(locale, 'تصفّح حسب الفئة', 'Shop by category')}>
         {CATEGORY_IDS.map((id) => (
@@ -528,7 +526,8 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           </button>
         ))}
       </section>
-
+      <JourneyStrip locale={locale} />
+      </div>
 
       {showSearch && <form className="cc-mobile-search" role="search" onSubmit={(e) => { e.preventDefault(); void search.submit(); document.getElementById('discover')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}>
         <button type="submit" className="cc-submit-search" disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
@@ -715,7 +714,6 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                 </li>
               );
             })}
-            <li role="presentation" className="cc-strip-row"><JourneyStrip locale={locale} /></li>
           </ul>
         ) : catalog && !hasMore && (
           <div className="cc-empty">
@@ -724,7 +722,6 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
             <button type="button" className="cc-btn cc-btn-primary" onClick={resetFilters}>{t(locale, 'عرض كل القطع', 'Show everything')}</button>
           </div>
         )}
-        {!visible.length && <div className="cc-strip-row"><JourneyStrip locale={locale} /></div>}
         {catalogError && hasMore && (
           <p className="cc-data-message is-error" role="alert">
             {t(locale, 'تعذر تحميل بقية النتائج.', 'Could not load the remaining results.')}
