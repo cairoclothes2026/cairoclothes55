@@ -14,25 +14,25 @@
   overflow: hidden;
   padding: 0;
 }
-.cc-strip-toggle, .cc-strip-track > ol[aria-hidden] { display: none; }
+.cc-strip-track > ol[aria-hidden] { display: none; }
 .cc-strip .cc-journey-icon { width: 34px; height: 34px; border-radius: 8px; }
 .cc-strip .cc-journey-icon svg { width: 18px; height: 18px; }
 .cc-strip .cc-strip-track li div { gap: 0; line-height: 1.35; font-size: 13px; }
 .cc-strip .cc-strip-track li b { font-size: 15px; }
 
-/* Start one list-width away from the natural inline edge. Returning to
-   zero moves left in Arabic and right in English with a seamless loop. */
+/* Move from the natural leading edge to the duplicate list.
+   RTL travels right and LTR travels left without changing the item order. */
 @keyframes cc-steps {
-  from { transform: translateX(var(--steps-start)); }
-  to { transform: translateX(0); }
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--steps-end)); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .cc-strip {
-    --steps-start: -50%;
+    --steps-end: -50%;
     display: flex;
     align-items: center;
   }
-  .cc-home[lang="ar"] .cc-strip { --steps-start: 50%; }
+  .cc-home[lang="ar"] .cc-strip { --steps-end: 50%; }
   .cc-strip-window {
     min-width: 0;
     flex: 1;
@@ -61,20 +61,6 @@
     border: 0;
     border-inline-start: 1px solid rgb(255 252 242 / 14%);
   }
-  .cc-strip-toggle {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    margin-inline: 2px;
-    cursor: pointer;
-    border-radius: 50%;
-    color: var(--paper);
-  }
-  .cc-strip-toggle:has(:focus-visible) { outline: 2px solid var(--orange); outline-offset: -4px; }
-  .cc-strip-toggle input:checked + svg,
-  .cc-strip-toggle input:not(:checked) ~ svg:last-child { display: none; }
-  .cc-strip:has(input:checked) .cc-strip-track,
   .cc-strip-window:active .cc-strip-track { animation-play-state: paused; }
 }
 @media (hover: hover) and (pointer: fine) {

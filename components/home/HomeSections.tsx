@@ -1,5 +1,5 @@
 import { CompareScale } from '@/components/CompareScale';
-import { ArrowUpLeft, ArrowUpRight, CalendarCheck, MapPin, MessageCircle, Search, Footprints, Info, Pause, Play } from 'lucide-react';
+import { ArrowUpLeft, ArrowUpRight, CalendarCheck, MapPin, MessageCircle, Search, Footprints, Info } from 'lucide-react';
 import Image from 'next/image';
 import { BrandSignature } from '@/components/BrandSignature';
 import { homePath } from '@/lib/home-path';
@@ -85,11 +85,6 @@ export function JourneyStrip({ locale }: { locale: Locale }) {
           <ol aria-hidden="true">{items}</ol>
         </div>
       </div>
-      <label className="cc-strip-toggle">
-        <input type="checkbox" className="cc-sr" aria-label={t(locale, 'إيقاف حركة الخطوات مؤقتًا', 'Pause steps animation')} />
-        <Pause size={16} aria-hidden="true" />
-        <Play size={16} aria-hidden="true" />
-      </label>
     </section>
   );
 }

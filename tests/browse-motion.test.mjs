@@ -5,10 +5,10 @@ import {poseAt} from '../public/cc-scene-17.mjs';
 import {applyBrowse17} from '../ops/silk-19/adapt-browse.mjs';
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 
-test('Both locales include the initial menu, current styles and journey controls',()=>{
+test('Both locales include the initial menu, current styles and the journey strip',()=>{
   for(const l of ['(default)','[locale]']){
     const src=read('app/'+l+'/layout.tsx');
-    for (const asset of ['header-17.css','interface-17.css','interface-17.mjs','strip-17.css?v=3'])
+    for (const asset of ['header-17.css','interface-17.css','interface-17.mjs','strip-17.css?v=4'])
       assert.ok(src.includes('/cc-'+asset));
   }
   for(const name of ['Discovery','PageNavigation']){
@@ -24,16 +24,20 @@ test('Both locales include the initial menu, current styles and journey controls
   assert.throws(()=>applyBrowse17(new Map(),{}),/Unexpected v16/);
 });
 
-test('The compact strip moves by one list width, left in Arabic and right in English',()=>{
+test('The compact strip moves by one list width, right in Arabic and left in English',()=>{
   const css=read('public/cc-strip-17.css');
-  assert.match(css,/\.cc-strip\s*\{\s*--steps-start:\s*-50%/);
-  assert.match(css,/\.cc-home\[lang="ar"\] \.cc-strip\s*\{\s*--steps-start:\s*50%/);
+  assert.match(css,/\.cc-strip\s*\{\s*--steps-end:\s*-50%/);
+  assert.match(css,/\.cc-home\[lang="ar"\] \.cc-strip\s*\{\s*--steps-end:\s*50%/);
   const motion=css.split('@keyframes cc-steps')[1].split('@media')[0];
-  assert.match(motion,/from\s*\{\s*transform:\s*translateX\(var\(--steps-start\)\)/);
-  assert.match(motion,/to\s*\{\s*transform:\s*translateX\(0\)/);
+  assert.match(motion,/from\s*\{\s*transform:\s*translateX\(0\)/);
+  assert.match(motion,/to\s*\{\s*transform:\s*translateX\(var\(--steps-end\)\)/);
   assert.match(css,/animation:\s*cc-steps [\d.]+s linear infinite/);
   assert.match(css,/prefers-reduced-motion: reduce/);
   assert.match(css,/animation-play-state: paused/);
+  const sections=read('components/home/HomeSections.tsx');
+  const strip=sections.split('function JourneyStrip')[1].split('export function VisitSection')[0];
+  assert.doesNotMatch(strip+css,/cc-strip-toggle|Pause steps animation|<input|<button/);
+  assert.match(strip,/<ol>\{items\}<\/ol>\s*<ol aria-hidden="true">\{items\}<\/ol>/);
 });
 
 test('A single edge-to-edge strip stays above search and filters even with zero results',()=>{

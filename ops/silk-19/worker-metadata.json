@@ -25,7 +25,7 @@
     }
   ],
   "annotations": {
-    "workers/message": "Single full-width steps strip above filters | v17.4",
-    "workers/tag": "cc-strip-17-4"
+    "workers/message": "Move steps right in Arabic and left in English without a toggle | v17.5",
+    "workers/tag": "cc-strip-17-5"
   }
 }
