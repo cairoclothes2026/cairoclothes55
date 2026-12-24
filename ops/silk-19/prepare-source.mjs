@@ -26,6 +26,13 @@ modules[entry] = 'import app from "./'+main+'";\nconst files='+JSON.stringify(ch
   '"X-Content-Type-Options":"nosniff","Strict-Transport-Security":"max-age=31536000",'+
   '"Content-Security-Policy":"frame-ancestors \x27none\x27; base-uri \x27none\x27; object-src \x27none\x27",'+
   '"Cache-Control":"public, max-age=31536000, immutable"}})}return app.fetch(req,env,ctx)}};\n';
+// Existing ASSETS owns /_next/static/* even when a new hash is missing.
+// Route this build's browser files directly to our entry without rewriting
+// relative imports of the server-side modules in bundle/_next/.
+for (const key of ['vinext-client-assets.js','__vite_rsc_assets_manifest.js',entry]) {
+  assert.ok(modules[key].includes('_next/static/'));
+  modules[key]=modules[key].replaceAll('_next/static/','cc19/static/');
+}
 const destination=path.resolve(root,'prepared');
 fs.mkdirSync(destination,{recursive:true});
 const metadata = {...JSON.parse(read('ops/silk-19/worker-metadata.json')),main_module:entry};
