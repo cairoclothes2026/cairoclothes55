@@ -8,7 +8,7 @@ import { attributeKeys, emptyAttributes, type Attributes } from '@/lib/garment-a
 import { GarmentSelect } from '@/components/GarmentSelect';
 import { formatDate, formatNumber, salePrice } from '@/lib/number-format';
 import { getCurrentMapLocation } from '@/lib/browser-location';
-import { compressProductImage, productImageExtension } from '@/lib/product-image';
+import { compressProductImage } from '@/lib/product-image';
 import { countListingImages, storeImageLimit } from '@/lib/store-image-quota';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase';
 import { AuthProviderButtons } from '@/components/AuthProviderButtons';
@@ -59,6 +59,37 @@ const SIZE_OPTIONS = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL+'];
 
 function translate(locale: Locale, arabic: string, english: string) {
   return locale === 'ar' ? arabic : english;
+}
+
+function StoreApplicationStatus({ store, locale }: { store: StoreRow; locale: Locale }) {
+  const tx = (ar: string, en: string) => translate(locale, ar, en);
+  const name = locale === 'ar' ? store.name_ar || store.name_en : store.name_en || store.name_ar;
+  let heading, detail;
+  switch (store.status) {
+    case 'pending':
+      heading = tx('طلب المحل قيد المراجعة', 'Store application under review');
+      detail = tx('لن يظهر المحل للزوار قبل الموافقة على الطلب.', 'Your store will appear to visitors after approval.');
+      break;
+    case 'active':
+      heading = tx('تم اعتماد المحل', 'Store approved');
+      detail = tx('يمكنك الآن إضافة المنتجات وتحديثها.', 'You can now add and update products.');
+      break;
+    case 'rejected':
+      heading = tx('تم رفض طلب المحل', 'Store application rejected');
+      detail = tx('تواصل مع إدارة الموقع للاستفسار عن الطلب.', 'Contact site support about your application.');
+      break;
+    case 'paused':
+      heading = tx('المحل موقوف مؤقتًا', 'Store paused');
+      detail = tx('المحل مخفي عن الزوار. تواصل مع إدارة الموقع للمساعدة.', 'Your store is hidden from visitors. Contact site support for help.');
+      break;
+    default:
+      return null;
+  }
+  const state = store.status === 'active' ? ' is-success' : store.status === 'rejected' ? ' is-error' : '';
+  return <div className={'admin-state merchant-application-status' + state} role="status" aria-atomic="true">
+    <strong><bdi>{name}</bdi> · {heading}</strong>
+    <p>{detail}</p>
+  </div>;
 }
 
 function copyProduct(product: ProductRow): Draft {
@@ -130,6 +161,10 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const activeStores = useMemo(() => stores.filter((store) => store.status === 'active'), [stores]);
   const imageCount = countListingImages(products);
   const imageLimitReached = imageCount >= storeImageLimit;
+  const imageRequirements = tx(
+    'اختر صورة JPG أو PNG أو WebP بحجم أقصاه 20 ميجابايت قبل الضغط و5 ميجابايت بعده.',
+    'Choose a JPG, PNG, or WebP image up to 20 MB before compression and 5 MB after.',
+  );
   const imageLimitMessage = tx(
     `وصل المحل إلى حدّ الصور المسموح به (${storeImageLimit} صورة). يمكنك تعديل المنتجات واستبدال صورها الحالية.`,
     `This store has reached its ${storeImageLimit}-image limit. You can still edit products and replace existing images.`,
@@ -341,7 +376,6 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
     setBusy(true);
     setNotice(null);
     try {
-      if (imageFile && !productImageExtension(imageFile)) throw new Error('invalid_image');
       const uploadImage = imageFile ? await compressProductImage(imageFile) : null;
       const payload = {
         ...draft,
@@ -386,7 +420,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       const message = code === 'store_not_active'
         ? tx('يمكن إضافة المنتجات بعد اعتماد المحل.', 'Products can be added after the store is approved.')
         : code === 'invalid_image'
-          ? tx('اختر صورة JPG أو PNG أو WebP لا يتجاوز حجمها 5 ميجابايت.', 'Choose a JPG, PNG, or WebP image up to 5 MB.')
+          ? imageRequirements
           : code === 'image_upload_failed'
             ? tx('تعذر رفع الصورة. حاول مرة أخرى، وإذا استمر الخطأ تواصل مع دعم الموقع.', 'Could not upload the image. Try again or contact site support.')
             : code === 'authentication_required' || code === 'store_access_denied'
@@ -519,6 +553,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
 
         </header>
         <div className="dash-content">
+          {selectedStore && !loadError && <StoreApplicationStatus store={selectedStore} locale={locale} />}
           {dashboardView === 'preview' ? <section className="merchant-preview-section"><div className="eyebrow dark"><span/> {tx('معاينة للعرض فقط', 'READ-ONLY PREVIEW')}</div><h1>{selectedStore ? (ar ? selectedStore.name_ar : selectedStore.name_en) : tx('معاينة صفحة المحل', 'Store page preview')}</h1><p>{tx('هكذا ستظهر المنتجات للزوار في صفحة المحل.', 'This is how the products appear to visitors on your store page.')}</p>{!products.length ? <p className="admin-state">{tx('لا توجد منتجات لعرضها بعد.', 'No products to preview yet.')}</p> : <div className="merchant-preview-grid">{products.map((product) => { const discount = Number(product.discount_percent ?? 0); const price = Number(product.price_egp); const image = product.images?.[0]; return <article className="merchant-preview-card" key={product.id}><div className="merchant-preview-photo">{image ? <div role="img" aria-label={ar ? product.name_ar : product.name_en} style={{ backgroundImage: `url("${image.replace(/["\\]/g, "")}")` }} /> : <ImagePlus size={24}/>} {discount > 0 && <span data-high-discount={discount > 30 || undefined}>{ar ? `خصم ${formatNumber(discount, locale)}٪` : `${formatNumber(discount, locale)}% OFF`}</span>}</div><div className="merchant-preview-info"><small>{tx(product.category === 'men' ? 'رجال' : product.category === 'women' ? 'نساء' : 'أطفال', product.category === 'men' ? 'Men' : product.category === 'women' ? 'Women' : 'Kids')}</small><h2>{ar ? product.name_ar : product.name_en}</h2><div className="merchant-preview-price">{discount > 0 ? <><del>{formatNumber(price, locale)} {tx('جنيه', 'EGP')}</del><b>{formatNumber(salePrice(price, discount), locale)} {tx('جنيه', 'EGP')}</b></> : <b>{formatNumber(price, locale)} {tx('جنيه', 'EGP')}</b>}</div>{product.sizes?.length > 0 && <div className="merchant-preview-sizes">{product.sizes.map((size) => <span key={size}>{size}</span>)}</div>}<span className={product.available ? 'merchant-availability' : 'merchant-availability off'}>{product.available ? tx('متاح', 'Available') : tx('غير متاح', 'Unavailable')}</span></div></article>; })}</div>}</section> : <>
           <div className="dash-title-row"><div><h1>{dashboardView === 'details' ? tx('بيانات المحل', 'Store details') : tx('إدارة المنتجات', 'Manage products')}</h1>{dashboardView === 'manage' && <p>{tx('أضف القطع المتاحة في محلك أو حدّث أسعارها ومقاساتها.', 'Add the pieces available in your store or update their prices and sizes.')}</p>}</div>
             {dashboardView === 'details' && <button className="outline-btn" type="button" onClick={() => { setNotice(null); setAccountSettingsOpen(true); }}><Settings size={16}/>{tx('تغيير كلمة مرور الحساب', 'Change account password')}</button>}
@@ -551,9 +586,6 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
               ))}
             />}
             </>}
-            {selectedStore?.status === 'pending' && <div className="admin-state">{tx('المحل قيد المراجعة. يمكنك إدارة المنتجات بعد اعتماده، ولن تظهر المنتجات للعامة قبل اعتماد المحل.', 'The store is under review. You can manage products after approval; products stay hidden until the store is approved.')}</div>}
-            {selectedStore?.status === 'paused' && <div className="admin-state">{tx('المحل موقوف ومخفي من الموقع حاليًا. تواصل مع مدير المنصة إذا كنت تعتقد أن هذا خطأ.', 'This store is paused and currently hidden from the site. Contact the platform administrator if you think this is a mistake.')}</div>}
-            {selectedStore?.status === 'rejected' && <div className="admin-state is-error">{tx('تم رفض طلب المحل. تواصل مع مدير المنصة للمساعدة.', 'This store application was rejected. Contact the platform administrator for help.')}</div>}
             {dashboardView === 'manage' && selectedStore?.status === 'active' && <section className="admin-panel merchant-products-panel">
               <div className="panel-heading"><div><h2>{ar ? selectedStore.name_ar : selectedStore.name_en}</h2>
                 {!loadingProducts && !loadError && <p role="status">{tx(
@@ -587,10 +619,14 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         <button type="button" className="modal-close" aria-label={tx('إغلاق', 'Close')} onClick={() => setShowForm(false)}>×</button>
         <div className="eyebrow dark"><span/> {tx('إدارة قائمة المحل', 'MANAGE STORE LISTINGS')}</div>
         <h2>{editingId ? tx('تعديل المنتج', 'Edit product') : tx('إضافة منتج جديد', 'Add a new product')}</h2>
-        <label>{tx('صورة المنتج', 'Product image')}<input type="file" required={!draft.image_url.trim()} accept="image/jpeg,image/png,image/webp" onChange={(event) => setImageFile(event.target.files?.[0] ?? null)}/><small>{imageFile ? imageFile.name : draft.image_url ? tx('اختر صورة جديدة لاستبدال الصورة الحالية.', 'Choose a new image to replace the current one.') : tx('JPG أو PNG أو WebP · حتى 5 ميجابايت', 'JPG, PNG, or WebP · up to 5 MB')}</small></label>
+        <label>{tx('صورة المنتج', 'Product image')}
+          <input type="file" required={!draft.image_url.trim()} accept="image/jpeg,image/png,image/webp" onChange={(event) => setImageFile(event.target.files?.[0] ?? null)}/>
+          {imageFile ? <small>{imageFile.name}</small> : draft.image_url && <small>{tx('اختر صورة جديدة لاستبدال الصورة الحالية.', 'Choose a new image to replace the current one.')}</small>}
+          <small>{imageRequirements}</small>
+        </label>
         <label>{tx('اسم المنتج بالعربية', 'Product name in Arabic')}<input required maxLength={120} value={draft.name_ar} onChange={(event) => setDraft({ ...draft, name_ar: event.target.value })}/></label>
         <label>{tx('اسم المنتج بالإنجليزية', 'Product name in English')}<input required maxLength={120} value={draft.name_en} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })}/></label>
-        <div className="modal-fields"><label>{tx('السعر الأصلي بالجنيه', 'Original price in EGP')}<input type="number" min="0" max="10000000" step="0.01" required value={draft.price_egp} onChange={(event) => setDraft({ ...draft, price_egp: event.target.value })}/></label><label>{tx('نسبة الخصم ٪ (اختياري)', 'Discount percent (optional)')}<input type="number" min="0" max="100" step="0.01" value={draft.discount_percent} onChange={(event) => setDraft({ ...draft, discount_percent: event.target.value })}/><small>{tx('يُقرّب سعر البيع بعد الخصم إلى أقرب 50 جنيهًا. أقل سعر موجب 50 جنيهًا.', 'Sale prices are rounded to the nearest 50 EGP after discount. The minimum positive price is 50 EGP.')}</small></label></div>
+        <div className="modal-fields"><label>{tx('السعر الأصلي بالجنيه', 'Original price in EGP')}<input type="number" min="0" max="10000000" step="0.01" required value={draft.price_egp} onChange={(event) => setDraft({ ...draft, price_egp: event.target.value })}/></label><label>{tx('نسبة الخصم ٪ (اختياري)', 'Discount percent (optional)')}<input type="number" min="0" max="100" step="0.01" value={draft.discount_percent} onChange={(event) => setDraft({ ...draft, discount_percent: event.target.value })}/><small>{tx('يُقرّب سعر البيع بعد الخصم إلى أقرب 10 جنيهات. أقل سعر موجب 10 جنيهات.', 'Sale prices are rounded to the nearest 10 EGP after discount. The minimum positive price is 10 EGP.')}</small></label></div>
         <label>{tx('الفئة', 'Category')}<select value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value as Draft['category'] })}><option value="men">{tx('رجال', 'Men')}</option><option value="women">{tx('نساء', 'Women')}</option><option value="kids">{tx('أطفال', 'Kids')}</option></select></label>
         <fieldset className="merchant-size-picker">
           <legend>{tx('المقاسات المتاحة', 'Available sizes')}</legend>

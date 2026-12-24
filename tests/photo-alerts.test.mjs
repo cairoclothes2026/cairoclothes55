@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import test from 'node:test';
+import consumer from '../ops/silk-19/consumer.js';
+
+// Exercise the route, admin-session check and deployment wrapper together.
+// Only the session client, application dispatcher and bindings are fixtures.
+const wrapper = new URL('../ops/silk-19/cc-release.js', import.meta.url).href;
+const fixture = source => ({url:'data:text/javascript,' + encodeURIComponent(source), shortCircuit:true});
+const hooks = registerHooks({
+  resolve(name, context, next) {
+    if (name === '@/lib/supabase-server') return fixture(
+      'export const createSupabaseServerClient = () => globalThis.alertTestDb'
+    );
+    if (name === '@/lib/admin-session') return next(new URL('../lib/admin-session.ts', import.meta.url).href, context);
+    if (context.parentURL === wrapper && name === './silk-assets.js') return fixture('export default {}');
+    if (context.parentURL === wrapper && name === './index.js') return fixture(
+      'export default {fetch: (request,env) => env.handler(request)}'
+    );
+    return next(name === 'next/server' ? 'next/server.js' : name, context);
+  },
+});
+const { GET } = await import('../app/api/admin/photo-alerts/route.ts');
+const { default: worker } = await import(wrapper);
+hooks.deregister();
+test.afterEach(() => { delete globalThis.alertTestDb; });
+
+const path = '/api/admin/photo-alerts';
+const marker = 'x-cc-photo-alerts';
+const id = '01000000-0000-4000-8000-000000000001';
+const otherId = '01000000-0000-4000-8000-000000000002';
+const request = (route = path, method = 'GET') => new Request('https://site.invalid' + route, {
+  method, headers: {[marker]:'allowed'},
+});
+const check = (response, status) => {
+  assert.equal(response.status, status);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  assert.equal(response.headers.has(marker), false);
+};
+
+test('a request header never replaces a signed-in user and affirmative admin RPC', async () => {
+  let reads = 0;
+  for (const [user, error, role, status] of [
+    [null, null, true, 401], [{}, 'auth failed', true, 401],
+    [{}, null, false, 403], [{}, null, 'true', 403], [{}, null, 'throw', 503],
+  ]) {
+    let checks = 0;
+    globalThis.alertTestDb = {
+      auth: {getUser: async () => ({data:{user}, error})},
+      async rpc() { checks++; if (role === 'throw') throw Error('unavailable'); return {data:role}; },
+    };
+    const response = await worker.fetch(request(), {
+      handler:GET, PHOTO_ALERTS:{list(){ reads++; return {keys:[]}; }},
+    });
+    check(response,status);
+    assert.equal(checks, status === 401 ? 0 : 1);
+    assert.equal(reads,0);
+  }
+});
+
+test('admin reads one bounded list, keeps session headers and returns only valid IDs and times', async () => {
+  const calls = [];
+  globalThis.alertTestDb = {
+    auth: {getUser:async () => ({data:{user:{id:'admin'}}})},
+    async rpc(name) { calls.push(name); return {data:true}; },
+  };
+  const first = new Date(Date.now()-10000).toISOString(), second = new Date().toISOString();
+  const env = {
+    async handler(req) {
+      const res = await GET();
+      calls.push(req.headers.has(marker), res.headers.get(marker));
+      res.headers.set('set-cookie','test=refreshed');
+      res.headers.set('etag','"obsolete"');
+      res.headers.set('content-length','13');
+      return res;
+    },
+    PHOTO_ALERTS:{async list(options) {
+      calls.push(options);
+      return {keys:[
+        {name:id,metadata:{failedAt:first,extra:'must not render'}},
+        {name:'invalid',metadata:{failedAt:first}}, {name:otherId},
+        {name:id,metadata:{failedAt:'yesterday'}}, {name:otherId,metadata:{failedAt:second}},
+      ]};
+    }},
+  };
+  const response = await worker.fetch(request(),env);
+  check(response,200);
+  assert.deepEqual(calls,['is_platform_admin',false,'allowed',{limit:100}]);
+  assert.equal(response.headers.get('set-cookie'),'test=refreshed');
+  assert.equal(response.headers.has('content-length'),false);
+  assert.equal(response.headers.has('etag'),false);
+  assert.deepEqual(await response.json(),{alerts:[
+    {productId:otherId,failedAt:second},{productId:id,failedAt:first},
+  ]});
+  env.PHOTO_ALERTS.list = () => { throw Error('storage details'); };
+  const failed = await worker.fetch(request(),env);
+  check(failed,503);
+  assert.deepEqual(await failed.json(),{error:'service_unavailable'});
+});
+
+test('only the exact GET and an authorized 200 response can trigger a KV read', async () => {
+  let reads = 0;
+  for (const [route,method,status,signal] of [
+    [path,'GET',200,''], [path,'GET',200,'other'], [path,'GET',403,'allowed'],
+    [path,'HEAD',200,'allowed'],[path,'POST',200,'allowed'],[path+'/extra','GET',200,'allowed'],
+  ]) {
+    const response = await worker.fetch(request(route,method), {
+      handler:() => new Response(null,{status,headers:{[marker]:signal}}),
+      PHOTO_ALERTS:{list(){reads++;return {keys:[]};}},
+    });
+    check(response,status);
+  }
+  assert.equal(reads,0);
+});
+
+function verifyWrite(writes) {
+  assert.equal(writes.length,1);
+  const [key, value, options] = writes[0];
+  const failedAt = new Date(options.metadata.failedAt).toISOString();
+  assert(Math.abs(Date.now()-Date.parse(failedAt))<30000);
+  assert.deepEqual([key,value,options],[id,'1',{expirationTtl:604800,metadata:{failedAt}}]);
+}
+
+test('producer records only failed sends for eligible published photos and never changes the save result', async () => {
+  const writes = [], sends = [];
+  const product = {id,images:['private fixture']};
+  for (const [data,fail] of [[product,true],[product,false],[{...product,available:false},true],
+    [{id,images:[]},true],[{...product,id:'bad'},true]]) {
+    const tasks = [];
+    const response = await worker.fetch(request('/api/merchant/products','POST'),{
+      handler:()=>Response.json({product:data},{status:201}),
+      PHOTO_JOBS:{send(payload){ sends.push(payload); if(fail)throw Error('send failed'); }},
+      PHOTO_ALERTS:{put(...args){ writes.push(args); throw Error('KV offline'); }},
+    },{waitUntil:task=>tasks.push(task)});
+    assert.equal(response.status,201);
+    assert.deepEqual(await response.json(),{product:data});
+    await Promise.all(tasks);
+  }
+  assert.deepEqual(sends,[{id},{id}]);
+  verifyWrite(writes);
+});
+
+test('only exhausted delivery failures are recorded, after retry, even when KV is unavailable', async t => {
+  t.mock.method(console,'error',()=>{});
+  const writes = [], events = [];
+  const message = (attempts,productId=id) => ({attempts,body:{id:productId},ack(){events.push('ack');},retry(){events.push('retry');}});
+  await consumer.queue({messages:[message(1),message(3),message(4),message(4,'bad')]},{
+    STOREFRONT:{fetch(){throw Error('offline');}},
+    PHOTO_ALERTS:{put(...args){events.push('put'); writes.push(args); throw Error('KV unavailable');}},
+  });
+  assert.deepEqual(events,['retry','retry','retry','put','ack']);
+  verifyWrite(writes);
+});

@@ -205,14 +205,8 @@ a {
   color: var(--green);
   font-weight: 800;
 }
-/* Keep the apparel photography intact and tint just the two inks of the static signature. */
+/* The footer uses the two inks of the static signature. */
 .brand-signature-art > .brand-signature-image { filter: url("#cc-light-ink"); }
-.wordmark-player { position: relative; display: block; }
-.wordmark-player canvas { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
-@media (prefers-reduced-motion: no-preference) {
-  .wordmark-player[data-motion="playing"] canvas { visibility: visible; }
-  .wordmark-player[data-motion="playing"] .brand-signature-image { visibility: hidden; }
-}
 .brand-signature .brand-signature-caption {
   display: block;
   max-inline-size: 100%;

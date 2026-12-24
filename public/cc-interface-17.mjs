@@ -4,7 +4,7 @@ const phone = matchMedia('(max-width: 600px)');
 let nav, auth, price;
 const loadNav = () => {
   if (phone.matches && !nav) {
-    nav = import('/cc-nav-17.mjs?v=3').then(module => module.initNav())
+    nav = import('/cc-nav-17.mjs?v=4').then(module => module.initNav())
       .catch(() => {nav = null});
   }
 };
@@ -14,7 +14,7 @@ function hydrateTools() {
       .catch(() => {auth = null});
   }
   if (!price && document.querySelector('.merchant-products-page')) {
-    price = import('/cc-price-13.mjs').then(module => module.initPrice())
+    price = import('/cc-price-19.mjs').then(module => module.initPrice())
       .catch(() => {price = null});
   }
 }

@@ -831,7 +831,13 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           )}
           <div className="cc-compare-bar">
             {compare.length === MAX_COMPARE && <small role="status">{t(locale, 'لاستبدال قطعة، احذفها من المقارنة أولًا.', 'Remove a piece to replace it.')}</small>}
-            <p className="cc-compare-title"><CompareScale size={17} /><b>{t(locale, 'المقارنة', 'Compare')}</b><span>{nf.format(compare.length)}/{nf.format(MAX_COMPARE)}</span></p>
+            <p className="cc-compare-title">
+              <CompareScale size={17} />
+              <b>{t(locale, 'المقارنة', 'Compare')}</b>
+              <span className="cc-compare-count" aria-live="polite" aria-atomic="true">
+                {nf.format(compare.length)}{t(locale, ' من ', ' of ')}{nf.format(MAX_COMPARE)}
+              </span>
+            </p>
             <ul>
               {compare.map((id) => {
                 const p = productById(id);

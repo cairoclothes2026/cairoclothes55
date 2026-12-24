@@ -23,7 +23,7 @@ html body .persistent-brand>a,html body .cc-header .cc-brand,html body .cc-mobil
   box-sizing: border-box;
   max-width: 100%;
 }
-html body :is(.persistent-brand,.cc-header,.cc-mobile-brand) a:has(.wordmark-player):hover {
+html body :is(.persistent-brand,.cc-header,.cc-mobile-brand) a:has(.cc-header-ink):hover {
   opacity: .9;
 }
 html body .cc-header .cc-nav :is(a,button):not(.cc-dashboard-link):not(.cc-btn-primary):not(.cc-signup-attention) {
@@ -869,7 +869,7 @@ html body .cc-home .cc-mobile-tabbar,html body .persistent-dock {
         background-color: var(--cc-interactive-surface, var(--stone)) !important;
         border-color: var(--cc-interactive-ink, var(--green)) !important;
         text-decoration-color: var(--cc-interactive-ink, var(--green)) !important;
-        & :where(svg:not(.account-type-choices svg),b,small,span,strong,h2,h3,p):not(.cc-discount-ribbon,.cc-wordmark,.brand-signature-art,.brand-signature,.wordmark-player,.cc-category-panorama) {
+        & :where(svg:not(.account-type-choices svg),b,small,span,strong,h2,h3,p):not(.cc-discount-ribbon,.cc-wordmark,.brand-signature-art,.brand-signature,.cc-category-panorama) {
           color: var(--cc-interactive-ink, var(--green)) !important;
         }
         & :is(.cc-nav-short,.cc-nav-full,.cc-store-name,.cc-category-title,.cc-card-info,.cc-card-body,.cc-category-panorama+span) {
@@ -886,7 +886,7 @@ html body .cc-home .cc-mobile-tabbar,html body .persistent-dock {
       background-color: var(--cc-interactive-surface, var(--stone)) !important;
       border-color: var(--cc-interactive-ink, var(--green)) !important;
       text-decoration-color: var(--cc-interactive-ink, var(--green)) !important;
-      & :where(svg:not(.account-type-choices svg),b,small,span,strong,h2,h3,p):not(.cc-discount-ribbon,.cc-wordmark,.brand-signature-art,.brand-signature,.wordmark-player,.cc-category-panorama) {
+      & :where(svg:not(.account-type-choices svg),b,small,span,strong,h2,h3,p):not(.cc-discount-ribbon,.cc-wordmark,.brand-signature-art,.brand-signature,.cc-category-panorama) {
         color: var(--cc-interactive-ink, var(--green)) !important;
       }
       & :is(.cc-nav-short,.cc-nav-full,.cc-store-name,.cc-category-title,.cc-card-info,.cc-card-body,.cc-category-panorama+span) {

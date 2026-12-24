@@ -1,4 +1,14 @@
-/* One continuously translated field, independent of the original artwork. */
+/* A single responsive mark, with its transparent right margin cropped.
+   Retain the same image in browsers without :has() support. */
+html body img.cc-header-ink {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1182 / 288;
+  object-fit: cover;
+  object-position: left center;
+  filter: url("#cc-light-ink") drop-shadow(0 0 0 #252422) drop-shadow(0 0 0 #252422);
+}
 /* The server supplies a working popover before the mobile drawer loads.
    On desktop the existing language link and bottom More menu stay in place. */
 @media (min-width: 601px), (width > 600px) {
@@ -25,26 +35,22 @@
     margin-top: 0;
   }
 }
-@supports selector(:has(> .wordmark-player)) {
-  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player) {
+@supports selector(:has(> .cc-header-ink)) {
+  html body :is(.brand-signature-art,.persistent-brand>a):has(> .cc-header-ink) {
     --cc-ink-url: url("/cairo-signature-cream.webp");
     display: grid !important;
     grid-template-columns: minmax(0,1fr);
     place-items: center;
     gap: 0;
   }
-  html body :is(.brand-signature-art,.persistent-brand>a) > .wordmark-player {
-    display: none !important;
-  }
-  html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand) a:has(.wordmark-player) {
+  html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand) a:has(.cc-header-ink) {
     opacity: 1 !important;
     transform: none !important;
     translate: none !important;
     transition: none !important;
   }
-  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::before,
-  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::after {
-    content: "";
+  html body :is(.brand-signature-art,.persistent-brand>a):has(> .cc-header-ink)::before,
+  html body :is(.brand-signature-art,.persistent-brand>a) > img.cc-header-ink {
     display: block;
     grid-area: 1 / 1;
     width: 71.5%;
@@ -53,14 +59,15 @@
   /* Keep the original 1200 x 304 layout height. The central 71.5% is ink.
      Only the silhouette, including its antialiased rim, has a dark backing.
      No rectangular patch, moving mask or filter on the surrounding bar. */
-  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::before {
+  html body :is(.brand-signature-art,.persistent-brand>a):has(> .cc-header-ink)::before {
+    content: "";
     box-sizing: border-box;
     width: 100%;
     aspect-ratio: 1200 / 304;
     padding-inline: 14.25%;
   }
   @supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
-    html body :is(.cc-home .cc-header .brand-signature-art,.cc-home .cc-mobile-brand .brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::before {
+    html body :is(.cc-home .cc-header .brand-signature-art,.cc-home .cc-mobile-brand .brand-signature-art,.persistent-brand>a):has(> .cc-header-ink)::before {
       --cc-four: var(--cc-ink-url),var(--cc-ink-url),var(--cc-ink-url),var(--cc-ink-url);
       --cc-outline: var(--cc-ink-url),var(--cc-four),var(--cc-four),var(--cc-four),var(--cc-four);
       --cc-rim: 0 50%, -1.25px 50%, 1.25px 50%, 0 calc(50% - 1.25px), 0 calc(50% + 1.25px),
@@ -84,16 +91,11 @@
       mask-position: var(--cc-rim);
     }
   }
-  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::after {
-    aspect-ratio: 1182 / 288;
-    background: var(--cc-ink-url) left center / 143.40101523% 100% no-repeat;
-    filter: url("#cc-light-ink") drop-shadow(0 0 0 #252422) drop-shadow(0 0 0 #252422);
-  }
 
-  html body :is(.persistent-brand,.cc-home .cc-mobile-brand):has(.wordmark-player) {
+  html body :is(.persistent-brand,.cc-home .cc-mobile-brand):has(.cc-header-ink) {
     position: relative;
   }
-  html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player) {
+  html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.cc-header-ink) {
     --cc-field-period: 132px;
     --cc-field-strength: .68;
     isolation: isolate;
@@ -102,7 +104,7 @@
     overflow-y: visible;
   }
   @media (max-width: 860px) {
-    html body .cc-home .cc-mobile-brand:has(.wordmark-player) {
+    html body .cc-home .cc-mobile-brand:has(.cc-header-ink) {
       padding-block: clamp(2px,calc(18px - 3.8vw),8px);
       justify-content: center;
     }
@@ -110,18 +112,18 @@
   @media (max-width: 600px) {
     /* Keep the painted wordmark at its full width. Reduce only the transparent
        backing and vertical padding, leaving 60px for the fixed toolbar. */
-    html body :is(.cc-mobile-brand .brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::before {
+    html body :is(.cc-mobile-brand .brand-signature-art,.persistent-brand>a):has(> .cc-header-ink)::before {
       aspect-ratio: 5 / 1;
     }
-    html body .cc-home .cc-mobile-brand:has(.wordmark-player) {
+    html body .cc-home .cc-mobile-brand:has(.cc-header-ink) {
       min-height: 80px;
       padding-block: 2px;
     }
-    html body .persistent-brand:has(.cc-site-tools):has(.wordmark-player) {
+    html body .persistent-brand:has(.cc-site-tools):has(.cc-header-ink) {
       min-height: 140px;
       padding-block: 62px 2px;
     }
-    html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player) {
+    html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.cc-header-ink) {
       --cc-field-period: 88px;
     }
     /* The upper controls stay fixed. Keep the bottom orange brand border. */
@@ -148,7 +150,7 @@
     }
     /* A 50% shade fades across the join, under the controls and artwork. */
     html body :is(.cc-home .cc-mobile-toolbar,.persistent-brand .cc-site-tools,
-      .cc-home .cc-mobile-brand:has(.wordmark-player),.persistent-brand:has(.cc-site-tools):has(.wordmark-player))::after {
+      .cc-home .cc-mobile-brand:has(.cc-header-ink),.persistent-brand:has(.cc-site-tools):has(.cc-header-ink))::after {
       content: "";
       position: absolute;
       inset: 0;
@@ -161,7 +163,7 @@
         left var(--cc-slice-y) / 100% var(--cc-field-height) no-repeat;
     }
   }
-  html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player)::before,
+  html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.cc-header-ink)::before,
   html body :is(.cc-home .cc-mobile-toolbar,.persistent-brand .cc-site-tools)::before {
     content: "";
     position: absolute;
@@ -175,7 +177,7 @@
     /* The SVG gradient and the opacity transition share the same origin.
        A 47.06% mask over .68 opacity gives the original .32 at the top. */
     html body :is(.cc-home .cc-mobile-toolbar,.persistent-brand .cc-site-tools,
-      .cc-home .cc-mobile-brand:has(.wordmark-player),.persistent-brand:has(.cc-site-tools):has(.wordmark-player))::before {
+      .cc-home .cc-mobile-brand:has(.cc-header-ink),.persistent-brand:has(.cc-site-tools):has(.cc-header-ink))::before {
       background-size: var(--cc-field-period) var(--cc-field-height);
       background-position: left var(--cc-slice-y);
       --cc-silk-fade: linear-gradient(to bottom,
@@ -192,7 +194,7 @@
     }
     /* Lower the contrast directly below desktop controls. The stripes
        still traverse the entire surface at a single constant velocity. */
-    html body :is(.persistent-brand,.cc-home .cc-header):has(.wordmark-player)::after {
+    html body :is(.persistent-brand,.cc-home .cc-header):has(.cc-header-ink)::after {
       content: "";
       position: absolute;
       inset: 0;
@@ -209,7 +211,7 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     @supports (overflow: clip) {
-      html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player)::before,
+      html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.cc-header-ink)::before,
       html body :is(.cc-home .cc-mobile-toolbar,.persistent-brand .cc-site-tools)::before {
         right: calc(-1 * var(--cc-field-period));
         animation: cc-field-left 8s linear infinite;

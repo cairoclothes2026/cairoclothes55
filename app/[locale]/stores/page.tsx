@@ -1,3 +1,4 @@
+import { initialGrid } from '@/lib/initial-grid';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
@@ -30,7 +31,7 @@ export default async function Stores({ params }: PageProps) {
   const { locale } = await params;
   if (locale !== 'ar' && locale !== 'en') notFound();
   await connection();
-  const catalog = await getPublicCatalog();
+  const catalog = initialGrid(await getPublicCatalog());
   return <StoreDirectory
     locale={locale}
     initialCatalog={catalog ? { ...catalog, products: [] } : null}

@@ -1,3 +1,4 @@
+import { initialGrid } from '@/lib/initial-grid';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
@@ -72,5 +73,5 @@ export default async function StorePage(props: PageProps) {
     ],
   } : null;
 
-  return <>{schema && <JsonLd data={schema} />}<StoreProfile locale={locale} slug={slug} initialCatalog={catalog} /></>;
+  return <>{schema && <JsonLd data={schema} />}<StoreProfile locale={locale} slug={slug} initialCatalog={initialGrid(catalog)} /></>;
 }

@@ -582,7 +582,7 @@ html body .cc-price-checked .cc-price-change {
       border-color: transparent !important;
     }
     html body .cc-home .cc-mobile-categories button.is-active:hover:not(:active,:focus-visible) {
-      outline: 2px solid var(--plum) !important;
+      outline: 2px solid var(--orange) !important;
       outline-offset: 1px !important;
     }
   }
@@ -897,4 +897,39 @@ html body .onboarding-page .account-choice-followup > p { margin-block: 0; }
 .cc-merchant-steps li:has(~ [aria-current="step"]) b {
   background: var(--green);
   color: var(--paper);
+}
+
+/* Preserve native focus and press feedback while keeping the selection visible. */
+html body .cc-home :is(.cc-mobile-categories,.cc-chips) button[aria-pressed="true"]:not(:active,:focus-visible) {
+  outline: 2px solid var(--orange);
+  outline-offset: 1px;
+}
+.cc-home .cc-visit-faq .cc-visit-steps {
+  max-width: 72ch;
+  padding: 0 0 16px;
+  padding-inline-start: 2em;
+  margin: 0;
+  list-style: decimal;
+  line-height: 1.7;
+}
+.cc-visit-steps li + li { margin-top: 8px; }
+.cc-visit-steps li::marker { color: var(--green); font-weight: 700; }
+.cc-home .cc-compare-title .cc-compare-count {
+  padding: 3px 9px;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+  background: var(--orange);
+}
+@media (max-width: 440px) {
+  .cc-home .cc-compare-bar { gap: 6px; padding: 8px; }
+  .cc-home .cc-compare-title { gap: 4px; font-size: 13px; }
+  .cc-home .cc-compare-go { padding-inline: 6px; }
+}
+@media (max-width: 350px) {
+  .cc-home[lang="en"] .cc-compare-title svg { display: none; }
+  .cc-home[lang="en"] .cc-compare-go { font-size: 13px; padding-inline: 4px; }
 }

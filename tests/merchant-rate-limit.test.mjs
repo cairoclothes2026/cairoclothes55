@@ -159,19 +159,19 @@ test('cleanup uses a specific server claim only after a definite product rejecti
 test('unrounded sales never consume quota or write through either editor', async t => {
   const calls = fixture(t, {wait:0});
   for (const input of [
-    {...draft, price_egp:20}, {...draft, price_egp:500, discount_percent:15},
+    {...draft, price_egp:21}, {...draft, price_egp:500, discount_percent:15},
     {...draft, price_egp:450.001}, {...draft, price_egp:450, discount_percent:0.001},
     {...draft, action:'price', price_egp:199, previous_price_egp:100},
   ]) {
     assert.equal((await save({input})).status,400);
   }
-  assert.equal((await save({input:{...draft,price_egp:20},create:true,upload:true})).status,400);
+  assert.equal((await save({input:{...draft,price_egp:21},create:true,upload:true})).status,400);
   assert.deepEqual(calls, []);
 });
 
-test('verified 15 percent sale of 450 EGP proceeds to the normal limiter', async t => {
+test('verified 15 percent sale of 430 EGP proceeds to the normal limiter', async t => {
   const calls = fixture(t);
-  assert.equal((await save({input:{...draft,price_egp:529.41,discount_percent:15}})).status,429);
+  assert.equal((await save({input:{...draft,price_egp:505.88,discount_percent:15}})).status,429);
   assert.deepEqual(calls, [['reserve_merchant_product_write', {p_store_id:shop,p_upload:false}]]);
 });
 

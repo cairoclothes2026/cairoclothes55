@@ -1,4 +1,4 @@
-import { makeScene } from './cc-scene-17.mjs?v=2';
+import { makeScene } from './cc-scene-17.mjs?v=3';
 
 // The animated layout mounts one canvas. Only static layouts and unavailable
 // renderers need the still exported from this scene's first frame.

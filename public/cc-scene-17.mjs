@@ -77,7 +77,33 @@ function skeleton(a,index,seconds){
   return pose;
 }
 
-export function poseAt(frame){return people.map((a,i)=>skeleton(a,i,cyc(frame/180)*6))}
+// The three people look ahead by default. Each has two short fixations on
+// a different clock from the footsteps. The neck follows a little later.
+// [cycles per street, [seconds, hold, horizontal px, vertical px], ...]
+const looks=[
+  [4,[1.15,.86,.82,.33],[6.28,.61,-.55,-.18]],
+  [3,[2.33,1.12,.74,-.43],[8.87,.85,-.64,.32]],
+  [5,[.68,.59,-.53,.14],[4.19,1.03,.75,.32]]
+];
+function lookAt(frame,index){
+  const [cycles,...cues]=looks[index],seconds=cyc(frame/900*cycles)*37.5/cycles;
+  for(const [start,hold,x,y] of cues){
+    const t=seconds-start;
+    if(t>=0&&t<hold+.15){
+      const amount=ease(0,.11,t)*(1-ease(hold,hold+.15,t));
+      return [x*amount,y*amount];
+    }
+  }
+  return [0,0];
+}
+export function poseAt(frame){
+  return people.map((a,i)=>{
+    const pose=skeleton(a,i,cyc(frame/180)*6);
+    pose.gaze=lookAt(frame,i);
+    pose.head=blend(lookAt(frame-2.5,i),lookAt(frame-5,i),.45);
+    return pose;
+  });
+}
 const vertex=`#version 300 es
 
 in vec2 pos,uv;
@@ -94,12 +120,21 @@ uniform sampler2D actors,street,street2,groundTile;
 uniform float scroll, focal;
 uniform float layer;
 uniform vec3 lids;
-vec3 face(vec2 uv,vec2 eye,float closed){
-  vec2 point=uv*vec2(1672.,941.);
-  vec2 eyeP=point-eye;
-  float eyelid=closed*(1.-smoothstep(.38,1.,length(eyeP/vec2(9.,4.8))));
-  vec3 natural=texture(actors,uv).rgb;
-  vec3 skin=texture(actors,uv+vec2(0.,-4./941.)).rgb;
+uniform vec2 glance[3];
+vec3 face(vec2 uv,vec2 nearEye,vec2 farEye,vec2 gaze,float closed){
+  vec2 plate=vec2(1672.,941.);
+  vec2 point=uv*plate;
+  // Both eyes turn and blink together. Keep the outer corners and skin
+  // stationary and foreshorten the further iris in the three-quarter view.
+  bool farSide=point.x<(nearEye.x+farEye.x)*.5;
+  vec2 eyeP=point-(farSide?farEye:nearEye);
+  vec2 scale=farSide?vec2(.59,.85):vec2(1.);
+  float radius=length(eyeP/(vec2(9.,4.8)*scale));
+  if(radius>=1.)return texture(actors,uv).rgb;
+  float iris=(1.-smoothstep(.24,.74,radius))*(1.-closed);
+  float eyelid=closed*(1.-smoothstep(.38,1.,radius));
+  vec3 natural=texture(actors,uv-gaze*scale*iris/plate).rgb;
+  vec3 skin=texture(actors,uv+vec2(0.,4./941.)).rgb;
   return mix(natural,skin*(.96-.6*(1.-smoothstep(.2,1.3,abs(eyeP.y-1.3)))),eyelid);
 }
 void main(){
@@ -143,9 +178,9 @@ return;
   if(layer<1.5){float k=dot(tex,tex);col=vec4(.115,.069,.045,v.x*max(0.,1.-k)*max(0.,1.-k));return;}
   vec3 a;
   if(tex.y<.322){
-    if(tex.x<.36)a=face(tex,vec2(422.,90.),lids.x);
-    else if(tex.x<.609)a=face(tex,vec2(800.,246.),lids.y);
-    else a=face(tex,vec2(1167.,112.),lids.z);
+    if(tex.x<.36)a=face(tex,vec2(422.,90.),vec2(399.5,89.5),glance[0],lids.x);
+    else if(tex.x<.609)a=face(tex,vec2(801.5,245.),vec2(780.,242.5),glance[1],lids.y);
+    else a=face(tex,vec2(1165.5,113.5),vec2(1143.,110.5),glance[2],lids.z);
   }else a=texture(actors,tex).rgb;
   float blue=a.b-max(a.r,a.g);
   float alpha=1.-smoothstep(.012,.375,blue);
@@ -248,6 +283,7 @@ export function makeScene(canvas,family,street,streetB,paving) {
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   const layer=gl.getUniformLocation(program,'layer'),lids=gl.getUniformLocation(program,'lids');
+  const glance=gl.getUniformLocation(program,'glance[0]'),pupils=new Float32Array(6);
   const scroll=gl.getUniformLocation(program,'scroll'), focal=gl.getUniformLocation(program,'focal');
   const textures=[];
   for(const [i,img] of [family,street,streetB,paving].entries()){
@@ -329,6 +365,12 @@ export function makeScene(canvas,family,street,streetB,paving) {
     const dx=3.2*sin(r+.5)*(1-k)+roll*(a.shoulder-y)*.33;
     const dy=(hy-a.y)+(y-a.y)*(p.scale-1)+roll*(x-a.x)*.29;
     let u=hx+(x-a.x)*p.scale+dx,v=y+dy;
+    const head=1-ease(a.eye[1]+32,a.shoulder-6,y);
+    if(head>0){
+      const [lookX,lookY]=p.head;
+      u+=head*(lookX*1.3+lookY*(y-a.eye[1])*.018);
+      v+=head*lookY*(1.5-(x-a.eye[0])*.018);
+    }
     if(i===1){
       const hem=ease(475,670,y);
       u+=hem*(3.8*sin(r+.3)+2.0*cos(r*2+x*.016));
@@ -355,6 +397,8 @@ export function makeScene(canvas,family,street,streetB,paving) {
     const center=blue?W*.50:W*(mode==='ar'?.324:.676);
     sx=2*size/W;sy=-2*size/H;ox=2*center/W-1-sx*cx;oy=1-2*baseline/H-sy*floorY;
     gl.viewport(0,0,W,H);gl.uniform3f(lids,blink(0,t*6),blink(1,t*6),blink(2,t*6));
+    for(const actor of actors)pupils.set(actor.gaze,2*actor.index);
+    gl.uniform2fv(glance,pupils);
     if(blue){gl.clearColor(0,71/255,187/255,1);gl.clear(gl.COLOR_BUFFER_BIT)}
     else{
       const lens=max(camD,(W-center)/size*1.6,center/size*.96);

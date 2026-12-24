@@ -3,7 +3,7 @@ export function enforceSale(source) {
     if(source.split(from).length!==2)throw Error("Unexpected merchant route: "+from.slice(0,30));
     source=source.replace(from,()=>to);
   }
-  const rule="function isRoundedSale(price, discount) {\n  const cents = Math.round(price * 100);\n  const basis = Math.round(discount * 100);\n  if (price !== cents / 100 || discount !== basis / 100 || price < 0 || price > 10000000 ||\n      discount < 0 || discount > 100) return false;\n  const sale = Math.round(cents * (10000 - basis) / 10000);\n  return sale === 0 ? cents === 0 || basis === 10000 : sale % 5000 === 0;\n}";
+  const rule="function isRoundedSale(price, discount) {\n  const cents = Math.round(price * 100);\n  const basis = Math.round(discount * 100);\n  if (price !== cents / 100 || discount !== basis / 100 || price < 0 || price > 10000000 ||\n      discount < 0 || discount > 100) return false;\n  const sale = Math.round(cents * (10000 - basis) / 10000);\n  return sale === 0 ? cents === 0 || basis === 10000 : sale % 1000 === 0;\n}";
   const invalid="return t.json({error:'invalid_product'},{status:400});";
   replaceOnce("function c(e){",rule+"\nconst ccRefresh=()=>e();\nfunction c(e){");
   replaceOnce("let{data:n,error:r}=await e.supabase.from(`products`).update({price_egp:v.price_egp})",

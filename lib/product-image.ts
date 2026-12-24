@@ -1,10 +1,12 @@
 export const productImageBucket = 'product-images';
 export const productImageMaxBytes = 5 * 1024 * 1024;
+const productImageSourceMaxBytes = 20 * 1024 * 1024;
 const productImageTargetBytes = 350 * 1024;
 const productImageMaxDimension = 1400;
+const qualities = [0.82, 0.72, 0.62, 0.52];
 
-export function productImageExtension(image: Blob) {
-  if (image.size < 1 || image.size > productImageMaxBytes) return null;
+function imageExtensionWithinLimit(image: Blob, maxBytes: number) {
+  if (image.size < 1 || image.size > maxBytes) return null;
   switch (image.type) {
     case 'image/jpeg': return 'jpg';
     case 'image/png': return 'png';
@@ -13,10 +15,68 @@ export function productImageExtension(image: Blob) {
   }
 }
 
+/** Validate the file sent to the server, including uncompressed fallbacks. */
+export function productImageExtension(image: Blob) {
+  return imageExtensionWithinLimit(image, productImageMaxBytes);
+}
+
+// Do not decode several phone-camera bitmaps at once. The four slots
+// include the current photo. A failed job must not block the next one.
+let queued = 0;
+let previous = Promise.resolve();
+
+function checkedUpload(file: File) {
+  if (!productImageExtension(file)) throw new Error('invalid_image');
+  return file;
+}
+
 /** Resize and encode product photos in the browser before upload. */
 export async function compressProductImage(file: File): Promise<File> {
-  if (!productImageExtension(file)) throw new Error('invalid_image');
-  if (typeof createImageBitmap !== 'function') return file;
+  if (!imageExtensionWithinLimit(file, productImageSourceMaxBytes)) throw new Error('invalid_image');
+  if (typeof createImageBitmap !== 'function') return checkedUpload(file);
+  if (queued >= 4) throw new Error('image_queue_full');
+  queued++;
+  const job = previous.then(() => encodeProductImage(file)).then(checkedUpload);
+  const release = () => { queued--; };
+  previous = job.then(release, release);
+  return job;
+}
+
+function webpFile(file: File, blob: Blob) {
+  return new File([blob], `${file.name.replace(/\.[^.]+$/, '')}.webp`, { type: 'image/webp', lastModified: file.lastModified });
+}
+
+// null means no smaller file. undefined means the worker could not encode
+// this photo and we should try the browser's HTML canvas instead.
+function encodeOffThread(file: File) {
+  return new Promise<Blob | null | undefined>(resolve => {
+    let worker: Worker | undefined;
+    const timeout = setTimeout(() => finish(undefined), 15000);
+    function finish(value: Blob | null | undefined) {
+      clearTimeout(timeout);
+      worker?.terminate();
+      resolve(value);
+    }
+    try {
+      worker = new Worker('/product-photo-worker.js');
+      worker.onmessage = ({ data }) => finish(data);
+      worker.onmessageerror = worker.onerror = () => finish(undefined);
+      worker.postMessage({ file, qualities, dimension: productImageMaxDimension, target: productImageTargetBytes });
+    } catch {
+      finish(undefined);
+    }
+  });
+}
+
+async function encodeProductImage(file: File): Promise<File> {
+  if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function' &&
+      typeof OffscreenCanvas.prototype.convertToBlob === 'function') {
+    const blob = await encodeOffThread(file);
+    if (blob === null) return file;
+    if (blob instanceof Blob && blob.type === 'image/webp' && blob.size > 0 && blob.size < file.size) {
+      return webpFile(file, blob);
+    }
+  }
 
   let bitmap: ImageBitmap;
   try {
@@ -44,14 +104,14 @@ export async function compressProductImage(file: File): Promise<File> {
     }
 
     let smallest: Blob = file;
-    for (const quality of [0.82, 0.72, 0.62, 0.52]) {
+    for (const quality of qualities) {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
       if (!blob?.size || blob.type !== 'image/webp') break;
       if (blob.size < smallest.size) smallest = blob;
       if (smallest.size <= productImageTargetBytes) break;
     }
     if (smallest === file) return file;
-    return new File([smallest], `${file.name.replace(/\.[^.]+$/, '')}.webp`, { type: 'image/webp', lastModified: file.lastModified });
+    return webpFile(file, smallest);
   } finally {
     canvas.width = canvas.height = 0;
   }

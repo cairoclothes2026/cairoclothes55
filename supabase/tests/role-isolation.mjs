@@ -315,6 +315,15 @@ try {
   await exerciseCleanup();
   console.log(JSON.stringify({scope:'local synthetic PGlite through 0040',applied:applied+2,passed:checks.length,
     through0038:baseline,cleanup:checks.length-baseline,inventoryThrough0038:scope,inventory:await inventory(),checks},null,2));
+  const beforeDetached = checks.length;
+  for (const file of ['20261221201500_require_sale_multiple_50.sql', '20261221230755_detached_product_images.sql', '20261224143800_sale_multiple_ten.sql']) {
+    step = file;
+    await db.exec(await readFile(new URL(file, migrations), 'utf8'));
+  }
+  const { exerciseDetachedImages } = await import('./detached-images.mjs');
+  await exerciseDetachedImages({ db, query, testRole, actorId, storeId, sessionId, photoPrefix });
+  console.log(JSON.stringify({scope:'local synthetic PGlite detached images',passed:checks.length-beforeDetached,
+    checks:checks.slice(beforeDetached)},null,2));
 } catch (error) {
   console.error(step, error.code, error.message, error.actual, error.expected);
   process.exitCode=1;

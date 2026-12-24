@@ -1,0 +1,12 @@
+{
+  "type": "worker",
+  "script_name": "cairo-clothes-photo-jobs",
+  "dead_letter_queue": "cairo-clothes-photos-dlq-v1",
+  "settings": {
+    "batch_size": 3,
+    "max_concurrency": 1,
+    "max_retries": 3,
+    "max_wait_time_ms": 2000,
+    "retry_delay": 15
+  }
+}

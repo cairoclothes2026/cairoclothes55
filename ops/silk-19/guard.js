@@ -28,7 +28,8 @@ export function guardRequest(request) {
   // or database exports. Keep this check ahead of the static asset handler.
   let assetPath;
   try { assetPath = decodeURIComponent(pathname); } catch { assetPath = pathname; }
-  if (/^\/garment-credits\.txt\/?$/i.test(assetPath) ||
+  if (/^\/(?:sage-tee|taupe-shorts|ivory-sweatshirt)-3d\.webp$/i.test(assetPath) ||
+      /^\/garment-credits\.txt\/?$/i.test(assetPath) ||
       /^\/(?:backups?|db-backups?)(?:\/|$)/i.test(assetPath) ||
       /\.(?:sql|bak|dump|sqlite3?)(?:\.(?:gz|zip|bz2|xz))?\/?$/i.test(assetPath)) {
     return new Response(null, {status:404, headers:{'Cache-Control':privateCache, 'X-Robots-Tag':'noindex'}});

@@ -1,3 +1,4 @@
+import { initialGrid } from '@/lib/initial-grid';
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Discovery } from '@/components/Discovery';
@@ -107,8 +108,8 @@ export async function HomePage({ locale }: { locale: Locale }) {
   return (
     <>
       {schema && <JsonLd data={schema} />}
-      <Discovery locale={locale} initialCatalog={catalog} />
-      <script type="module" async src="/cc-hero-17.mjs?v=2" />
+      <Discovery locale={locale} initialCatalog={initialGrid(catalog)} />
+      <script type="module" async src="/cc-hero-17.mjs?v=3" />
     </>
   );
 }

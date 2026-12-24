@@ -11,6 +11,11 @@
       "type": "analytics_engine",
       "name": "CC_PERF",
       "dataset": "cc_performance_v1"
+    },
+    {
+      "type": "kv_namespace",
+      "name": "PHOTO_ALERTS",
+      "namespace_id": "687fdd65e38940f2aaf9bc024645444e"
     }
   ],
   "observability": {
@@ -22,5 +27,9 @@
       "persist": true,
       "head_sampling_rate": 1
     }
+  },
+  "annotations": {
+    "workers/tag": "cc-photos-19",
+    "workers/message": "Cairo Clothes | 19"
   }
 }

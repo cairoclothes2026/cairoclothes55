@@ -1,5 +1,38 @@
 # Cairo Clothes · Vertical silk 19, family hero and background photo jobs
 
+## Current source release 19
+
+Prices are validated on the final discounted amount in integer piastres. Use
+`cc-price-19.mjs` for the preview. The earlier entry paths now re-export that code.
+The dated trigger migration replaces the 50-pound trigger. Never apply a
+historical catalog snapshot as a new migration or overwrite a merchant edit.
+
+Run the unit, role-isolation, pricing, lint and type checks, then both builds.
+The Vinext prebuild generates silk-assets.js from the current public files.
+Run node ops/silk-19/test-clean-build.mjs for the isolated Worker smoke test.
+For a release retaining the existing ASSETS binding, prepare-source.mjs packages
+the Worker and public hashed browser JS/CSS without source maps, under the ignored
+build folder. Optional --reuse-images requires exact SHA-256 matches for the
+seven public binary assets in the previous version. Verify each restored module
+against the included manifest before staging. Verify the stored secret binding,
+the static binding, runtime settings, analytics, queue and PHOTO_ALERTS before
+activating. Keep the prepared bundle outside Git and any public directories.
+The adapt-* and prepare-directory scripts document older incremental releases.
+
+supabase/bootstrap/catalog_cache.sql captures the revision source already
+installed in production for use on clean databases only. Only anonymous catalog
+reads may use the edge cache. Check the revision before serving a hit and again
+before saving a result. Fall back to database reads if the check fails.
+
+The detached-image trigger handles future confirmed replacements and deletes.
+It never scans historical images for removal. The application removes only
+unreferenced objects authorized for that session. The photo consumer stores
+the last failed job per product for seven days in PHOTO_ALERTS. The authenticated
+admin endpoint requires MFA. Merchant application status is shown on the dashboard.
+This release sends no email and has no payment integration.
+
+## Historical releases
+
 ## Mobile toolbar and language link v16 (22 December 2026)
 
 Both layouts request the v16 header and interface assets. The controls row on phones

@@ -22,6 +22,56 @@ type AdminView = 'health' | 'search' | 'complaints' | 'stores' | 'shoppers' | 'c
 function translate(locale: Locale, arabic: string, english: string) {
   return locale === 'ar' ? arabic : english;
 }
+
+type PhotoAlert = { productId: string; failedAt: string };
+
+function isPhotoAlert(value: unknown): value is PhotoAlert {
+  if (!value || typeof value !== 'object') return false;
+  const { productId, failedAt } = value as Partial<PhotoAlert>;
+  return typeof productId === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(productId)
+    && typeof failedAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(failedAt) && Number.isFinite(Date.parse(failedAt));
+}
+
+function AdminPhotoAlerts({ locale }: { locale: Locale }) {
+  const [alerts, setAlerts] = useState<PhotoAlert[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch('/api/admin/photo-alerts', {
+          mode: 'same-origin', cache: 'no-store', signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!controller.signal.aborted && Array.isArray(data?.alerts)) {
+          setAlerts(data.alerts.filter(isPhotoAlert));
+        }
+      } catch {
+        // Unavailable or cancelled diagnostics must not block the admin dashboard.
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, []);
+
+  if (!alerts.length) return null;
+  const tx = (ar: string, en: string) => translate(locale, ar, en);
+  const date = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo',
+  });
+  return <section className="admin-state is-error" aria-label={tx('تنبيهات صور المنتجات', 'Product photo alerts')}>
+    <details>
+      <summary><strong>{tx('تعذّرت معالجة صور منتجات', 'Product photo processing failed')} ({alerts.length})</strong></summary>
+      <p>{tx('معرّف المنتج ووقت الفشل بتوقيت القاهرة', 'Product ID and failure time in Cairo')}</p>
+      <ul>
+        {alerts.map(({ productId, failedAt }, index) => <li key={productId + failedAt + index}>
+          <bdi dir="ltr">{productId}</bdi> · <time dateTime={failedAt}>{date.format(new Date(failedAt))}</time>
+        </li>)}
+      </ul>
+    </details>
+  </section>;
+}
+
 export function AdminReview({ locale }: { locale: Locale }) {
   const ar = locale === 'ar';
   const configured = isSupabaseConfigured();
@@ -235,6 +285,7 @@ export function AdminReview({ locale }: { locale: Locale }) {
           {access === 'admin' && (
             <>
               <AdminAuthenticator key={userId} locale={locale} />
+              <AdminPhotoAlerts key={'photos-' + userId} locale={locale} />
               {notice && !accountSettingsOpen && <p className={`admin-state ${notice.kind === 'error' ? 'is-error' : notice.kind === 'success' ? 'is-success' : ''}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>}
               {view === 'stores' && <StoreAdminPanel locale={locale} userId={userId} />}
               {view === 'shoppers' && <ShopperAdminPanel locale={locale} />}

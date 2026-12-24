@@ -47,30 +47,29 @@ test('tab and home-screen icons share a square PNG asset', () => {
   }
 });
 
-test('the canvas and reduced-motion fallback share the approved one-line signature', () => {
-  const player = read('components/AnimatedWordmark.tsx').toString();
-  const artwork = player.match(/const names\s*=\s*\[\s*['"]([^'"]+)['"]/)?.[1];
-  const fallback = player.match(/<Image\b[^>]*\bsrc="([^"]+)"/)?.[1];
-  assert.equal(fallback, '/cairo-signature-cream.webp');
-  assert.equal('/' + artwork + '.webp', fallback);
-  assert.match(player, /prefers-reduced-motion:\s*no-preference/);
-  assert.match(player, /<Image\b[^>]*width=\{1695\}\s+height=\{288\}/);
-  assert.match(player, /<canvas\b[^>]*width=\{1695\}\s+height=\{288\}/);
-  const webp = read('public' + fallback);
+test('one stationary header image renders before hydration and only the stripe field moves', () => {
+  const mark = read('components/AnimatedWordmark.tsx').toString();
+  const sheet = read('public/cc-header-17.css').toString();
+  assert.doesNotMatch(mark + sheet + globals, /wordmark-player|<canvas|useEffect|signature-motion|tee-3d|shorts-3d|sweatshirt-3d/);
+  assert.equal(mark.match(/<Image\b/g)?.length, 1);
+  assert.match(mark, /<Image className="cc-header-ink" src="\/cairo-signature-cream.webp".*width=\{1695\} height=\{288\}/);
+  assert.match(sheet, /img\.cc-header-ink\s*\{[^}]*aspect-ratio:\s*1182 \/ 288;[^}]*object-position:\s*left center;/);
+  assert.match(sheet, /prefers-reduced-motion:\s*no-preference[\s\S]+animation:\s*cc-field-left 8s linear infinite/);
+  const webp = read('public/cairo-signature-cream.webp');
   assert.equal(webp.toString('ascii', 8, 16), 'WEBPVP8X');
   assert.equal(webp.readUInt32LE(4) + 8, webp.length);
-  assert.equal(webp[20] & 0x10, 0x10, 'the animated and still logo must preserve alpha');
+  assert.equal(webp[20] & 0x10, 0x10, 'the header mark must preserve alpha');
   assert.equal(webp.readUIntLE(24, 3) + 1, 1695);
   assert.equal(webp.readUIntLE(27, 3) + 1, 288);
 });
 
 test('header artwork sits directly on the charcoal surface on mobile and desktop', () => {
   const shell = read('app/storefront.css').toString();
-  const motion = read('components/home/signature-motion.ts').toString();
+  const ink = read('public/cc-header-17.css').toString();
   assert.match(shell, /\.persistent-brand>a,html body \.cc-header \.cc-brand,html body \.cc-mobile-brand \.cc-brand\s*\{[^}]*background: transparent;/);
   assert.match(shell, /\.persistent-brand,html body \.cc-home \.cc-mobile-brand\s*\{[^}]*background: var\(--green\) !important;/);
   assert.match(home, /--cc-mobile-brand-surface: var\(--green\)/);
-  assert.match(motion, /'#EB5E28' : '#FFFCF2'/);
+  assert.match(ink, /filter:\s*url\("#cc-light-ink"\)/);
 });
 
 function luminance(hex) {

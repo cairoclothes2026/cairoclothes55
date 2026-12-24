@@ -19,7 +19,7 @@ test('Both locales include the initial menu, current styles and the journey stri
   assert.match(read('components/home/HomeSections.tsx'),/<ol aria-hidden="true">/);
   assert.match(read('components/PageNavigation.tsx'),/ref=\{markDockReady\}/);
   assert.match(read('public/cc-nav-17.mjs'),/!dock\.hasAttribute\("data-cc-dock-ready"\)/);
-  assert.ok(read('public/cc-interface-17.mjs').includes('/cc-nav-17.mjs?v=3'));
+  assert.ok(read('public/cc-interface-17.mjs').includes('/cc-nav-17.mjs?v=4'));
   assert.doesNotMatch(read('app/storefront.css'),/var\(--cc-interactive-\w+,\s*revert-layer/);
   assert.throws(()=>applyBrowse17(new Map(),{}),/Unexpected v16/);
 });
@@ -56,6 +56,45 @@ test('Both menu renderers and footer omit retired content on first render',()=>{
   assert.doesNotMatch(read('components/StorefrontFooter.tsx'),/garment-credits\.txt/);
   assert.match(nav,/ccu-account/);
   assert.match(read('app/[locale]/about/page.tsx'),/قم بإنشاء صفحة لمحلك/);
+});
+
+test('Bilingual visit steps, category selection and live comparison progress work without waiting for motion',()=>{
+  const questions=read('components/home/VisitQuestions.tsx');
+  const guide=questions.split('<details>')[1].split('</details>')[0];
+  assert.match(guide,/إزاي أستخدم الموقع؟/);
+  assert.match(guide,/How do I use the site\?/);
+  assert.match(guide,/<ol className="cc-visit-steps">/);
+  assert.equal(guide.match(/<li>\{t\(locale,/g)?.length,4);
+  const home=read('components/Discovery.tsx');
+  assert.match(home,/className="cc-compare-count" aria-live="polite" aria-atomic="true"/);
+  assert.ok(home.includes("{nf.format(compare.length)}{t(locale, ' من ', ' of ')}{nf.format(MAX_COMPARE)}"));
+  assert.equal(home.match(/aria-pressed=\{category === id\}/g)?.length,2);
+  const css=read('public/cc-interface-17.css');
+  assert.match(css,/\.cc-compare-count\s*\{[^}]*color: var\(--green\);[^}]*background: var\(--orange\);/);
+  assert.match(css,/\.cc-mobile-categories,\.cc-chips\) button\[aria-pressed="true"\]:not\(:active,:focus-visible\)\s*\{[^}]*outline: 2px solid var\(--orange\)/);
+});
+
+test('Independent short eye movements lead the head and end in the original resting pose',()=>{
+  const hero=read('public/cc-hero-17.mjs');
+  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-17.mjs?v=3'));
+  assert.ok(hero.includes('./cc-scene-17.mjs?v=3'));
+  const counts=[0,0,0],firstGlance=[0,0,0],firstHead=[0,0,0];
+  let previous=poseAt(0);
+  for(let n=1;n<=4500;n++){
+    const frame=poseAt(n/5);
+    for(const [i,p] of frame.entries()){
+      const distance=Math.hypot(...p.gaze);
+      assert.ok(distance<1);
+      if(distance>0&&!Math.hypot(...previous[i].gaze))counts[i]++;
+      if(distance>0&&!firstGlance[i])firstGlance[i]=n;
+      if(Math.hypot(...p.head)>0&&!firstHead[i])firstHead[i]=n;
+      assert.ok(Math.hypot(p.gaze[0]-previous[i].gaze[0],p.gaze[1]-previous[i].gaze[1])<.11);
+    }
+    previous=frame;
+  }
+  assert.deepEqual(counts,[8,6,10]);
+  assert.ok(firstGlance.every((when,i)=>firstHead[i]>when));
+  assert.ok(previous.every(p=>!Math.hypot(...p.gaze,...p.head)));
 });
 
 test('Feet match the moving street during stance across all five cycles at 60 and 120 Hz',()=>{

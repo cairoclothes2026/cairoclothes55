@@ -1,10 +1,10 @@
 import app from "./index.js";
-import {validId,record} from "./metrics.js";
+import {validId,record,recordPhotoFailure} from "./metrics.js";
 import artwork from "./silk-assets.js";
 
 function staticArt(text,path,head){
   const photo=/\.(?:webp|png|ico)$/.test(path);
-  const type=path.endsWith('.ico')?'image/x-icon':path.endsWith('.png')?'image/png':photo?'image/webp':path.endsWith('.mjs')?'text/javascript; charset=utf-8':
+  const type=path.endsWith('.ico')?'image/x-icon':path.endsWith('.png')?'image/png':photo?'image/webp':/\.m?js$/.test(path)?'text/javascript; charset=utf-8':
     path.endsWith('.css')?'text/css; charset=utf-8':'image/svg+xml; charset=utf-8';
   const body=head?null:photo?Uint8Array.from(atob(text),c=>c.charCodeAt(0)):text;
   return new Response(body,{headers:{
@@ -16,16 +16,52 @@ function staticArt(text,path,head){
 }
 async function schedulePhoto(response,env){
   const start=Date.now();
+  let id;
   try{
     const {product}=await response.json();
     if(!validId(product?.id)||!Array.isArray(product.images)||!product.images.length)return;
     // Preserve older save payloads where availability was not serialized.
     // The next successful edit turning availability back on re-enqueues the image.
     if(product.available===false){record(env,"producer","unavailable",start);return}
-    await env.PHOTO_JOBS.send({id:product.id});
+    id=product.id;
+    await env.PHOTO_JOBS.send({id});
     record(env,"producer","enqueued",start)
-  }catch{record(env,"producer","send_failed",start)}
+  }catch{
+    record(env,"producer","send_failed",start);
+    if(id)await recordPhotoFailure(env,id);
+  }
 }
+
+const alertPath="/api/admin/photo-alerts", alertSignal="x-cc-photo-alerts";
+async function photoAlerts(response,env,allowed){
+  const headers=new Headers(response.headers);
+  headers.delete(alertSignal);
+  headers.set("Cache-Control","private, no-store");
+  if(!allowed)return new Response(response.body,{status:response.status,headers});
+
+  // The body changes, so validators and encoding of the empty placeholder
+  // cannot be reused. Keep session refresh cookies from the authenticated route.
+  response.body?.cancel().catch(()=>{});
+  for(const field of ["Content-Length","Content-Encoding","ETag","Content-Range"])headers.delete(field);
+  headers.set("Content-Type","application/json; charset=utf-8");
+  const start=Date.now();
+  try{
+    const {keys}=await env.PHOTO_ALERTS.list({limit:100});
+    const alerts=[];
+    for(const key of keys.slice(0,100)){
+      const failedAt=key.metadata?.failedAt;
+      if(!validId(key.name)||typeof failedAt!=="string"||
+         !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(failedAt)||!Number.isFinite(Date.parse(failedAt)))continue;
+      alerts.push({productId:key.name,failedAt});
+    }
+    alerts.sort((a,b)=>Date.parse(b.failedAt)-Date.parse(a.failedAt));
+    return Response.json({alerts},{headers});
+  }catch{
+    record(env,"photo-alerts","read_failed",start);
+    return Response.json({error:"service_unavailable"},{status:503,headers});
+  }
+}
+
 function gridResponse(request,photo,env,start){
   const tag=photo.headers.get("etag");
   const size=Number(photo.headers.get("content-length"));
@@ -78,9 +114,23 @@ export default {
       }catch(error){record(env,"grid","error",start,500);throw error}
     }
     const publicPage=read&&/^\/(?:ar|en)?\/?$|^\/(?:ar|en)\/(?:products|stores|clothes|areas|categories)(?:\/|$)/.test(path);
+    if(path===alertPath&&request.headers.has(alertSignal)){
+      const clean=new Headers(request.headers);
+      clean.delete(alertSignal);
+      request=new Request(request,{headers:clean});
+    }
     let response;
     try{response=await app.fetch(request,env,ctx)}
-    catch(error){if(publicPage)record(env,"page","error",start,500);throw error}
+    catch(error){
+      if(path===alertPath)return Response.json({error:"service_unavailable"},{status:503,headers:{"Cache-Control":"private, no-store"}});
+      if(publicPage)record(env,"page","error",start,500);
+      throw error;
+    }
+    // Only the exact authenticated route response can authorize a KV read.
+    if(path===alertPath||response.headers.has(alertSignal)){
+      return photoAlerts(response,env,path===alertPath&&request.method==="GET"&&
+        response.status===200&&response.headers.get(alertSignal)==="allowed");
+    }
     if(path==="/api/merchant/products"&&["POST","PATCH","DELETE"].includes(request.method)){
       const action=request.method==="POST"?"create":request.method==="PATCH"?"update":"delete";
       record(env,"product-write",action,start,response.status)

@@ -12,7 +12,7 @@
 ### Option A: GitHub Desktop (Recommended)
 1. Install GitHub Desktop from: https://desktop.github.com
 2. File → Clone Repository → Add → Choose local repository
-3. Navigate to `C:\Users\dell\.codex\.chatgpt-projects\g-p-6ade40fb83f88191a89c8f905cd18d50\cairo-clothes-web`
+3. Navigate to `C:\Projects\cairo-clothes-web`
 4. Click "Add as Local Repository"
 5. Click "Publish Repository"
 
@@ -24,7 +24,7 @@ winget install Git.Git
 # Then run:
 git clone https://github.com/YOUR_USERNAME/cairo-clothes-web.git
 cd cairo-clothes-web
-xcopy "C:\Users\dell\.codex\.chatgpt-projects\g-p-6ade40fb83f88191a89c8f905cd18d50\cairo-clothes-web\*" . /E /H /C /I
+xcopy "C:\Projects\cairo-clothes-web\*" . /E /H /C /I
 git add .
 git commit -m "Initial commit - Cairo Clothes Platform"
 git push origin main
