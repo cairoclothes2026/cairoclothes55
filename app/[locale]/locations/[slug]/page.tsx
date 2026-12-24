@@ -44,6 +44,7 @@ export async function generateMetadata(props: PageProps) {
 
 export default async function LocationPage(props: PageProps) {
   const { locale, ar, catalog, stores, products, areaName, title, description, path, index } = await readLocation(props);
+  const amount = new Intl.NumberFormat('en-US');
   const url = absoluteSiteUrl(`/${locale}${path}`);
   const schema = index && url ? {
     '@context': 'https://schema.org',
@@ -118,11 +119,11 @@ export default async function LocationPage(props: PageProps) {
                     <p className="cc-product-price">
                       {product.discountPercent ? (
                         <>
-                          <del>{product.price} EGP</del>
-                          <strong>{salePrice(product.price, product.discountPercent)} EGP</strong>
+                          <del>{amount.format(product.price)} EGP</del>
+                          <strong>{amount.format(salePrice(product.price, product.discountPercent))} EGP</strong>
                         </>
                       ) : (
-                        `${product.price} EGP`
+                        `${amount.format(product.price)} EGP`
                       )}
                     </p>
                   </a>

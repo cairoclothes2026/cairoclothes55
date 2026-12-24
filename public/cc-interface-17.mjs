@@ -4,7 +4,7 @@ const phone = matchMedia('(max-width: 600px)');
 let nav, auth, price;
 const loadNav = () => {
   if (phone.matches && !nav) {
-    nav = import('/cc-nav-17.mjs?v=2').then(module => module.initNav())
+    nav = import('/cc-nav-17.mjs?v=3').then(module => module.initNav())
       .catch(() => {nav = null});
   }
 };
@@ -47,7 +47,27 @@ function trackMore() {
     }
   }).observe(nav,{childList:true});
 }
+// Department pages submit plain GET forms. Leave incomplete or invalid pasted
+// numbers intact so the server can show its normal validation message.
+function groupBudget(event) {
+  const input = event.target;
+  if (event.isComposing || !input.matches?.('.cc-category-filters input[name="max"]')) return;
+  const typed = input.value.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) % 16))
+    .replace(/٬/g, ',').replace(/٫/g, '.');
+  if (event.inputType === 'insertFromPaste' && !/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{0,2})?$/.test(typed)) return;
+  const raw = typed.replace(/,/g, '');
+  if (!/^\d{1,8}(?:\.\d{0,2})?$/.test(raw)) return;
+  const display = raw.replace(/\B(?=(\d{3})+(?:\.|$))/g, ',');
+  if (display === input.value) return;
+  let tail = typed.slice(input.selectionStart ?? typed.length).replace(/,/g, '').length;
+  let caret = display.length;
+  while (caret && tail) if (display[--caret] !== ',') tail--;
+  if (display[caret - 1] === ',' && event.inputType === 'deleteContentBackward') caret--;
+  input.value = display;
+  input.setSelectionRange(caret, caret);
+}
 function start() {
+  document.addEventListener('input', groupBudget);
   trackMore();
   loadNav();
   phone.addEventListener('change',loadNav);

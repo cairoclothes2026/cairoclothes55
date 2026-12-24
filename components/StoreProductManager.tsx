@@ -55,7 +55,7 @@ const blankDraft: Draft = {
   name_ar: '', name_en: '', description_ar: '', description_en: '',
   category: 'women', price_egp: '', discount_percent: '0', sizes: '', image_url: '', available: true,
 };
-const SIZE_OPTIONS = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
+const SIZE_OPTIONS = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL+'];
 
 function translate(locale: Locale, arabic: string, english: string) {
   return locale === 'ar' ? arabic : english;
@@ -485,8 +485,16 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   if (access === 'not-configured') return <main className="onboarding-page" dir={ar ? 'rtl' : 'ltr'}><section className="onboarding-card"><div className="onboarding-message error">{tx('إدارة المنتجات غير متاحة في النسخة التجريبية.', 'Product management is unavailable in the demo version.')}</div></section></main>;
   if (access === 'signed-out') return (
     <main className="onboarding-page" dir={ar ? 'rtl' : 'ltr'}>
-      <header className="onboarding-header"><PageBrand locale={locale} subtitle={tx('مساحة التاجر', 'MERCHANT SPACE')} /><a href={`/${locale}/join-store`}>{tx('انضم كمحل', 'Join as a store')} ↗</a></header>
-      <section className="onboarding-card"><div className="eyebrow dark"><span/> {tx('تسجيل دخول موحد', 'ONE SIGN-IN')}</div><h1>{tx('تسجيل الدخول', 'Sign in')}</h1><p>{tx('استخدم صفحة الدخول الموحدة؛ سنحوّلك تلقائيًا إلى مساحة المحل أو حساب المتسوق.', 'Use the unified sign-in page. We will direct you to the store space or shopper account.')}</p>
+      <header className="cc-merchant-bar">
+        <a href={ar ? '/' : '/en'} aria-label={tx('مساحة التاجر، العودة للرئيسية', 'Merchant space, back to home')}>{tx('مساحة التاجر', 'Merchant space')}</a>
+        <a className="cc-merchant-join" href={`/${locale}/join-store`}>{tx('انضم كمحل', 'Join as a store')} <span aria-hidden="true">{ar ? '↖' : '↗'}</span></a>
+      </header>
+      <section className="onboarding-card cc-merchant-login">
+        <div className="cc-merchant-heading">
+          <div>{tx('تسجيل دخول موحد', 'ONE SIGN-IN')}</div>
+          <h1>{tx('تسجيل الدخول', 'Sign in')}</h1>
+        </div>
+        <p>{tx('استخدم صفحة الدخول الموحدة؛ سنحوّلك تلقائيًا إلى مساحة المحل أو حساب المتسوق.', 'Use the unified sign-in page. We will direct you to the store space or shopper account.')}</p>
         <a className="primary-btn sign-in-submit" href={`/${locale}/login`}>{tx('الانتقال إلى تسجيل الدخول', 'Go to sign in')} ↗</a><a className="outline-btn new-account-link" href={`/${locale}/register`}>{tx('حساب جديد', 'Create an account')}</a>
       </section>
     </main>
@@ -582,9 +590,24 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         <label>{tx('صورة المنتج', 'Product image')}<input type="file" required={!draft.image_url.trim()} accept="image/jpeg,image/png,image/webp" onChange={(event) => setImageFile(event.target.files?.[0] ?? null)}/><small>{imageFile ? imageFile.name : draft.image_url ? tx('اختر صورة جديدة لاستبدال الصورة الحالية.', 'Choose a new image to replace the current one.') : tx('JPG أو PNG أو WebP · حتى 5 ميجابايت', 'JPG, PNG, or WebP · up to 5 MB')}</small></label>
         <label>{tx('اسم المنتج بالعربية', 'Product name in Arabic')}<input required maxLength={120} value={draft.name_ar} onChange={(event) => setDraft({ ...draft, name_ar: event.target.value })}/></label>
         <label>{tx('اسم المنتج بالإنجليزية', 'Product name in English')}<input required maxLength={120} value={draft.name_en} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })}/></label>
-        <div className="modal-fields"><label>{tx('السعر الأصلي بالجنيه', 'Original price in EGP')}<input type="number" min="0" max="10000000" step="0.01" required value={draft.price_egp} onChange={(event) => setDraft({ ...draft, price_egp: event.target.value })}/></label><label>{tx('نسبة الخصم ٪ (اختياري)', 'Discount percent (optional)')}<input type="number" min="0" max="100" step="0.01" value={draft.discount_percent} onChange={(event) => setDraft({ ...draft, discount_percent: event.target.value })}/><small>{tx('يظل السعر الأصلي محفوظًا، ويُحسب السعر بعد الخصم تلقائيًا.', 'The original price stays unchanged; the discounted price is calculated automatically.')}</small></label></div>
+        <div className="modal-fields"><label>{tx('السعر الأصلي بالجنيه', 'Original price in EGP')}<input type="number" min="0" max="10000000" step="0.01" required value={draft.price_egp} onChange={(event) => setDraft({ ...draft, price_egp: event.target.value })}/></label><label>{tx('نسبة الخصم ٪ (اختياري)', 'Discount percent (optional)')}<input type="number" min="0" max="100" step="0.01" value={draft.discount_percent} onChange={(event) => setDraft({ ...draft, discount_percent: event.target.value })}/><small>{tx('يُقرّب سعر البيع بعد الخصم إلى أقرب 50 جنيهًا. أقل سعر موجب 50 جنيهًا.', 'Sale prices are rounded to the nearest 50 EGP after discount. The minimum positive price is 50 EGP.')}</small></label></div>
         <label>{tx('الفئة', 'Category')}<select value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value as Draft['category'] })}><option value="men">{tx('رجال', 'Men')}</option><option value="women">{tx('نساء', 'Women')}</option><option value="kids">{tx('أطفال', 'Kids')}</option></select></label>
-        <fieldset className="merchant-size-picker"><legend>{tx('المقاسات المتاحة', 'Available sizes')}</legend><div>{SIZE_OPTIONS.map((size) => { const selected = draft.sizes.split(',').map((item) => item.trim()).includes(size); return <label key={size} className={selected ? 'is-selected' : ''}><input type="checkbox" checked={selected} onChange={() => { const current = draft.sizes.split(',').map((item) => item.trim()).filter(Boolean); const next = selected ? current.filter((item) => item !== size) : [...current, size]; setDraft({ ...draft, sizes: SIZE_OPTIONS.filter((item) => next.includes(item)).join(', ') }); }}/>{size}</label>; })}</div></fieldset>
+        <fieldset className="merchant-size-picker">
+          <legend>{tx('المقاسات المتاحة', 'Available sizes')}</legend>
+          <div>{SIZE_OPTIONS.map((size) => {
+            const current = draft.sizes.split(',').map(item => item.trim()).filter(Boolean);
+            const selected = current.includes(size);
+            return <label key={size} className={selected ? 'is-selected' : ''}>
+              <input type="checkbox" checked={selected} onChange={() => {
+                const next = selected ? current.filter(item => item !== size) : [...current, size];
+                // Preserve numeric or store-specific sizes on an existing product.
+                const ordered = [...SIZE_OPTIONS.filter(item => next.includes(item)), ...next.filter(item => !SIZE_OPTIONS.includes(item))];
+                setDraft({ ...draft, sizes: ordered.join(', ') });
+              }}/>
+              {size === '5XL+' ? tx('أكبر من 4XL', 'Larger than 4XL') : size}
+            </label>;
+          })}</div>
+        </fieldset>
         <div className="garment-fields">{attributeKeys.map(field => <GarmentSelect key={field} field={field} locale={locale}
           required={!editingId || Object.values(draft.attributes).some(Boolean)} value={draft.attributes[field]}
           onChange={value => setDraft({ ...draft, attributes: { ...draft.attributes, [field]: value } })} />)}</div>

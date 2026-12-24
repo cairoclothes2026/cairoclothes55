@@ -11,6 +11,22 @@ export function normalizeDigits(value: string) {
   return value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16));
 }
 
+// Keep the home budget as ungrouped whole pounds for the slider, search and
+// navigation state. Place the caret relative to the digits on its right.
+export function editBudget(value: string, selection: number | null, inputType: string) {
+  const typed = normalizeDigits(value).replace(/٬/g, ',');
+  if (inputType === 'insertFromPaste' && !/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(typed)) return null;
+  const digits = typed.replace(/,/g, '');
+  if (!/^\d*$/.test(digits)) return null;
+  const raw = digits === '' ? '' : String(Math.min(MAX_PRICE, Number(digits)));
+  const display = raw.replace(/\B(?=(\d{3})+$)/g, ',');
+  let tail = typed.slice(selection ?? typed.length).replace(/,/g, '').length;
+  let caret = display.length;
+  while (caret && tail) if (display[--caret] !== ',') tail--;
+  if (display[caret - 1] === ',' && inputType === 'deleteContentBackward') caret--;
+  return { raw, display, caret };
+}
+
 export function normalize(value: string) {
   return normalizeDigits(value).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا')
     .replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();

@@ -48,7 +48,6 @@ export function StorefrontFooter({ locale, homeFooter = false, isDemo = false }:
     ] },
     { title: tr('السياسات والاتفاقيات', 'Policies & agreements'), links: [
       ...documentIds.map(id => [legalUrl(locale, id), LEGAL_DOCUMENTS[id].title[locale]]),
-      ['/garment-credits.txt', tr('مصادر صور الملابس', 'Garment photo credits')],
     ] },
   ];
   return (

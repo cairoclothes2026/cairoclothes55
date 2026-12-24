@@ -1,6 +1,5 @@
 import type { Area, Product } from './catalog';
-import { filterProducts, type ProductFilters } from './discovery-filter';
-import { normalize } from './discovery-state';
+import { catalogSizes, filterProducts, sizeKey, type ProductFilters } from './discovery-filter';
 
 type Category = Product['category'];
 type QueryValue = string | string[] | undefined;
@@ -63,14 +62,9 @@ export function categoryResults(products: Product[], areas: Area[], query: Categ
   // Options always use the whole category, even on a later page or with no matches.
   const areaIds = new Set(products.map(p => p.areaId));
   const districts = areas.filter(a => areaIds.has(a.id));
-  const sizes = new Map<string, string>();
-  for (const product of products) {
-    for (const size of product.sizes) {
-      const key = normalize(digits(size));
-      if (key && !sizes.has(key)) sizes.set(key, size.trim());
-    }
-  }
-  const chosenSize = filters.size ? sizes.get(normalize(digits(filters.size))) : undefined;
+  const sizes = catalogSizes(products);
+  const wantedSize = sizeKey(filters.size ?? '');
+  const chosenSize = sizes.find(size => sizeKey(size) === wantedSize);
   const stale = (filters.area && !districts.some(a => a.id === filters.area)) || (filters.size && !chosenSize);
   const error = parsed.error ?? (stale ? 'stale' : null);
   const applied = { ...filters, size: chosenSize };
@@ -78,7 +72,7 @@ export function categoryResults(products: Product[], areas: Area[], query: Categ
   const start = (page - 1) * CATEGORY_PAGE_SIZE;
   return {
     page, filters: applied, active: parsed.active, error, max: parsed.max,
-    sizes: [...sizes.values()].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })),
+    sizes,
     districts, total: matches.length, pages: Math.ceil(matches.length / CATEGORY_PAGE_SIZE),
     visible: matches.slice(start, start + CATEGORY_PAGE_SIZE),
   };

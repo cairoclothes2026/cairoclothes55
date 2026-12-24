@@ -15,6 +15,9 @@ export function initNav() {
     close: "M5 5l14 14M5 19 19 5",
     globe: "M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20",
     arrow: "m6 9 6 6 6-6",
+    favorites: "M20 5a5 5 0 0 0-7 0l-1 1-1-1a5 5 0 0 0-7 7l8 8 8-8a5 5 0 0 0 0-7z",
+    settings: "M4 7h5m4 0h7M4 17h9m4 0h3M13 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
+    wardrobe: "M12 9V7a2 2 0 1 0-2-2m2 4 10 8v1H2v-1z",
     compare: "M12 3v17m-5 1h10M3 7l9-2 9 2M5.5 7l-3.5 7h7zM18.5 7L15 14h7zM2 14q3.5 5 7 0m6 0q3.5 5 7 0"
   };
   const icon = name => {
@@ -167,40 +170,29 @@ export function initNav() {
       b.onclick = () => dismiss(() => runAction(action));
       return b;
     };
-    let latest, lastState, lastArrivals;
-    function fillArrivals() {
-      if (!latest) return;
-      const source = q("#catalog-updates");
-      const arrivals = Array.from(source?.querySelectorAll("li a") || []).slice(0,3);
-      const key = arrivals.map(a=>a.href+" "+a.textContent).join("|") || q("#catalog-updates p")?.textContent || "";
-      if (key === lastArrivals) return;
-      lastArrivals = key;
-      latest.replaceChildren(el("b","",tr("أحدث القطع","Latest arrivals")));
-      if (arrivals.length) {
-        for (const a of arrivals) latest.append(link(a.textContent, a.getAttribute("href")));
-      } else latest.append(el("p","",key || tr("لا توجد قطع حاليًا.","No pieces listed yet.")));
-    }
+    let lastState;
     function buildMenu() {
       list.replaceChildren();
       foot.replaceChildren();
       lastState = accountTarget();
       const storeArea = /^\/(ar|en)\/(admin|merchant|store-dashboard)(\/|$)/;
       const inDashboard = storeArea.test(location.pathname) || storeArea.test(lastState||"");
-      lastArrivals = null;
-      latest = home ? el("div","ccu-latest") : null;
-      const discover = group(tr("اكتشف","Discover"),
+      group(tr("اكتشف","Discover"),
         task(tr("البحث عن قطعة","Find a piece"),"search"),
-        task(tr("تصفّح الفئات","Browse categories"),"categories"),
-        latest || task(tr("أحدث القطع","Latest arrivals"),"arrivals"));
-      fillArrivals();
+        task(tr("تصفّح الفئات","Browse categories"),"categories"));
       group(tr("المحلات","Stores"),
         link(tr("دليل المحلات","Store directory"),base+"/stores"),
         link(tr("المتاجر الأونلاين","Online stores"),base+"/online-stores"));
-      group(tr("حسابي","My account"),
+      const account = group(tr("حسابي","My account"),
         link(tr("المفضلة","Favorites"),base+"/favorites"),
         task(tr("مقارنة القطع","Compare pieces"),"compare"),
         lastState && !inDashboard && link(tr("دولابي","My wardrobe"),base+"/account#wardrobe"),
         !inDashboard && link(tr("إعدادات الحساب","Account settings"),base+"/account#account-details"));
+      account.className = "ccu-account";
+      for (const item of account.querySelectorAll("a,button")) {
+        const glyph = item.tagName === "BUTTON" ? "compare" : item.hash === "#wardrobe" ? "wardrobe" : item.hash === "#account-details" ? "settings" : "favorites";
+        item.prepend(icon(glyph));
+      }
       group(tr("لأصحاب المحلات","For store owners"),
         link(tr("تسجيل محل","List your store"),base+"/join-store"),
         link(tr("إدارة المحل","Store dashboard"),base+"/store-dashboard"),
@@ -220,12 +212,10 @@ export function initNav() {
       list.append(other);
       if (lastState) foot.append(link(tr("حسابي","My account"),lastState));
       else foot.append(link(tr("تسجيل الدخول","Sign in"),base+"/login"),link(tr("إنشاء حساب","Create account"),base+"/register"));
-      return discover;
     }
-    function openMenu(arrivals = false) {
+    function openMenu() {
       if (leaving || dialog.open) return;
-      const discover = buildMenu();
-      if (arrivals) discover.open = true;
+      buildMenu();
       if (!dialog.open) {
         try {
           history.pushState({...history.state,ccMobileMenu:true},"",location.href);
@@ -271,7 +261,6 @@ export function initNav() {
       if (!home) { location.assign(root+"#"+action); return }
       switch (action) {
         case "compare": comparePieces(); break;
-        case "arrivals": openMenu(true); break;
         case "search": show(q("#cc-q-mobile") || q("#discover")); break;
         case "categories": show(q(".cc-mobile-categories button") || q("#discover")); break;
         case "help": show(q(".cc-visit-faq summary") || q("#cc-faq-title")); break;
@@ -280,7 +269,7 @@ export function initNav() {
     compare.onclick = () => runAction("compare");
     let mounted = true, autoTimer;
     const arriving = location.hash.slice(1);
-    if (home && ["compare","arrivals","search","categories","help"].includes(arriving)) {
+    if (home && ["compare","search","categories","help"].includes(arriving)) {
       const deadline = Date.now() + 6500;
       const whenReady = () => {
         if (!mounted || location.hash !== "#"+arriving) return;
@@ -298,10 +287,7 @@ export function initNav() {
     return {
       dock, toolbar, trigger, compare, locale,
       refresh() {
-        if (dialog.open) {
-          if (accountTarget() !== lastState) buildMenu();
-          else fillArrivals();
-        }
+        if (dialog.open && accountTarget() !== lastState) buildMenu();
       },
       dispose() {
         mounted = false;

@@ -25,7 +25,7 @@
     }
   ],
   "annotations": {
-    "workers/message": "Move steps right in Arabic and left in English without a toggle | v17.5",
-    "workers/tag": "cc-strip-17-5"
+    "workers/message": "Store directory, merchant steps, price and size filters, navigation and credits | v18",
+    "workers/tag": "cc-directory-18"
   }
 }

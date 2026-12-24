@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { StoreDirectory } from '@/components/StoreDirectory';
 import { getPublicCatalog } from '@/lib/catalog-server';
+import { directoryInventory } from '@/lib/directory-inventory';
 import { catalogMetadata, shouldIndexPage } from '@/lib/site-seo';
 
 type PageProps = { params: Promise<{ locale: string }> };
@@ -30,6 +31,9 @@ export default async function Stores({ params }: PageProps) {
   if (locale !== 'ar' && locale !== 'en') notFound();
   await connection();
   const catalog = await getPublicCatalog();
-  // Counts and cover photos are already on each store. No product rows are needed for hydration.
-  return <StoreDirectory locale={locale} initialCatalog={catalog ? { ...catalog, products: [] } : null} />;
+  return <StoreDirectory
+    locale={locale}
+    initialCatalog={catalog ? { ...catalog, products: [] } : null}
+    inventory={catalog ? directoryInventory(catalog.products) : undefined}
+  />;
 }

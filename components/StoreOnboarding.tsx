@@ -37,6 +37,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
   const [notice, setNotice] = useState<Notice>(null);
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [savedApplication, setSavedApplication] = useState<SavedApplication | null>(null);
+  const registrationStep = savedApplication ? 3 : user ? 2 : 1;
   const tx = (arabic: string, english: string) => ar ? arabic : english;
 
   async function detectStoreLocation() {
@@ -219,9 +220,16 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
         <PageBrand locale={locale} />
         {user ? <button className="outline-btn account-sign-out" type="button" onClick={signOut}>{tx('تسجيل الخروج', 'Sign out')}</button> : <a href={`/${locale}/stores`}>{tx('تصفح دليل المحلات', 'Browse the store directory')} ↗</a>}
       </header>
-      <section className="onboarding-card">
+      <section className="onboarding-card cc-join-card">
         <div className="eyebrow dark"><span/> {tx('انضم إلى دليل القاهرة', 'JOIN THE CAIRO DIRECTORY')}</div>
         <h1>{tx('خلّي محلك أقرب للاكتشاف.', 'Make your store easier to discover.')}</h1>
+        {configured && !authLoading && (!user || accountType === 'merchant') && (
+          <ol className="cc-merchant-steps" role="list" aria-label={tx('خطوات تسجيل المحل', 'Store registration steps')}>
+            <li aria-current={registrationStep === 1 ? 'step' : undefined}><b aria-hidden="true">1</b>{tx('إنشاء الحساب', 'Create account')}</li>
+            <li aria-current={registrationStep === 2 ? 'step' : undefined}><b aria-hidden="true">2</b>{tx('بيانات المحل', 'Store details')}</li>
+            <li aria-current={registrationStep === 3 ? 'step' : undefined}><b aria-hidden="true">3</b>{tx('مراجعة الطلب', 'Review')}</li>
+          </ol>
+        )}
         <p>{tx('اعرض منتجاتك ومعلومات محلك، وساعد العملاء على اختيار وجهتهم التالية. الشراء والزيارة يظلان مباشرة من المحل.', 'Share your pieces and store details so shoppers can plan a visit. Purchases happen directly at the store.')}</p>
 
         {!configured ? (
@@ -237,7 +245,6 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
           </div>
         ) : !user ? (
           <>
-            <div className="onboarding-step"><b>1</b><span>{tx('اختر طريقة إنشاء حساب المحل', 'Choose how to create your store account')}</span></div>
             <LegalConsentControl locale={locale} accountType="merchant" checked={legalAccepted} onChange={setLegalAccepted} />
             <AuthProviderButtons locale={locale} mode="register" accountType="merchant" legalConsentConfirmed={legalAccepted} />
             <div className="account-divider"><span>{tx('أو بالبريد الإلكتروني', 'OR WITH EMAIL')}</span></div>
@@ -269,7 +276,6 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
           <div className="onboarding-message error" role="alert">{tx('تعذر تحديد نوع الحساب. تأكد من تشغيل تحديث قاعدة البيانات ثم أعد تسجيل الدخول.', 'Could not identify the account type. Apply the database update, then sign in again.')}</div>
         ) : (
           <>
-            <div className="onboarding-step"><b>2</b><span>{tx('أكمل بيانات المحل وأرسل الطلب للمراجعة', 'Complete the store details and submit your application')}</span></div>
             <p>{tx('حساب التاجر جاهز. املأ بيانات المحل واضغط «إرسال طلب الانضمام للمراجعة» ليظهر طلبك لدى مدير الموقع.', 'Your store account is ready. Enter your store details and submit the application so the site administrator can review it.')}</p>
             <form className="onboarding-form" onSubmit={submitApplication}>
               <label>{tx('اسم مسؤول المحل', 'Store contact name')}<input required name="contact_name" defaultValue={contactName || String(user.user_metadata.full_name ?? '')} maxLength={120} /></label>

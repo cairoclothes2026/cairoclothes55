@@ -6,7 +6,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useS
 import { CompareScale } from '@/components/CompareScale';
 import { Heart, Home as HomeIcon, MapPin, Menu, Search, ShoppingBag, SlidersHorizontal, Store as StoreIcon, X, Tag, Navigation, Check, LocateFixed } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { comparisonIds, COMPARE_KEY, DISPLAY_BATCH, isProductKey, MAX_COMPARE, MAX_PRICE, isPriceOrder, normalizeDigits, parseReturnState, toggleId, type PriceOrder } from '@/lib/discovery-state';
+import { comparisonIds, COMPARE_KEY, DISPLAY_BATCH, editBudget, isProductKey, MAX_COMPARE, MAX_PRICE, isPriceOrder, parseReturnState, toggleId, type PriceOrder } from '@/lib/discovery-state';
 import { CatalogPlaceholder } from './home/CatalogPlaceholder';
 import { VisitQuestions } from './home/VisitQuestions';
 import { catalogSizes, CATEGORY_IDS, CATEGORY_LABEL, orderProducts, searchCatalog } from '@/lib/discovery-results';
@@ -462,12 +462,6 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                 <a href={favoritesPath}>{t(locale, 'المفضلة', 'Favorites')}</a>
                 <a href={`/${locale}/join-store`}>{t(locale, 'تسجيل محل', 'List your store')}</a>
               </nav>
-              <h2>{t(locale, 'أحدث القطع', 'Latest arrivals')}</h2>
-              {products.length > 0 ? (
-                <ul>{products.slice(0, 3).map(product => (
-                  <li key={product.id}><ProductLink href={`/${locale}/products/${encodeURIComponent(product.id)}`}>{ar ? product.ar : product.en}</ProductLink></li>
-                ))}</ul>
-              ) : <p>{catalogLoading || loadingMore ? t(locale, 'جارٍ التحميل…', 'Loading…') : catalogError ? t(locale, 'تعذر تحميل القطع.', 'Unable to load arrivals.') : t(locale, 'لا توجد قطع منشورة حاليًا.', 'No pieces have been published yet.')}</p>}
             </section>
           </div>
         </div>
@@ -569,11 +563,15 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               <label htmlFor="cc-price-value">{t(locale, 'أقصى سعر (ج.م)', 'Max price (EGP)')}</label>
               <div className="cc-price-controls">
                 <input type="range" aria-label={t(locale, 'أقصى سعر بالجنيه', 'Maximum price in EGP')} min={0} max={MAX_PRICE} step={1} value={max} onChange={(e) => setPriceText(e.target.value)} />
-                <input id="cc-price-value" type="text" dir="ltr" inputMode="numeric" value={priceText}
+                <input id="cc-price-value" type="text" dir="ltr" inputMode="numeric" value={priceText === '' ? '' : nf.format(max)}
                   onFocus={(e) => e.target.select()}
                   onChange={(e) => {
-                    const digits = normalizeDigits(e.target.value);
-                    if (/^\d*$/.test(digits)) setPriceText(digits === '' ? '' : String(Math.min(MAX_PRICE, Number(digits))));
+                    const field = e.currentTarget;
+                    const edit = editBudget(field.value, field.selectionStart, (e.nativeEvent as InputEvent).inputType);
+                    if (!edit) return;
+                    field.value = edit.display;
+                    field.setSelectionRange(edit.caret, edit.caret);
+                    setPriceText(edit.raw);
                   }}
                   onBlur={() => { if (priceText === '') setPriceText(String(MAX_PRICE)); }} />
               </div>
@@ -617,7 +615,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               <select id="cc-size" value={size} onChange={e => setSize(e.target.value)} disabled={!filtersReady}>
                 <option value="">{t(locale, 'كل المقاسات', 'All sizes')}</option>
                 {size && !sizes.includes(size) && <option value={size}>{size}</option>}
-                {sizes.map(value => <option key={value} value={value}>{value}</option>)}
+                {sizes.map(value => <option key={value} value={value}>{value === '5XL+' ? t(locale, 'أكبر من 4XL', 'Larger than 4XL') : value}</option>)}
               </select>
             </>}
             <select id="cc-price-order" aria-label={t(locale, 'ترتيب القطع حسب السعر بعد الخصم', 'Sort by price after discount')}

@@ -5,6 +5,18 @@ const site='https://shop.invalid';
 const req=(path,method='GET',headers={})=>new Request(site+path,{method,headers});
 const write={origin:site,'content-type':'application/json'};
 const product='/api/merchant/products';
+test('Retired credits and private exports cannot be served as public assets',()=>{
+  for(const path of ['/garment-credits.txt','/backup/','/backups/test','/old/example.sql.gz','/example.BAK','/archive/example.dump']){
+    for(const method of ['GET','HEAD']){
+      const result=guardRequest(req(path,method));
+      assert.equal(result.status,404);
+      assert.equal(result.body,null);
+    }
+  }
+  for(const path of ['/ar/stores','/ar/stores/backup','/cairo-clothes-hanger.png','/cc-interface-17.css']){
+    assert.equal(guardRequest(req(path)),null);
+  }
+});
 test('Only documented same-origin browser writes reach APIs',()=>{
   for(const method of ['POST','PATCH','DELETE','PUT']){
     assert.equal(guardRequest(req(product,method,write)),null);

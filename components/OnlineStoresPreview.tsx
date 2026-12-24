@@ -25,7 +25,7 @@ export function OnlineStoresPreview({ locale, shopId }: { locale: Locale; shopId
   const base = '/' + locale + '/online-stores';
   const shop = data.shops.find(s => s.id === shopId);
   const merchant = data.shops.find(s => s.id === merchantId) ?? data.shops[0];
-  const money = (value: number) => new Intl.NumberFormat(ar ? 'ar-EG' : 'en-EG', {style:'currency',currency:'EGP', maximumFractionDigits:2}).format(value);
+  const money = (value: number) => new Intl.NumberFormat(ar ? 'ar-EG-u-nu-latn' : 'en-EG', {style:'currency',currency:'EGP', maximumFractionDigits:2}).format(value);
   function save(next: PreviewState) {
     try { storePreview(next); return true; }
     catch { setMessage(t('تعذّر حفظ المعاينة في المتصفح. تأكد من توفر مساحة أو جرّب صورة أصغر.', 'Unable to save the preview in this browser. Check storage or try a smaller photo.')); return false; }

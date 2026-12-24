@@ -19,7 +19,7 @@ test('Both locales include the initial menu, current styles and the journey stri
   assert.match(read('components/home/HomeSections.tsx'),/<ol aria-hidden="true">/);
   assert.match(read('components/PageNavigation.tsx'),/ref=\{markDockReady\}/);
   assert.match(read('public/cc-nav-17.mjs'),/!dock\.hasAttribute\("data-cc-dock-ready"\)/);
-  assert.ok(read('public/cc-interface-17.mjs').includes('/cc-nav-17.mjs?v=2'));
+  assert.ok(read('public/cc-interface-17.mjs').includes('/cc-nav-17.mjs?v=3'));
   assert.doesNotMatch(read('app/storefront.css'),/var\(--cc-interactive-\w+,\s*revert-layer/);
   assert.throws(()=>applyBrowse17(new Map(),{}),/Unexpected v16/);
 });
@@ -48,6 +48,14 @@ test('A single edge-to-edge strip stays above search and filters even with zero 
   assert.doesNotMatch(src+css,/cc-strip-row/);
   assert.doesNotMatch(read('components/home/home.css'),/\.cc-home-first-screen > \.cc-journey\s*\{\s*display:\s*none/);
   assert.match(css,/\.cc-home-first-screen > \.cc-strip\s*\{[^}]*width:\s*100%;\s*margin:\s*0;\s*border-radius:\s*0;/);
+});
+
+test('Both menu renderers and footer omit retired content on first render',()=>{
+  const nav=read('public/cc-nav-17.mjs');
+  assert.doesNotMatch(nav+read('components/Discovery.tsx'),/أحدث القطع|Latest arrivals|ccu-latest|fillArrivals/);
+  assert.doesNotMatch(read('components/StorefrontFooter.tsx'),/garment-credits\.txt/);
+  assert.match(nav,/ccu-account/);
+  assert.match(read('app/[locale]/about/page.tsx'),/قم بإنشاء صفحة لمحلك/);
 });
 
 test('Feet match the moving street during stance across all five cycles at 60 and 120 Hz',()=>{

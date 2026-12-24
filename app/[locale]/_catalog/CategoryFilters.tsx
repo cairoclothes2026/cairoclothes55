@@ -25,12 +25,13 @@ export function CategoryFilters({ locale, path, results }: Props) {
         {ar ? 'المقاس' : 'Size'}
         <select name="size" defaultValue={filters.size ?? ''}>
           <option value="">{ar ? 'كل المقاسات' : 'All sizes'}</option>
-          {sizes.map(size => <option dir="auto" key={size} value={size}>{size}</option>)}
+          {sizes.map(size => <option dir="auto" key={size} value={size}>{size === '5XL+' ? (ar ? 'أكبر من 4XL' : 'Larger than 4XL') : size}</option>)}
         </select>
       </label>
       <label>
         {ar ? 'أقصى سعر (ج.م)' : 'Max price (EGP)'}
-        <input name="max" inputMode="decimal" maxLength={16} defaultValue={max}
+        <input name="max" inputMode="decimal" maxLength={16} dir="ltr"
+          defaultValue={filters.maxPrice === undefined ? max : formatNumber(filters.maxPrice, locale)}
           placeholder={ar ? 'بدون حد' : 'No limit'} aria-invalid={error === 'price' || undefined}
           aria-describedby={error === 'price' ? 'cc-category-error' : undefined} />
       </label>

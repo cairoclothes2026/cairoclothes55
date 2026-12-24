@@ -7,9 +7,10 @@ const names = ["cc-header-16.css","cc-interface-16.css","cc-interface-16.mjs","c
 const assets = Object.fromEntries(names.map(name=>['/'+name, read('public/'+name)]));
 const entries = ['_next/static/worker-entry-_JldUzuT.js','_next/static/layout-CP-Swm2_.js'];
 const layouts = ['app/(default)/layout.tsx','app/[locale]/layout.tsx'].map(path=>{
-  // The current interface stylesheet already has the v16.1 cache suffix.
+  // Reconstruct the v16.1 fixture from the current layout.
   const layout=read(path).replaceAll('-17.','-16.')
-    .replace('cc-interface-16.mjs?v=2','cc-interface-16.mjs')
+    .replace('cc-interface-16.css?v=3','cc-interface-16.css?v=2')
+    .replace('cc-interface-16.mjs?v=3','cc-interface-16.mjs')
     .replace(/^.*cc-strip-16.*\n/m,'');
   assert.equal(layout.match(/href="\/cc-interface-16\.css\?v=2"/g)?.length,1);
   return layout;

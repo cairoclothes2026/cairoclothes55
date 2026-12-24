@@ -38,16 +38,7 @@ function searchableText(product: Product, store: Store, area?: Area) {
   return normalize(parts.join(' '));
 }
 
-export function catalogSizes(products: readonly Product[]) {
-  const unique = new Map<string, string>();
-  for (const product of products) {
-    for (const value of product.sizes) {
-      const size = normalize(value);
-      if (size && !unique.has(size)) unique.set(size, value.trim());
-    }
-  }
-  return [...unique.values()].sort((a, b) => normalize(a).localeCompare(normalize(b), 'en', { numeric: true }));
-}
+export { catalogSizes } from './discovery-filter';
 
 // Accept only catalog data and the already submitted query. Sorting, filtering
 // and receiving another page must not run the weekly search operation again.

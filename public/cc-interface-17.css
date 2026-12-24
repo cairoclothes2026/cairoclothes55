@@ -57,9 +57,6 @@
     display:flex; align-items:center; min-height:44px; padding:7px 12px;
     width:100%; border-radius:9px; font-size:16px; line-height:1.5; overflow-wrap:anywhere;
   }
-  html body .ccu-groups .ccu-latest { background:#2524220a; border-radius:12px; padding-block:10px 4px; margin-top:6px }
-  html body .ccu-groups .ccu-latest :is(b,p) { display:block; margin:0; padding:4px 12px; color:#665748; font-size:14px }
-  html body .ccu-groups .ccu-latest a { font-size:15px }
   html body .ccu-groups>a.ccu-language { width:100%; justify-content:flex-start }
   html body .ccu-menu .ccu-bottom {
     display:flex; gap:12px; padding:16px 20px calc(16px + env(safe-area-inset-bottom,0px));
@@ -615,4 +612,289 @@ html body .cc-price-checked .cc-price-change {
       outline: none;
     }
   }
+}
+
+/* Shared secondary links on the directory, about and online stores pages. */
+html body :is(main.cc-about > a[href], .online-market .online-wrap > a.online-back, main.directory > a.back-home) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: start;
+  width: fit-content;
+  min-height: 44px;
+  gap: 8px;
+  padding: 8px 14px;
+  margin: 0 0 14px;
+  border-radius: 12px;
+  background: #25242210;
+  color: #252422;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 600;
+  text-decoration: none;
+  --cc-interactive-surface: #2524221a;
+}
+html body :is(main.cc-about > a[href], .online-wrap > a.online-back)::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M3 10 12 2 21 10V21H15V14H9V21H3Z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+html body main.cc-about > section:last-of-type { padding-block-end: 0; margin-block-end: 0; }
+html body main.cc-about section > a[href$="/join-store"] {
+  border-radius: 12px;
+  padding: 10px 18px;
+  margin: 6px 0 0;
+  background: var(--orange);
+  color: #252422;
+  font-weight: 700;
+  text-decoration: none;
+}
+html body .online-market .online-wrap p.online-notice {
+  background-color: #f0ede5;
+  color: #252422;
+  border-inline-start: 3px solid var(--orange);
+  line-height: 1.7;
+}
+html body .cc-site-foot .cc-foot-meta a.cc-site-lang {
+  background-color: rgb(255 252 242 / 9%);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgb(255 252 242 / 10%);
+  padding-inline: 14px;
+  justify-content: center;
+  min-block-size: 44px;
+  text-decoration: none;
+  --cc-interactive-surface: rgb(255 252 242 / 16%);
+  --cc-interactive-ink: var(--paper);
+}
+@media (max-width: 600px) {
+  html body .ccu-menu .ccu-groups details > :is(a,button) {
+    display: flex;
+    justify-content: flex-start;
+    text-align: start;
+    align-items: center;
+    padding: 7px 10px;
+    margin: 0;
+    gap: 10px;
+    font: inherit;
+    font-size: 16px;
+    text-decoration: none;
+    min-height: 44px;
+  }
+  .ccu-account > :is(a,button) svg { width: 19px; height: 19px; flex: none; }
+}
+
+/* Store directory: mirrors the storefront's paper, charcoal and orange. */
+.directory .cc-directory-filter {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 32rem;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--cream);
+}
+.directory .cc-directory-filter button {
+  --cc-interactive-surface: var(--paper);
+  --cc-interactive-ink: var(--green);
+  min-height: 44px;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  font-size: clamp(13px, 3.8vw, 16px);
+  font-weight: 700;
+}
+.directory .cc-directory-filter button[aria-pressed="true"] {
+  --cc-interactive-surface: var(--orange);
+  background: var(--orange);
+  color: var(--green);
+}
+.directory .cc-directory-filter button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.directory .directory-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(10px, 1.6vw, 18px);
+  margin-top: 16px;
+}
+.directory .directory-card > img { aspect-ratio: 4 / 3; object-position: 50% 36%; }
+.directory .directory-card > div {
+  padding: clamp(10px, 1.5vw, 14px);
+  gap: 5px;
+  align-items: stretch;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.directory .directory-card h2 {
+  margin: 0;
+  font-size: clamp(16px, 3.9vw, 19px);
+  line-height: 1.35;
+}
+.directory .directory-card p {
+  margin: 0;
+  font-size: clamp(13px, 3.2vw, 14px);
+  line-height: 1.45;
+}
+.directory .directory-card .cc-directory-address {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--green);
+}
+.cc-directory-address svg { flex-shrink: 0; margin-top: 2px; }
+.directory .directory-card b {
+  margin-top: auto;
+  padding-top: 5px;
+  font-size: 13px;
+  color: var(--green);
+}
+@media (max-width: 1100px) {
+  .directory .directory-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 880px) {
+  .directory .directory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .directory .directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+}
+@media (max-width: 299px) {
+  .directory .directory-grid { grid-template-columns: 1fr; }
+  .directory .cc-directory-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* The signed-out dashboard already has a full-size wordmark above this row. */
+.onboarding-page .cc-merchant-bar {
+  width: min(100% - 32px, 39rem);
+  margin: clamp(10px, 2.6vw, 24px) auto 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.onboarding-page .cc-merchant-bar a[href] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: clamp(15px, 4vw, 17px);
+  font-weight: 700;
+  line-height: 1.35;
+  border-radius: 12px;
+  color: var(--green);
+  text-decoration: none;
+}
+.onboarding-page .cc-merchant-bar a.cc-merchant-join {
+  --cc-interactive-surface: var(--orange);
+  --cc-interactive-ink: var(--green);
+  background: var(--green);
+  color: var(--paper);
+  font-size: 14px;
+  padding-inline: 16px;
+}
+.cc-merchant-join span { color: var(--orange); font-size: 18px; }
+.onboarding-page .cc-merchant-login .cc-merchant-heading {
+  position: relative;
+  background: var(--green);
+  color: var(--paper);
+  border-radius: 19px;
+  padding: 18px clamp(17px, 4vw, 32px) 21px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.cc-merchant-heading > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.cc-merchant-heading > div::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+.onboarding-page .cc-merchant-heading h1 {
+  margin: 4px 0 0;
+  font-size: clamp(25px, 4.2vw, 38px);
+  line-height: 1.45;
+  color: inherit;
+}
+.cc-merchant-heading::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: clamp(17px, 4vw, 32px);
+  bottom: -2px;
+  width: 39px;
+  height: 5px;
+  border-radius: 8px;
+  background: var(--orange);
+}
+html body .onboarding-page .cc-merchant-login > p { margin-block: 2px; }
+
+/* Keep the heading joined while the merchant form switches to review. */
+html body .onboarding-page .onboarding-card.cc-join-card {
+  row-gap: 14px;
+}
+html body .onboarding-page .onboarding-card.cc-join-card > .eyebrow.dark + h1 {
+  margin-block: -14px 0;
+}
+html body .onboarding-page .onboarding-card.cc-join-card > p,
+html body .onboarding-page .account-choice-followup > p { margin-block: 0; }
+
+/* Registration progress follows the locale's inline direction. */
+.onboarding-page .cc-merchant-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+}
+.cc-merchant-steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(13px, 3.5vw, 15px);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--slate);
+}
+.cc-merchant-steps li + li::before {
+  content: "";
+  position: absolute;
+  inset-inline-end: calc(50% + 20px);
+  top: 14px;
+  width: calc(100% - 40px);
+  height: 2px;
+  background: var(--stone);
+}
+.cc-merchant-steps b {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--cream);
+  color: var(--green);
+  font-size: 15px;
+}
+.cc-merchant-steps [aria-current="step"] { color: var(--green); font-weight: 700; }
+.cc-merchant-steps [aria-current="step"] b,
+.cc-merchant-steps [aria-current="step"]::before,
+.cc-merchant-steps li:has(~ [aria-current="step"])::before { background: var(--orange); }
+.cc-merchant-steps li:has(~ [aria-current="step"]) b {
+  background: var(--green);
+  color: var(--paper);
 }

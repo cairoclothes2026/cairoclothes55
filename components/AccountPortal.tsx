@@ -173,7 +173,12 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
           </div>
         </>}
         {registering && accountType === 'merchant' && <div className="account-choice-followup">
-          <p>{tx('أنشئ حساب المحل بالبريد أو تابع باستخدام إحدى وسائل الدخول الاجتماعي المتاحة.', 'Create a store account with email or continue with an available social sign-in method.')}</p>
+          <ol className="cc-merchant-steps" role="list" aria-label={tx('خطوات تسجيل المحل', 'Store registration steps')}>
+            <li aria-current="step"><b aria-hidden="true">1</b>{tx('إنشاء الحساب', 'Create account')}</li>
+            <li><b aria-hidden="true">2</b>{tx('بيانات المحل', 'Store details')}</li>
+            <li><b aria-hidden="true">3</b>{tx('مراجعة الطلب', 'Review')}</li>
+          </ol>
+          <p>{tx('سجّل بالبريد أو بحساب اجتماعي، ثم أضف بيانات محلك وأرسلها للمراجعة.', 'Register with email or a social account, then enter your store details and submit them for review.')}</p>
           <LegalConsentControl locale={locale} accountType="merchant" checked={legalAccepted} onChange={setLegalAccepted} />
           <AuthProviderButtons locale={locale} mode="register" accountType="merchant" legalConsentConfirmed={legalAccepted} />
           <div className="account-divider"><span>{tx('أو بالبريد الإلكتروني', 'OR WITH EMAIL')}</span></div>
