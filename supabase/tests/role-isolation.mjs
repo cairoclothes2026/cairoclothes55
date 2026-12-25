@@ -345,6 +345,27 @@ try {
     await expect('reject coupon edits', 'update public.coupons set discount_percent=10 where store_id=$1', [storeId(1)], '42501');
   });
   console.log(JSON.stringify({scope:'merchant writes',passed:checks.length-beforeMerchant,checks:checks.slice(beforeMerchant)}));
+  const beforeCapacity = checks.length;
+  step = 'storage capacity';
+  await db.exec(await readFile(new URL('20261225225220_bound_store_storage_objects.sql', migrations), 'utf8'));
+  const folder = storeId(1) + '/';
+  const [{ total }] = await query("select count(*)::int as total from storage.objects where bucket_id='product-images' and name like $1", [folder+'%']);
+  await query("insert into storage.objects(bucket_id,name) select 'product-images',$1||i||'.webp' from generate_series(1,20-$2::int) i", [folder,total]);
+  const upload = "insert into storage.objects(bucket_id,name) values ('product-images',$1)";
+  await testRole('storage reserve',1,'aal1',async expect => {
+    await expect('two replacement slots available',upload+",('product-images',$2)",[folder+'new.webp',folder+'next.webp'],[]);
+    await expect('bulk uploads respect the bound',upload+",('product-images',$2),('product-images',$3)",[folder+'a.webp',folder+'b.webp',folder+'c.webp'],'42501');
+    await expect('reserve is not permission to upload elsewhere',upload,[storeId(2)+'/other.webp'],'42501');
+  });
+  await query(upload+",('product-images',$2)",[folder+'a.webp',folder+'b.webp']);
+  await testRole('full folder',1,'aal1',async expect => {
+    await expect('unattached upload denied',upload,[folder+'orphan.webp'],'42501');
+    await expect('nested upload denied',upload,[folder+'nested/orphan.webp'],'42501');
+  });
+  await testRole('other folder',2,'aal1',async expect => {
+    await expect('independent capacity',upload,[storeId(2)+'/own.webp'],[]);
+  });
+  console.log(JSON.stringify({scope:'storage capacity',passed:checks.length-beforeCapacity}));
 } catch (error) {
   console.error(step, error.code, error.message, error.actual, error.expected);
   process.exitCode=1;
