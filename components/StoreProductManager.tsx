@@ -14,6 +14,7 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 import { AuthProviderButtons } from '@/components/AuthProviderButtons';
 import { AccountDeletion } from '@/components/AccountDeletion';
 import { legalRegistrationStatus, registrationContinuationPath } from '@/lib/legal-registration';
+import { priceStep } from '@/lib/price-step';
 import { StoreAddressForm } from '@/components/StoreAddressForm';
 import { StorePhoneForm } from '@/components/StorePhoneForm';
 import { PageBrand } from '@/components/PageBrand';
@@ -149,7 +150,6 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const [busy, setBusy] = useState(false);
   const priceRequest = useRef<AbortController | null>(null);
   const [savingPriceId, setSavingPriceId] = useState('');
-  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [reloadKey, setReloadKey] = useState(0);
   const [productRefresh, setProductRefresh] = useState(0);
 
@@ -397,32 +397,24 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
     }
   }
 
-  async function savePrice(product: ProductRow, value: number | string | undefined) {
-    if (value === undefined || priceRequest.current || product.store_id !== selectedStoreId || loadingProducts) return;
-    const previousPrice = Number(product.price_egp);
-    const nextPrice = value === '' ? NaN : Number(value);
-    function clearDraft() {
-      setPriceDrafts((current) => {
-        const next = { ...current };
-        delete next[product.id];
-        return next;
-      });
-    }
-    if (!Number.isFinite(nextPrice) || nextPrice < 0 || nextPrice > 10000000) {
-      clearDraft();
-      setNotice({ kind: 'error', text: tx('أدخل سعرًا من صفر إلى 10,000,000 جنيه.', 'Enter a price from 0 to 10,000,000 EGP.') });
-      return;
-    }
-    if (nextPrice === previousPrice) {
-      clearDraft();
-      return;
-    }
+  function confirmStep(product: ProductRow, direction: -1 | 1) {
+    const result = priceStep(Number(product.price_egp), Number(product.discount_percent), direction);
+    if (!result || priceRequest.current || busy) return;
+    const money = (n: number) => n.toLocaleString('en-US');
+    const prompt = tx(
+      `تغيير سعر بيع «${product.name_ar}» من ${money(result.sale)} إلى ${money(result.next)} جنيه؟ السعر قبل الخصم هيبقى ${money(result.base)} جنيه بنفس نسبة الخصم.`,
+      `Change the sale price of “${product.name_en}” from ${money(result.sale)} to ${money(result.next)} EGP? The list price will be ${money(result.base)} EGP at the same discount.`,
+    );
+    if (window.confirm(prompt)) void savePrice(product, result.base);
+  }
 
+  async function savePrice(product: ProductRow, nextPrice: number) {
+    if (priceRequest.current || product.store_id !== selectedStoreId || loadingProducts) return;
+    const previousPrice = Number(product.price_egp);
     const controller = new AbortController();
     priceRequest.current = controller;
     setSavingPriceId(product.id);
     setNotice(null);
-    setPriceDrafts((current) => ({ ...current, [product.id]: String(nextPrice) }));
     try {
       const response = await fetch('/api/merchant/products', {
         method: 'PATCH',
@@ -434,6 +426,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
           product_id: product.id,
           price_egp: nextPrice,
           previous_price_egp: previousPrice,
+          previous_discount_percent: Number(product.discount_percent),
         }),
       });
       const result = await response.json() as { product?: ProductRow; error?: string };
@@ -453,7 +446,6 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       }
     } finally {
       priceRequest.current = null;
-      clearDraft();
       setSavingPriceId('');
     }
   }
@@ -530,7 +522,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
           {stores.length === 0 && !loadError && <section className="admin-panel merchant-empty"><h2>{tx('لا يوجد محل مرتبط بهذا الحساب', 'No store is linked to this account')}</h2><p>{tx('استخدم بريد مالك المحل أو مديره. إذا أرسلت طلبًا للتو، سجّل الدخول بالبريد نفسه بعد تأكيده.', 'Sign in with the store owner or manager email. If you just submitted an application, use the same email after confirming it.')}</p></section>}
 
           {stores.length > 0 && <>
-            <div className="merchant-store-picker"><label htmlFor="merchant-store">{tx('المحل', 'Store')}</label><select id="merchant-store" value={selectedStoreId} onChange={(event) => { const nextId = event.target.value; const nextStore = stores.find((store) => store.id === nextId); setProducts([]); setPriceDrafts({}); setSelectedStoreId(nextId); setLocationDraft(nextStore?.location_url ?? ''); }}>{stores.map((store) => <option key={store.id} value={store.id}>{ar ? store.name_ar : store.name_en} · {store.status === 'active' ? tx('معتمد', 'Approved') : store.status === 'pending' ? tx('قيد المراجعة', 'Pending') : store.status === 'paused' ? tx('موقوف', 'Paused') : tx('مرفوض', 'Rejected')}</option>)}</select><button className="outline-btn" type="button" onClick={() => setReloadKey((value) => value + 1)}><RefreshCw size={14}/>{tx('تحديث', 'Refresh')}</button></div>
+            <div className="merchant-store-picker"><label htmlFor="merchant-store">{tx('المحل', 'Store')}</label><select id="merchant-store" value={selectedStoreId} onChange={(event) => { const nextId = event.target.value; const nextStore = stores.find((store) => store.id === nextId); setProducts([]); setSelectedStoreId(nextId); setLocationDraft(nextStore?.location_url ?? ''); }}>{stores.map((store) => <option key={store.id} value={store.id}>{ar ? store.name_ar : store.name_en} · {store.status === 'active' ? tx('معتمد', 'Approved') : store.status === 'pending' ? tx('قيد المراجعة', 'Pending') : store.status === 'paused' ? tx('موقوف', 'Paused') : tx('مرفوض', 'Rejected')}</option>)}</select><button className="outline-btn" type="button" onClick={() => setReloadKey((value) => value + 1)}><RefreshCw size={14}/>{tx('تحديث', 'Refresh')}</button></div>
             {dashboardView === 'details' && <>
             {selectedStore && <div className="admin-panel merchant-location-panel">
               <strong><bdi>{ar ? selectedStore.name_ar || selectedStore.name_en : selectedStore.name_en || selectedStore.name_ar}</bdi></strong>
@@ -568,7 +560,13 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
                 const image = product.images?.[0];
                 return <article className="merchant-product-card" key={product.id}>
                   <div className="merchant-product-image" style={image ? { backgroundImage: `url("${image.replace(/["\\]/g, '')}")` } : undefined}>{!image && <ImagePlus size={22}/>}</div>
-                  <div className="merchant-product-copy"><div className="merchant-product-title"><h3>{ar ? product.name_ar : product.name_en}</h3><span className={product.available ? 'merchant-availability' : 'merchant-availability off'}>{product.available ? tx('متاح', 'Available') : tx('غير متاح', 'Unavailable')}</span></div><div className="merchant-price-adjust"><button type="button" className="price-step-btn" aria-label={tx('إنقاص السعر 10 جنيهات', 'Decrease price by 10 EGP')} disabled={loadingProducts || Boolean(savingPriceId) || Number(product.price_egp) <= 0} onClick={() => void savePrice(product, Math.max(0, Number(product.price_egp) - 10))}><Minus size={14}/></button><input className="merchant-price-input" type="number" min="0" max="10000000" step="0.01" aria-label={tx('سعر المنتج بالجنيه', 'Product price in EGP')} value={priceDrafts[product.id] ?? String(product.price_egp)} disabled={loadingProducts || Boolean(savingPriceId)} onChange={(event) => setPriceDrafts((current) => ({ ...current, [product.id]: event.target.value }))} onBlur={() => void savePrice(product, priceDrafts[product.id])} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }}/><span>{tx('جنيه', 'EGP')}</span><button type="button" className="price-step-btn" aria-label={tx('زيادة السعر 10 جنيهات', 'Increase price by 10 EGP')} disabled={loadingProducts || Boolean(savingPriceId)} onClick={() => void savePrice(product, Number(product.price_egp) + 10)}><Plus size={14}/></button>{savingPriceId === product.id && <small role="status">{tx('حفظ…', 'Saving…')}</small>}</div><div className="merchant-product-size-summary"><small>{tx('المقاسات:', 'Sizes:')}</small>{(product.sizes ?? []).length ? product.sizes.map((size) => <span key={size}>{size}</span>) : <small>{tx('غير محددة', 'Not set')}</small>}</div>{selectedStore.member_role === 'owner' && <section className="product-click-count"><strong>{tx('الإحصائيات', 'Statistics')}</strong><div>{tx('عدد الضغطات على المنتج', 'Product clicks')} · {product.clicks == null ? tx('غير متاح', 'Unavailable') : formatNumber(product.clicks, locale)}</div></section>}<small>{tx('آخر تحديث', 'Updated')} · {dateText(product.updated_at)}</small></div>
+                  <div className="merchant-product-copy"><div className="merchant-product-title"><h3>{ar ? product.name_ar : product.name_en}</h3><span className={product.available ? 'merchant-availability' : 'merchant-availability off'}>{product.available ? tx('متاح', 'Available') : tx('غير متاح', 'Unavailable')}</span></div><div className="merchant-price-adjust">
+                    <button type="button" className="price-step-btn" aria-label={tx('إنقاص سعر البيع 10 جنيهات', 'Decrease sale price by 10 EGP')} disabled={busy || loadingProducts || !!savingPriceId || !priceStep(Number(product.price_egp), Number(product.discount_percent), -1)} onClick={() => confirmStep(product, -1)}><Minus size={14}/></button>
+                    <output>{Number(product.price_egp).toLocaleString('en-US')} {tx('جنيه قبل الخصم', 'EGP before discount')}</output>
+                    <button type="button" className="price-step-btn" aria-label={tx('زيادة سعر البيع 10 جنيهات', 'Increase sale price by 10 EGP')} disabled={busy || loadingProducts || !!savingPriceId || !priceStep(Number(product.price_egp), Number(product.discount_percent), 1)} onClick={() => confirmStep(product, 1)}><Plus size={14}/></button>
+                    <button type="button" className="outline-btn" disabled={busy || !!savingPriceId} onClick={() => beginEdit(product)}>{tx('تعديل السعر', 'Edit price')}</button>
+                    {savingPriceId === product.id && <small role="status">{tx('حفظ…', 'Saving…')}</small>}
+                  </div><div className="merchant-product-size-summary"><small>{tx('المقاسات:', 'Sizes:')}</small>{(product.sizes ?? []).length ? product.sizes.map((size) => <span key={size}>{size}</span>) : <small>{tx('غير محددة', 'Not set')}</small>}</div>{selectedStore.member_role === 'owner' && <section className="product-click-count"><strong>{tx('الإحصائيات', 'Statistics')}</strong><div>{tx('عدد الضغطات على المنتج', 'Product clicks')} · {product.clicks == null ? tx('غير متاح', 'Unavailable') : formatNumber(product.clicks, locale)}</div></section>}<small>{tx('آخر تحديث', 'Updated')} · {dateText(product.updated_at)}</small></div>
                   <div className="merchant-product-actions"><button type="button" className="outline-btn" disabled={busy || savingPriceId === product.id} onClick={() => beginEdit(product)}><Pencil size={14}/>{tx('تعديل', 'Edit')}</button><button type="button" className="outline-btn delete-product-btn" disabled={busy || savingPriceId === product.id} onClick={() => void deleteProduct(product)}><Trash2 size={14}/>{tx('حذف', 'Delete')}</button></div>
                 </article>;
               })}</div>

@@ -195,3 +195,10 @@ test('edits reject noncanonical or unrelated photo links before quota or storage
   assert.equal((await save({ input: { ...draft, image_url: photo } })).status, 429);
   assert.equal(calls.length, 1);
 });
+
+test('sale confirmation rejects a discount changed after the preview', async t => {
+  const calls = fixture(t, {wait:0});
+  const result = await save({input:{...draft,action:'price',previous_price_egp:100,previous_discount_percent:20}});
+  assert.equal(result.status,409);
+  assert.equal(calls.includes('update'),false);
+});

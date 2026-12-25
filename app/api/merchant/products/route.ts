@@ -14,6 +14,7 @@ const productFields = 'id,store_id,name_ar,name_en,description_ar,description_en
 type ProductInput = {
   action?: unknown;
   previous_price_egp?: unknown;
+  previous_discount_percent?: unknown;
   attributes?: unknown;
   store_id?: unknown;
   product_id?: unknown;
@@ -319,11 +320,14 @@ async function saveProduct(request: NextRequest, editing: boolean) {
     try {
       const access = await requireStoreManager(storeId, session);
       if (!('store' in access)) return access.response;
-      const before = await access.supabase.from('products').select('discount_percent')
+      const before = await access.supabase.from('products').select(productFields)
         .eq('id', productId).eq('store_id', access.store.id).maybeSingle();
       if (before.error) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
       if (!before.data) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
       const rate = Number(before.data.discount_percent);
+      if (body.previous_discount_percent !== undefined && body.previous_discount_percent !== rate) {
+        return NextResponse.json({ error: 'price_changed', product: before.data }, { status: 409 });
+      }
       if (!isRoundedSale(body.price_egp, rate)) return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
       // Match both the price and the discount that were used for validation.
       const { data, error } = await access.supabase.from('products')
