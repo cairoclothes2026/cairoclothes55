@@ -13,7 +13,7 @@ type CatalogState = { data: CatalogData | null; loading: boolean; error: string 
 const demoCatalog: CatalogData = { areas: demoAreas, stores: demoStores, products: demoProducts, source: 'demo' };
 
 // Match the server's anonymous policy even when a merchant is signed in.
-function publicReader() {
+export function publicReader() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     accessToken: async () => null,
     db: { timeout: 12_000 },

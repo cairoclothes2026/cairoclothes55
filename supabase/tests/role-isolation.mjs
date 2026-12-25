@@ -371,6 +371,11 @@ try {
   const { exerciseCatalogPages } = await import('./catalog-page.mjs');
   await exerciseCatalogPages({ db, query, photoPrefix });
   console.log('PASS catalog pagination and facets');
+  step = 'discovery cursor and filters';
+  await db.exec(await readFile(new URL('20261225230017_discovery_cursor.sql', migrations), 'utf8'));
+  const { exerciseDiscovery } = await import('./discovery-pages.mjs');
+  await exerciseDiscovery({ db, query, testRole, storeId });
+  console.log('PASS discovery cursor and filters');
 } catch (error) {
   console.error(step, error.code, error.message, error.actual, error.expected);
   process.exitCode=1;

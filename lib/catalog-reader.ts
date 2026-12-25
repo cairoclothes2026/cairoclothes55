@@ -237,3 +237,50 @@ export async function readProduct(db: SupabaseClient, id: string): Promise<Catal
   const area = await db.from('areas').select(areaFields).eq('id', store.data.area_id).eq('active', true).maybeSingle<AreaRow>();
   return assemble(area.data ? [area.data] : [], [store.data], [product.data], []);
 }
+
+// Only anonymous RLS-visible cards and the stores for that page. Comparison
+// deep links use the same projection for at most three explicit product IDs.
+export type DiscoveryFilters = {
+  columns?: number;
+  order?: 'ascending' | 'descending' | 'featured';
+  query?: string;
+  category?: Product['category'] | null;
+  area?: string;
+  size?: string;
+  onlyAvailable?: boolean;
+  maxPrice?: number;
+  attributes?: Record<string, string>;
+  nearby?: string[];
+  ids?: string[];
+  metadata?: boolean;
+};
+type DiscoveryResponse = {
+  rows: ProductRow[]; stores: StoreRow[]; areas?: AreaRow[];
+  sizes?: string[]; categories?: Product['category'][]; publishedAreas?: string[];
+  cursor: (string | number)[] | null; total: number;
+};
+
+export async function readDiscoveryPage(
+  db: SupabaseClient, filters: DiscoveryFilters, after?: (string | number)[], signal?: AbortSignal,
+): Promise<CatalogData> {
+  signal?.throwIfAborted();
+  const query = db.rpc('cc_discovery_page', { p_filters: filters, p_after: after ?? null });
+  if (signal) query.abortSignal(signal);
+  const { data, error } = await query;
+  signal?.throwIfAborted();
+  const result = data as DiscoveryResponse;
+  if (error || !result || !Array.isArray(result.rows) || result.rows.length > 20 ||
+      !Array.isArray(result.stores) || result.stores.length > result.rows.length ||
+      (result.cursor !== null && (!Array.isArray(result.cursor) || result.cursor.length !== 6 ||
+        !result.rows.length || JSON.stringify(result.cursor) === JSON.stringify(after)))) {
+    throw new Error('discovery_unavailable');
+  }
+  const coupons = result.rows.length ? await readCoupons(db, { productIds: result.rows.map(p => p.id) }, signal) : [];
+  const page = assemble(result.areas ?? [], result.stores, result.rows, coupons);
+  if (page.products.length !== result.rows.length) throw new Error('invalid_discovery_page');
+  page.discovery = {
+    after: result.cursor ?? undefined, total: result.total, sizes: result.sizes,
+    categories: result.categories, publishedAreas: result.publishedAreas,
+  };
+  return page;
+}
