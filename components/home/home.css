@@ -1297,7 +1297,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home .cc-filters .cc-price { display: grid; grid-template-columns: 1fr; gap: 4px; }
   .cc-home .cc-chips { display: none; }
   .cc-home .cc-count { margin: 0 0 10px; font-size: 11px; }
-  .cc-home .cc-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: clamp(4px, 1.5vw, 8px); }
+  .cc-home .cc-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: clamp(4px, 1.5vw, 8px); }
   .cc-home .cc-card { border-radius: 12px; overflow: hidden; }
   .cc-home .cc-card-media { aspect-ratio: 4 / 4.5; }
   .cc-home .cc-card-body { gap: 5px; padding: 6px; overflow-wrap: anywhere; }
