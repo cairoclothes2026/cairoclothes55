@@ -52,12 +52,12 @@ export async function publicRead(
 
 // Background retries must not share a failed React render result.
 export function warmDiscovery() {
-  return publicRead('catalog:discovery', (db) => readCatalog(db, 'discovery'));
+  return publicRead('catalog:discovery-v2', (db) => readCatalog(db, 'discovery'));
 }
 
 // React.cache deduplicates this render. The edge cache only serves an anonymous, revision-checked catalog.
 export const getPublicCatalog = cache((id?: string, mode: 'all' | 'discovery' = 'all') => id === undefined
-  ? publicRead('catalog:' + mode, (db) => readCatalog(db, mode))
+  ? publicRead(mode === 'discovery' ? 'catalog:discovery-v2' : 'catalog:all', (db) => readCatalog(db, mode))
   : publicRead('product:' + id, (db) => readProduct(db, id)));
 
 export const getStoreCatalog = cache((slug: string) => {

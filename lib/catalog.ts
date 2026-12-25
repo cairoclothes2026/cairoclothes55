@@ -6,7 +6,7 @@ export type Product = { updatedAt?: string; piece_type?: string; colors?: string
 export type CatalogData = { areas: Area[]; stores: Store[]; products: Product[]; source: 'demo' | 'database'; discovery?: {
   after?: (string | number)[]; total: number; sizes?: string[];
   categories?: Product['category'][]; publishedAreas?: string[];
-}; nextPage?: { createdAt: string; id: string } };
+} };
 export const areas: Area[] = [
  {id:'nasr-city',ar:'مدينة نصر',en:'Nasr City'},{id:'new-cairo',ar:'التجمع',en:'New Cairo'},{id:'heliopolis',ar:'مصر الجديدة',en:'Heliopolis'},{id:'maadi',ar:'المعادي',en:'Maadi'},{id:'mohandessin',ar:'المهندسين',en:'Mohandessin'},{id:'zamalek',ar:'الزمالك',en:'Zamalek'},{id:'downtown',ar:'وسط البلد',en:'Downtown'},{id:'6-october',ar:'6 أكتوبر',en:'6th of October'},{id:'giza',ar:'الهرم',en:'Haram'}
 ];

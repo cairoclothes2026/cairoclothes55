@@ -276,11 +276,10 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const productFilterKey = useMemo(() => JSON.stringify({
     area: nearbyLocation ? 'all' : area, category, query, order, columns, size, onlyAvailable, maxPrice,
     attributes: attributeKeys.some(k => attributes[k]) ? attributes : undefined,
-    nearby: nearbyLocation ? [...nearbyStoreIds] : undefined, metadata: !catalog?.discovery,
+    nearby: nearbyLocation ? [...nearbyStoreIds] : undefined, metadata: !catalog?.discovery?.sizes,
   }), [area, category, query, order, columns, size, onlyAvailable, maxPrice, attributes, nearbyLocation, nearbyStoreIds, catalog]);
   const visibleProductLimit = returnLimit ?? (productPage.key === productFilterKey ? productPage.limit : DISPLAY_BATCH);
-  const useInitial = !hasActiveFilters && !allSizesRequested && Boolean(catalog) &&
-    (catalog?.discovery ? columns === 5 : !catalog?.nextPage || visibleProductLimit <= initialProducts.length);
+  const useInitial = !hasActiveFilters && !allSizesRequested && columns === 5 && Boolean(catalog?.discovery);
   const results = useDiscoveryPage(catalog, productFilterKey, useInitial, visibleProductLimit);
   const products = results.data?.products ?? EMPTY_PRODUCTS;
   const stores = results.data?.stores ?? EMPTY_STORES;
@@ -296,7 +295,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const compare = selectedIds.filter(id => productIndex.has(id));
   const storeById = (id: string) => storeIndex.get(id)!;
   const productById = (id: string) => productIndex.get(id)!;
-  const metadata = catalog?.discovery ?? results.data?.discovery;
+  const metadata = catalog?.discovery?.sizes ? catalog.discovery : results.data?.discovery;
   const sizes = useMemo(() => catalogSizes(metadata?.sizes ? [{ sizes: metadata.sizes }] : products), [metadata, products]);
 
   // Isolated, offline demo fixtures retain the in-memory filter. Live rows
@@ -326,7 +325,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
     metadata?.categories?.includes(id) ?? products.some(product => product.category === id));
   const publishedAreas = areas.filter(a =>
     metadata?.publishedAreas?.includes(a.id) ?? stores.some(store => store.areaId === a.id));
-  const hasMore = Boolean(results.data?.discovery?.after || results.data?.nextPage);
+  const hasMore = Boolean(results.data?.discovery?.after);
   const loadingMore = results.loading;
   const catalogError = initialError || results.error;
   const retry = initialError ? retryInitial : results.retry;

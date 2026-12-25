@@ -148,41 +148,6 @@ async function readCoupons(db: SupabaseClient, filter: { productIds?: string[]; 
   });
 }
 
-const PAGE_SIZE = 40;
-
-async function readProductPage(db: SupabaseClient, cursor?: CatalogData['nextPage'], signal?: AbortSignal) {
-  signal?.throwIfAborted();
-  const query = db.from('products').select(`${cardFields},created_at`).eq('active', true)
-    .order('created_at', { ascending: false }).order('id').limit(PAGE_SIZE + 1);
-  if (cursor) query.or(`created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.gt.${cursor.id})`);
-  if (signal) query.abortSignal(signal);
-  const { data, error } = await query;
-  signal?.throwIfAborted();
-  if (error) throw new Error('products_unavailable');
-  const rows = data.slice(0, PAGE_SIZE);
-  // Advance by raw rows, even when an entire page consists of excluded demo records.
-  const last = rows[PAGE_SIZE - 1];
-  const nextPage = data.length > PAGE_SIZE ? { createdAt: last.created_at, id: last.id } : undefined;
-  const coupons = await readCoupons(db, { productIds: rows.map((row) => row.id) }, signal);
-  return { rows, coupons, nextPage };
-}
-
-export async function readMoreProducts(db: SupabaseClient, catalog: CatalogData, signal: AbortSignal): Promise<CatalogData> {
-  if (!catalog.nextPage) return catalog;
-  const { rows, coupons, nextPage } = await readProductPage(db, catalog.nextPage, signal);
-  const storeAreas = new Map(catalog.stores.map((store) => [store.id, store.areaId]));
-  const page = mapProducts(rows, coupons, storeAreas);
-  const loaded = new Set(catalog.products.map((product) => product.id));
-  const additions = page.products.filter((product) => !loaded.has(product.id));
-  const addedInventory = inventory(additions);
-  const stores = catalog.stores.map((store) => {
-    const added = addedInventory.get(store.id);
-    if (!added) return store;
-    return { ...store, products: store.products + added.count, image: store.products ? store.image : added.image ?? store.image };
-  });
-  return { ...catalog, stores, products: [...catalog.products, ...additions], nextPage };
-}
-
 function readProducts(db: SupabaseClient, filter: { storeId?: string; category?: Product['category'] }, signal?: AbortSignal) {
   return readPages<ProductRow>((a, b, first) => {
     const options = first ? { count: 'exact' as const } : {};
@@ -196,18 +161,17 @@ function readProducts(db: SupabaseClient, filter: { storeId?: string; category?:
 }
 
 export async function readCatalog(db: SupabaseClient, mode: 'all' | 'discovery' | Product['category'] = 'all', signal?: AbortSignal): Promise<CatalogData> {
-  const category = mode === 'all' || mode === 'discovery' ? undefined : mode;
+  if (mode === 'discovery') return readDiscoveryPage(db, { columns: 5, metadata: true }, undefined, signal);
+  const category = mode === 'all' ? undefined : mode;
   const [areas, stores, page] = await Promise.all([
     readPages<AreaRow>((a, b, first) => db.from('areas').select(areaFields, first ? { count: 'exact' } : {}).eq('active', true).order('name_en').order('id').range(a, b), signal),
     readPages<StoreRow>((a, b, first) => db.from('stores').select(storeFields, first ? { count: 'exact' } : {}).eq('status', 'active').order('name_en').order('id').range(a, b), signal),
-    mode === 'discovery' ? readProductPage(db, undefined, signal) : Promise.all([
+    Promise.all([
       readProducts(db, { category }, signal),
       category ? [] : readCoupons(db, {}, signal),
-    ]).then(([rows, coupons]) => ({ rows, coupons, nextPage: undefined })),
+    ]).then(([rows, coupons]) => ({ rows, coupons })),
   ]);
-  const catalog = assemble(areas, stores, page.rows, page.coupons);
-  if (page.nextPage) catalog.nextPage = page.nextPage;
-  return catalog;
+  return assemble(areas, stores, page.rows, page.coupons);
 }
 
 /** A store page never needs another shop's products, coupon descriptions or contact details. */

@@ -9,7 +9,7 @@ const hooks = registerHooks({
     return next(context.parentURL?.endsWith('/lib/catalog-reader.ts') && id.startsWith('./') ? id + '.ts' : id, context);
   },
 });
-const { readCatalog, readMoreProducts, readStore } = await import('../lib/catalog-reader.ts');
+const { readCatalog, readDiscoveryPage, readStore } = await import('../lib/catalog-reader.ts');
 hooks.deregister();
 
 const rows = Array.from({ length: 41 }, (_, i) => ({
@@ -19,7 +19,7 @@ const rows = Array.from({ length: 41 }, (_, i) => ({
 }));
 const fixtures = {
   areas: [{ id: 'area' }],
-  stores: ['a', 'b'].map(id => ({ id, slug: 'shop-' + id, area_id: 'area', phone: '+201000000001', whatsapp: id === 'a' ? '201000000002' : null })),
+  stores: ['a', 'b', 'unrelated'].map(id => ({ id, slug: 'shop-' + id, area_id: 'area', phone: '+201000000001', whatsapp: id === 'a' ? '201000000002' : null })),
   products: rows,
   coupons: [{ id: 'c', product_id: 'p10', store_id: 'a', discount_percent: 25, code: 'OFFER', title_en: 'Sale' }],
 };
@@ -35,6 +35,19 @@ function reader(onRead = () => {}) {
         const table = pathname.split('/').at(-1);
         requests.push({ table, query, signal: init.signal });
         onRead(table);
+        if (table === 'cc_discovery_page') {
+          const { p_after } = JSON.parse(init.body);
+          const start = p_after ? rows.findIndex(row => row.id === p_after[5]) + 1 : 0;
+          const cards = rows.slice(start, start + 20).map(row => {
+            const copy = { ...row };
+            delete copy.description_en;
+            return copy;
+          });
+          const stores = fixtures.stores.filter(s => cards.some(p => p.store_id === s.id));
+          const cursor = start + cards.length < rows.length ? [0, 0, 0, '0', '0', cards.at(-1).id] : null;
+          return Response.json({ rows: cards, stores, areas: fixtures.areas, cursor, total: rows.length,
+            sizes: ['S', 'XXXXXL'], categories: ['men', 'kids'], publishedAreas: ['area'] });
+        }
         let data = fixtures[table];
         for (const key of ['id', 'category', 'slug', 'store_id']) {
           if (query.has(key)) data = data.filter(row => 'eq.' + row[key] === query.get(key));
@@ -58,19 +71,23 @@ function reader(onRead = () => {}) {
 test('discovery keeps the offer badge, tie-break cursor and distinct phone without downloading detail copy', async () => {
   const { db, requests } = reader();
   const first = await readCatalog(db, 'discovery');
-  assert.equal(first.products.length, 40);
+  assert.equal(first.products.length, 20);
   assert.equal(first.products[0].offer, 25);
   assert.equal(first.stores[0].whatsapp, '+201000000002');
   assert.equal(first.stores[0].phone, '+201000000001');
-  assert.equal(first.nextPage.id, 'p49');
-  const end = await readMoreProducts(db, first, new AbortController().signal);
-  assert.equal(end.nextPage, undefined);
-  assert.deepEqual(end.products.map(p => p.id), rows.map(p => p.id));
+  assert.deepEqual(first.stores.map(s => s.id), ['a', 'b']);
+  assert.equal(first.discovery.after[5], 'p29');
+  assert.equal(first.discovery.total, 41);
+  assert.deepEqual(first.discovery.sizes, ['S', 'XXXXXL']);
+  const second = await readDiscoveryPage(db, {}, first.discovery.after);
+  assert.equal(second.discovery.after[5], 'p49');
+  const end = await readDiscoveryPage(db, {}, second.discovery.after);
+  assert.equal(end.discovery.after, undefined);
+  const all = [...first.products, ...second.products, ...end.products];
+  assert.deepEqual(all.map(p => p.id), rows.map(p => p.id));
+  assert.ok(all.every(p => !p.descriptionEn));
   for (const { table, query } of requests) {
-    if (table === 'products') {
-      assert.equal(query.get('order'), 'created_at.desc,id.asc');
-      assert.doesNotMatch(query.get('select'), /description|updated_at/);
-    }
+    assert.ok(table === 'cc_discovery_page' || table === 'coupons');
     if (table === 'coupons') assert.equal(query.get('select'), 'id,store_id,product_id,discount_percent');
   }
 });
@@ -99,7 +116,7 @@ test('an aborted initial load cancels all queries, even the optional coupon look
   const controller = new AbortController();
   const { db, requests } = reader(table => { if (table === 'coupons') controller.abort(); });
   await assert.rejects(readCatalog(db, 'discovery', controller.signal), { name: 'AbortError' });
-  assert.equal(requests.length, 4);
+  assert.equal(requests.length, 2);
   assert.ok(requests.every(request => request.signal.aborted));
 });
 

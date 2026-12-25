@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { areas as demoAreas, products as demoProducts, stores as demoStores, type CatalogData } from '@/lib/catalog';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { logCatalogFailure, readCatalog, readMoreProducts } from './catalog-reader';
+import { logCatalogFailure, readCatalog } from './catalog-reader';
 import { sharePublicRead } from './catalog-pending';
 
 export type { CatalogData } from '@/lib/catalog';
@@ -41,22 +41,9 @@ export function useCatalog(initialData: CatalogData | null = null, mode: 'all' |
     return () => controller.abort();
   }, [initialData, mode, attempt]);
 
-  const loadNext = useCallback(async (signal: AbortSignal) => {
-    const snapshot = state.data;
-    if (!snapshot?.nextPage) return;
-    try {
-      const data = await sharePublicRead(snapshot, signal, (sharedSignal) => readMoreProducts(publicReader(), snapshot, sharedSignal));
-      if (!signal.aborted) setState((current) => current.data === snapshot ? { data, loading: false, error: null } : current);
-    } catch (error) {
-      if (signal.aborted) return;
-      logCatalogFailure('next page', error);
-      setState((current) => current.data === snapshot ? { ...current, error: 'Unable to load more pieces.' } : current);
-    }
-  }, [state.data]);
-
   function retry() {
     setState((current) => ({ data: current.data, loading: !current.data, error: null }));
     if (!state.data) setAttempt((value) => value + 1);
   }
-  return { ...state, loadNext, retry };
+  return { ...state, retry };
 }
