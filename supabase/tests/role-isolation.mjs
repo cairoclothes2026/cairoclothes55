@@ -316,7 +316,7 @@ try {
   console.log(JSON.stringify({scope:'local synthetic PGlite through 0040',applied:applied+2,passed:checks.length,
     through0038:baseline,cleanup:checks.length-baseline,inventoryThrough0038:scope,inventory:await inventory(),checks},null,2));
   const beforeDetached = checks.length;
-  for (const file of ['20261221201500_require_sale_multiple_50.sql', '20261221230755_detached_product_images.sql', '20261224143800_sale_multiple_ten.sql']) {
+  for (const file of ['20261221201500_require_sale_multiple_50.sql', '20261221230755_detached_product_images.sql', '20261224143800_sale_multiple_ten.sql', '20261226000000_tighten_merchant_direct_writes.sql']) {
     step = file;
     await db.exec(await readFile(new URL(file, migrations), 'utf8'));
   }
@@ -324,6 +324,14 @@ try {
   await exerciseDetachedImages({ db, query, testRole, actorId, storeId, sessionId, photoPrefix });
   console.log(JSON.stringify({scope:'local synthetic PGlite detached images',passed:checks.length-beforeDetached,
     checks:checks.slice(beforeDetached)},null,2));
+  const beforeMerchant = checks.length;
+  await testRole('fixed store identity', 1, 'aal1', async expect => {
+    for (const field of ['name_ar', 'name_en', 'description_ar', 'description_en']) {
+      await expect('owner cannot update ' + field, "update public.stores set " + field + "='Edited' where id=$1", [storeId(1)], '42501');
+    }
+    await expect('owner can still update address', "update public.stores set address_en='New address' where id=$1 returning id", [storeId(1)], [{id:storeId(1)}]);
+  });
+  console.log(JSON.stringify({scope:'merchant writes',passed:checks.length-beforeMerchant,checks:checks.slice(beforeMerchant)}));
 } catch (error) {
   console.error(step, error.code, error.message, error.actual, error.expected);
   process.exitCode=1;

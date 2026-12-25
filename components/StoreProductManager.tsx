@@ -116,9 +116,6 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const [connectedProviders, setConnectedProviders] = useState<string[]>([]);
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [selectedStoreId, setSelectedStoreId] = useState('');
-  const [storeNameArDraft, setStoreNameArDraft] = useState('');
-  const [storeNameEnDraft, setStoreNameEnDraft] = useState('');
-  const [savingStoreName, setSavingStoreName] = useState(false);
   const [locationDraft, setLocationDraft] = useState('');
   const [savingLocation, setSavingLocation] = useState(false);
   const [detectingLocation, setDetectingLocation] = useState(false);
@@ -203,8 +200,6 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         setStores(result.stores);
         const firstStore = result.stores.find((store) => store.status === 'active') ?? result.stores[0];
         setSelectedStoreId(firstStore?.id ?? '');
-        setStoreNameArDraft(firstStore?.name_ar ?? '');
-        setStoreNameEnDraft(firstStore?.name_en ?? '');
         setLocationDraft(firstStore?.location_url ?? '');
         setAccess('ready');
       } catch {
@@ -299,36 +294,6 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       setNotice({ kind: 'error', text: tx('تعذر حفظ الموقع. تحقق من رابط Google Maps وحاول مرة أخرى.', 'Could not save the location. Check the Google Maps link and try again.') });
     } finally {
       setSavingLocation(false);
-    }
-  }
-
-  async function saveStoreName(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedStore || selectedStore.member_role !== 'owner') return;
-    if (!storeNameArDraft.trim() && !storeNameEnDraft.trim()) {
-      setNotice({ kind: 'error', text: tx('أدخل اسم المحل بالعربية أو الإنجليزية على الأقل.', 'Enter the store name in Arabic or English.') });
-      return;
-    }
-    setSavingStoreName(true);
-    setNotice(null);
-    try {
-      const response = await fetch('/api/merchant/store-name', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ store_id: selectedStore.id, name_ar: storeNameArDraft, name_en: storeNameEnDraft }),
-      });
-      const result = await response.json() as { name_ar?: string; name_en?: string; error?: string };
-      if (!response.ok || !result.name_ar || !result.name_en) throw new Error(result.error ?? 'name_not_saved');
-      setStores((current) => current.map((store) => store.id === selectedStore.id
-        ? { ...store, name_ar: result.name_ar!, name_en: result.name_en! }
-        : store));
-      setStoreNameArDraft(result.name_ar);
-      setStoreNameEnDraft(result.name_en);
-      setNotice({ kind: 'success', text: tx('تم تحديث اسم المحل. سيظهر الاسم الجديد في صفحات عرضه.', 'Store name updated. The new name will appear on its public pages.') });
-    } catch {
-      setNotice({ kind: 'error', text: tx('تعذر تحديث اسم المحل. تحقق من الاسمين وحاول مرة أخرى.', 'Could not update the store name. Check both names and try again.') });
-    } finally {
-      setSavingStoreName(false);
     }
   }
 
@@ -565,9 +530,12 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
           {stores.length === 0 && !loadError && <section className="admin-panel merchant-empty"><h2>{tx('لا يوجد محل مرتبط بهذا الحساب', 'No store is linked to this account')}</h2><p>{tx('استخدم بريد مالك المحل أو مديره. إذا أرسلت طلبًا للتو، سجّل الدخول بالبريد نفسه بعد تأكيده.', 'Sign in with the store owner or manager email. If you just submitted an application, use the same email after confirming it.')}</p></section>}
 
           {stores.length > 0 && <>
-            <div className="merchant-store-picker"><label htmlFor="merchant-store">{tx('المحل', 'Store')}</label><select id="merchant-store" value={selectedStoreId} onChange={(event) => { const nextId = event.target.value; const nextStore = stores.find((store) => store.id === nextId); setProducts([]); setPriceDrafts({}); setSelectedStoreId(nextId); setStoreNameArDraft(nextStore?.name_ar ?? ''); setStoreNameEnDraft(nextStore?.name_en ?? ''); setLocationDraft(nextStore?.location_url ?? ''); }}>{stores.map((store) => <option key={store.id} value={store.id}>{ar ? store.name_ar : store.name_en} · {store.status === 'active' ? tx('معتمد', 'Approved') : store.status === 'pending' ? tx('قيد المراجعة', 'Pending') : store.status === 'paused' ? tx('موقوف', 'Paused') : tx('مرفوض', 'Rejected')}</option>)}</select><button className="outline-btn" type="button" onClick={() => setReloadKey((value) => value + 1)}><RefreshCw size={14}/>{tx('تحديث', 'Refresh')}</button></div>
+            <div className="merchant-store-picker"><label htmlFor="merchant-store">{tx('المحل', 'Store')}</label><select id="merchant-store" value={selectedStoreId} onChange={(event) => { const nextId = event.target.value; const nextStore = stores.find((store) => store.id === nextId); setProducts([]); setPriceDrafts({}); setSelectedStoreId(nextId); setLocationDraft(nextStore?.location_url ?? ''); }}>{stores.map((store) => <option key={store.id} value={store.id}>{ar ? store.name_ar : store.name_en} · {store.status === 'active' ? tx('معتمد', 'Approved') : store.status === 'pending' ? tx('قيد المراجعة', 'Pending') : store.status === 'paused' ? tx('موقوف', 'Paused') : tx('مرفوض', 'Rejected')}</option>)}</select><button className="outline-btn" type="button" onClick={() => setReloadKey((value) => value + 1)}><RefreshCw size={14}/>{tx('تحديث', 'Refresh')}</button></div>
             {dashboardView === 'details' && <>
-            {selectedStore?.member_role === 'owner' && <section className="admin-panel merchant-location-panel"><div className="panel-heading"><div><h2>{tx('اسم المحل', 'Store name')}</h2><p>{tx('يمكنك إدخال الاسم بالعربية أو الإنجليزية أو كليهما. اترك إحدى الخانتين فارغة للاحتفاظ باسمها الحالي. خيار التعديل يظهر في مساحة صاحب المحل فقط.', 'Enter the name in Arabic, English, or both. Leave either field blank to keep its current name. This editing option is only available in the store owner space.')}</p></div></div><form className="merchant-location-form" onSubmit={saveStoreName}><label htmlFor="store-name-ar">{tx('اسم المحل بالعربية (اختياري)', 'Store name in Arabic (optional)')}</label><input id="store-name-ar" type="text" maxLength={120} value={storeNameArDraft} onChange={(event) => setStoreNameArDraft(event.target.value)} /><label htmlFor="store-name-en">{tx('اسم المحل بالإنجليزية (اختياري)', 'Store name in English (optional)')}</label><input id="store-name-en" type="text" maxLength={120} value={storeNameEnDraft} onChange={(event) => setStoreNameEnDraft(event.target.value)} /><button className="primary-btn" type="submit" disabled={savingStoreName}>{savingStoreName ? tx('جارٍ الحفظ…', 'Saving…') : tx('حفظ اسم المحل', 'Save store name')}</button></form></section>}
+            {selectedStore && <div className="admin-panel merchant-location-panel">
+              <strong><bdi>{ar ? selectedStore.name_ar || selectedStore.name_en : selectedStore.name_en || selectedStore.name_ar}</bdi></strong>
+              <p>{tx('لتعديل الاسم أو الوصف تواصل مع الإدارة', 'To change the store name or description, contact the administrator')} (<a href="mailto:cairoclothes2026@gmail.com" dir="ltr">cairoclothes2026@gmail.com</a>).</p>
+            </div>}
             {selectedStore && <section className="admin-panel merchant-location-panel"><div className="panel-heading"><div><h2>LOCATION · {tx('موقع المحل', 'Store location')}</h2><p>{tx('أضف رابط Google Maps ليصل الزوار إلى موقعك مباشرة.', 'Add your Google Maps link so visitors can open your location directly.')}</p></div></div><form className="merchant-location-form" onSubmit={saveStoreLocation}><label htmlFor="store-location-url">{tx('رابط الموقع', 'Location link')}</label><input id="store-location-url" type="url" inputMode="url" placeholder="https://maps.google.com/..." maxLength={1000} value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} /><small>{tx('يمكنك تحديد الموقع من الجهاز بعد الوقوف داخل المحل، أو لصق رابط المشاركة من Google Maps. اترك الحقل فارغًا لإزالة الموقع.', 'Detect your device location while at the store, or paste a Google Maps share link. Leave it empty to remove the location.')}</small><button className="outline-btn" type="button" disabled={detectingLocation || savingLocation} onClick={() => void detectStoreLocation()}>{detectingLocation ? tx('جارٍ تحديد الموقع…', 'Finding location…') : tx('تحديد موقعي تلقائيًا', 'Detect my location')}</button><button className="primary-btn" type="submit" disabled={savingLocation || detectingLocation}>{savingLocation ? tx('جارٍ الحفظ…', 'Saving…') : tx('حفظ الموقع', 'Save location')}</button></form></section>}
             {selectedStore && <StoreAddressForm
               key={selectedStore.id}

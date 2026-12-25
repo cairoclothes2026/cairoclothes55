@@ -10,7 +10,7 @@ const safe = new Set(['GET', 'HEAD', 'OPTIONS']);
 const publicErrors = new Set([
   'applications_unavailable', 'review_failed', 'membership_unavailable',
   'store_unavailable', 'stores_unavailable', 'products_unavailable',
-  'image_upload_failed', 'location_not_saved', 'store_name_not_saved',
+  'image_upload_failed', 'location_not_saved',
   'account_type_unavailable', 'area_unavailable', 'address_not_saved', 'service_unavailable'
 ]);
 const fallback = {
