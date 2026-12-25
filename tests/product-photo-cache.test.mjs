@@ -79,7 +79,7 @@ test('grid hit and 304 require a fresh public lookup and a validated photo, even
   const tag = first.headers.get('etag');
   assert.match(tag, /^W\/"cc-grid-[0-9a-f-]{36}"$/);
   assert.match(first.headers.get('server-timing'), /^image;desc="miss";dur=\d+$/);
-  assert.equal(first.headers.get('cache-control'), 'private, no-cache, must-revalidate');
+  assert.equal(first.headers.get('cache-control'), 'private, max-age=60, must-revalidate');
   for (const name of ['set-cookie', 'x-cc-photo-key', 'x-cc-grid-tag']) assert.equal(first.headers.has(name), false);
   assert.deepEqual(s.cacheNames, ['cc-published-photos-v1']);
   assert.match(s.keys[0], /^https:\/\/shop\.example\/_edge\/photos\/[0-9a-f]{64}$/);
@@ -97,6 +97,7 @@ test('grid hit and 304 require a fresh public lookup and a validated photo, even
   const validated = await request(tag);
   assert.equal(validated.status, 304);
   assert.equal(validated.body, null);
+  assert.equal(validated.headers.get('cache-control'), 'private, max-age=60, must-revalidate');
   assert.equal(validated.headers.get('etag'), tag);
   assert.match(validated.headers.get('server-timing'), /desc="hit"/);
   s.rows = [];
@@ -154,6 +155,7 @@ test('malformed cache entries cannot produce 304 or bypass storage byte and head
     s.responses.set(key, invalid);
     const result = await request(tag);
     assert.equal(result.status, 502);
+    assert.equal(result.headers.get('cache-control'), 'private, no-store');
     assert.equal(result.body, null);
     assert.equal(result.headers.has('etag'), false);
     assert.equal(s.responses.get(key), invalid);
@@ -178,4 +180,39 @@ test('missing revision or inaccessible Cache API bypasses caching without skippi
   assert.equal(s.queries.length, 2);
   assert.equal(s.storage.length, 2);
   assert.equal(s.keys.length, 0);
+});
+
+// Deterministic simulated browser clock. Actual grid, media, SDK and cache
+// handlers run on every network miss. Only Storage and REST are fixtures.
+test('grid request budget for repeat views and revalidation after unpublishing', async t => {
+  const s = setup(t);
+  let freshUntil = 0;
+  let tag;
+  const visits = [];
+  async function view(second) {
+    if (second < freshUntil) return visits.push('local');
+    const response = await request(tag);
+    const policy = response.headers.get('cache-control');
+    visits.push(response.status);
+    if (response.ok || response.status === 304) {
+      assert.match(policy, /\bprivate\b/);
+      assert.match(policy, /\bmust-revalidate\b/);
+      const lifetime = Number(policy.match(/max-age=(\d+)/)?.[1] ?? 0);
+      freshUntil = second + lifetime;
+      tag = response.headers.get('etag');
+      if (response.status === 200) assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
+    } else {
+      freshUntil = 0;
+      tag = null;
+      assert.equal(policy,'private, no-store');
+    }
+  }
+  for (const second of [0, 5, 30, 59, 60, 61, 119]) await view(second);
+  s.rows = [];
+  await view(120);
+  await view(121);
+  assert.deepEqual(visits, [200, 'local', 'local', 'local', 304, 'local', 'local', 404, 404]);
+  assert.equal(s.queries.length, 4);
+  assert.equal(s.storage.length, 1);
+  t.diagnostic(JSON.stringify({visits, lookups:s.queries.length, storage:s.storage.length}));
 });

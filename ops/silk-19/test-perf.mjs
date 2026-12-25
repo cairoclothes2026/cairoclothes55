@@ -28,13 +28,14 @@ function picture({etag=tag,status=200,cookie=false,contentType='image/jpeg'}={})
 origin=picture();
 let r=await request(path+'?arg=drop','GET',null);
 assert.equal(r.status,200);assert.equal(await r.text(),'verified');
-assert.equal(r.headers.get('cache-control'),'private, no-cache, must-revalidate');
+assert.equal(r.headers.get('cache-control'),'private, max-age=60, must-revalidate');
 assert.equal(calls[0].url,root+'/media/products/'+id);
 for(const h of ['cookie','range','if-none-match','authorization'])assert.equal(calls[0].headers.get(h),null);
 for(const validator of [tag,tag.slice(2),other+', '+tag,'*']){
   r=await request(path,'GET',validator);
   assert.equal(r.status,304);assert.equal(r.body,null);assert.equal(r.headers.get('content-length'),null);
   assert.equal(r.headers.get('etag'),tag);
+  assert.equal(r.headers.get('cache-control'),'private, max-age=60, must-revalidate');
   assert.deepEqual(events.at(-1),['grid','revalidated',304,8]);
 }
 assert.equal(calls.length,5,'Each request needs a live publication check');

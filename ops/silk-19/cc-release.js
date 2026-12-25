@@ -73,7 +73,9 @@ function gridResponse(request,photo,env,start){
      &&/^image\/(?:jpeg|webp|png)(?:;|$)/i.test(photo.headers.get("content-type")||"")
      &&/^W\/"cc-grid-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"$/.test(tag||"")){
     const headers=new Headers(photo.headers);
-    headers.set("Cache-Control","private, no-cache, must-revalidate");
+    // A browser can reuse this grid image for up to one minute after a change.
+    // Shared caches must not serve it. Expired copies need a new publication check.
+    headers.set("Cache-Control","private, max-age=60, must-revalidate");
     const candidate=request.headers.get("if-none-match")||"";
     const match=candidate.trim()==="*"||candidate.split(",").some(s=>s.trim().replace(/^W\//,"")===tag.slice(2));
     if(match){
