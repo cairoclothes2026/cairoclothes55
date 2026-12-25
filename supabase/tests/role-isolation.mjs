@@ -331,6 +331,19 @@ try {
     }
     await expect('owner can still update address', "update public.stores set address_en='New address' where id=$1 returning id", [storeId(1)], [{id:storeId(1)}]);
   });
+  await testRole('server-owned merchant fields', 1, 'aal1', async expect => {
+    const args = [storeId(1), photoPrefix + storeId(1) + '/sample.webp'];
+    const insert = "insert into public.products(store_id,name_ar,name_en,category,price_egp,images";
+    const values = " values ($1,'عينة','Sample','women',300,array[$2::text]";
+    for (const field of ['created_at', 'updated_at']) {
+      await expect('reject explicit ' + field, insert + ',' + field + ')' + values + ",now()+interval '1 day')", args, '42501');
+      await expect('cannot change ' + field, 'update public.products set ' + field + '=now() where store_id=$1', [storeId(1)], '42501');
+    }
+    await expect('ordinary listing still inserts', insert + ')' + values + ') returning store_id as store', args, [{store:storeId(1)}]);
+    await expect('price can still change', 'update public.products set price_egp=300 where store_id=$1 and active returning store_id as store', [storeId(1)], [{store:storeId(1)}]);
+    await expect('reject coupon creation', "insert into public.coupons(store_id,title_ar,title_en,code,discount_percent) values ($1,'عينة','Sample','CLOSED',12)", [storeId(1)], '42501');
+    await expect('reject coupon edits', 'update public.coupons set discount_percent=10 where store_id=$1', [storeId(1)], '42501');
+  });
   console.log(JSON.stringify({scope:'merchant writes',passed:checks.length-beforeMerchant,checks:checks.slice(beforeMerchant)}));
 } catch (error) {
   console.error(step, error.code, error.message, error.actual, error.expected);
