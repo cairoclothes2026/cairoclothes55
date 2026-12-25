@@ -11,7 +11,7 @@ import { useSavedPieces } from '@/lib/use-saved-pieces';
 
 export function SavedPieces({ locale, profileId }: { locale: Locale; profileId: string }) {
   const ar = locale === 'ar';
-  const { pieces, loading, loadError, writeError, pendingId, retry, setSaved } = useSavedPieces(profileId);
+  const { pieces, loading, loadError, writeError, pendingIds, retry, setSaved } = useSavedPieces(profileId);
 
   return (
     <section className="account-saved-pieces" id="saved-pieces" aria-labelledby="saved-pieces-title">
@@ -46,7 +46,7 @@ export function SavedPieces({ locale, profileId }: { locale: Locale; profileId: 
                 {visible && <WhatsAppLink compact number={visible.store?.whatsapp ?? undefined}
                   phone={visible.store?.phone ?? undefined} locale={locale}
                   product={{ id, ar: visible.name_ar, en: visible.name_en }} />}
-                <button type="button" disabled={Boolean(pendingId)} onClick={() => void setSaved(id, false)} aria-label={ar ? 'إزالة ' + name : 'Remove ' + name}>
+                <button type="button" disabled={pendingIds.has(id)} onClick={() => void setSaved(id, false)} aria-label={ar ? 'إزالة ' + name : 'Remove ' + name}>
                   <X size={18} aria-hidden="true" />
                 </button>
               </li>

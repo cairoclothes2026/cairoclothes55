@@ -219,7 +219,7 @@ export type DiscoveryFilters = {
   metadata?: boolean;
 };
 type DiscoveryResponse = {
-  rows: ProductRow[]; stores: StoreRow[]; areas?: AreaRow[];
+  rows: ProductRow[]; stores: StoreRow[]; areas?: AreaRow[]; badges?: CouponRow[];
   sizes?: string[]; categories?: Product['category'][]; publishedAreas?: string[];
   cursor: (string | number)[] | null; total: number;
 };
@@ -239,7 +239,9 @@ export async function readDiscoveryPage(
         !result.rows.length || JSON.stringify(result.cursor) === JSON.stringify(after)))) {
     throw new Error('discovery_unavailable');
   }
-  const coupons = result.rows.length ? await readCoupons(db, { productIds: result.rows.map(p => p.id) }, signal) : [];
+  // During a rolling migration an earlier RPC may not yet inline offer badges.
+  const coupons = result.badges ?? (result.rows.length
+    ? await readCoupons(db, { productIds: result.rows.map(p => p.id) }, signal) : []);
   const page = assemble(result.areas ?? [], result.stores, result.rows, coupons);
   if (page.products.length !== result.rows.length) throw new Error('invalid_discovery_page');
   page.discovery = {

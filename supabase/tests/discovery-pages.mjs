@@ -13,6 +13,9 @@ export async function exerciseDiscovery({ db, query, testRole, storeId }) {
           array['https://njngevsrmxecrpwfhzdx.supabase.co/storage/v1/object/public/product-images/'||$1::text||'/sample.webp'],
           array['Grey'],'Jacket',n<>13 from generate_series(1,13) n`,[storeId(i),i]);
     }
+    await db.exec(`insert into public.coupons(store_id,product_id,title_ar,title_en,code,discount_percent)
+      select store_id,id,'خصم','Offer','PAGED',15 from public.products
+      where name_en='Grey Jacket 1' and category='men'`);
     await db.exec('set local role anon');
     const load = async (f = {}, after = null) => (await query('select public.cc_discovery_page($1::jsonb,$2::jsonb) payload',
       [JSON.stringify(f), after && JSON.stringify(after)]))[0].payload;
@@ -32,6 +35,11 @@ export async function exerciseDiscovery({ db, query, testRole, storeId }) {
     }
     const men = await load({query:'men',area:'test-zone',attributes:{piece_type:'Jacket'}});
     assert.equal(men.total,13);
+    assert.equal(men.badges.length,1);
+    assert.equal(men.badges[0].discount_percent,15);
+    assert.ok(!('code' in men.badges[0]));
+    assert.equal((await load({ query:'acket', category:'men' })).total,13);
+    assert.equal((await load({ query:'رَمادي جاك' })).total,26);
     assert.deepEqual(men.stores.map(s=>s.id),[storeId(1)]);
     assert.ok(!('owner_id' in men.stores[0]));
     assert.equal((await load({area:'other'})).total,0);

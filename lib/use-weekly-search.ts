@@ -1,20 +1,32 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createSupabaseBrowserClient } from './supabase';
 import { readSearchSettings } from './search-settings';
 
-type SearchState = { account: string | null; term: string; remaining: number | null | undefined; balanceFailed: boolean; message: 'login' | 'limit' | 'error' | null };
-const initial: SearchState = { account: null, term: '', remaining: undefined, balanceFailed: false, message: null };
+type Owner = { account: string | null };
+type SearchState = { owner: Owner | null; term: string; remaining: number | null | undefined; balanceFailed: boolean; message: 'login' | 'limit' | 'error' | null };
+const initial: SearchState = { owner: null, term: '', remaining: undefined, balanceFailed: false, message: null };
 
 export function useWeeklySearch(account: string | null, weeklyLimit: boolean | undefined, demo = false) {
-  const [draft, setDraft] = useState('');
+  const owner = useMemo(() => ({ account }), [account]);
+  const [edit, setEdit] = useState({ owner, value: '' });
+  const draft = edit.owner === owner ? edit.value : '';
+  const setDraft = useCallback((value: string) => setEdit({ owner, value }), [owner]);
   const [state, setState] = useState<SearchState>(initial);
-  const [busy, setBusy] = useState(false);
-  const pending = useRef(false);
+  const [submitting, setSubmitting] = useState<Owner | null>(null);
+  const busy = submitting === owner;
+  const pending = useRef<number | null>(null);
   const attempt = useRef<{ account: string; term: string; id: string } | null>(null);
   const revision = useRef(0);
-  const current = state.account === account ? state : initial;
+  const current = state.owner === owner ? state : initial;
+
+  useEffect(() => () => {
+    // A response for the previous account must never settle a new request.
+    revision.current++;
+    attempt.current = null;
+    pending.current = null;
+  }, [owner]);
 
   useEffect(() => {
     if (!account) return;
@@ -22,22 +34,30 @@ export function useWeeklySearch(account: string | null, weeklyLimit: boolean | u
     const version = revision.current;
     void createSupabaseBrowserClient().rpc('weekly_shopper_search', { p_request: null }).then(({ data, error }) => {
       if (active && version === revision.current) {
-        setState(prev => ({ ...(prev.account === account ? prev : initial), account, balanceFailed: Boolean(error || !data), remaining: error || !data ? undefined : data.remaining }));
+        setState(prev => ({ ...(prev.owner === owner ? prev : initial), owner, balanceFailed: Boolean(error || !data), remaining: error || !data ? undefined : data.remaining }));
       }
     });
     return () => { active = false; };
-  }, [account, weeklyLimit]);
+  }, [account, weeklyLimit, owner]);
 
   function clear() {
     revision.current++;
     attempt.current = null;
+    pending.current = null;
+    setSubmitting(null);
     setDraft('');
     setState(prev => ({ ...prev, term: '', message: null }));
   }
 
   function restoreTerm(term: string) {
+    if (pending.current) {
+      revision.current++;
+      pending.current = null;
+      attempt.current = null;
+      setSubmitting(null);
+    }
     setDraft(term);
-    setState(prev => ({ ...(prev.account === account ? prev : initial), account, term, message: null }));
+    setState(prev => ({ ...(prev.owner === owner ? prev : initial), owner, term, message: null }));
   }
 
   async function submit() {
@@ -46,13 +66,13 @@ export function useWeeklySearch(account: string | null, weeklyLimit: boolean | u
     if (demo) { restoreTerm(term); return; }
     if (pending.current) return;
     const version = ++revision.current;
-    pending.current = true;
-    setBusy(true);
+    pending.current = version;
+    setSubmitting(owner);
     try {
       if (!account) {
         const settings = await readSearchSettings();
         if (version === revision.current) {
-          setState(settings.hide_guest_search ? { ...initial, message: 'login' } : { ...initial, term });
+          setState(settings.hide_guest_search ? { ...initial, owner, message: 'login' } : { ...initial, owner, term });
         }
         return;
       }
@@ -62,14 +82,16 @@ export function useWeeklySearch(account: string | null, weeklyLimit: boolean | u
       const { data, error } = await createSupabaseBrowserClient().rpc('weekly_shopper_search', { p_request: attempt.current.id });
       if (error || typeof data?.allowed !== 'boolean') throw new Error('quota_unavailable');
       if (version === revision.current) {
-        setState({ account, balanceFailed: false, term: data.allowed ? term : current.term, remaining: data.remaining, message: data.allowed ? null : 'limit' });
+        setState({ owner, balanceFailed: false, term: data.allowed ? term : current.term, remaining: data.remaining, message: data.allowed ? null : 'limit' });
       }
-      attempt.current = null;
+      if (version === revision.current) attempt.current = null;
     } catch {
-      if (version === revision.current) setState({ ...current, account, message: 'error' });
+      if (version === revision.current) setState({ ...current, owner, message: 'error' });
     } finally {
-      pending.current = false;
-      setBusy(false);
+      if (pending.current === version) {
+        pending.current = null;
+        setSubmitting(null);
+      }
     }
   }
 

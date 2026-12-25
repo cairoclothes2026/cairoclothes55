@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { CatalogData } from './catalog';
+import { sharePublicRead } from './catalog-pending';
 import { publicReader } from './catalog-client';
 import { readDiscoveryPage, type DiscoveryFilters } from './catalog-reader';
 import { mapCoordinates } from './map-location';
@@ -44,7 +45,9 @@ export function useDiscoveryPage(
     const timer = setTimeout(async () => {
       try {
         const filters: DiscoveryFilters = JSON.parse(key);
-        const next = await readDiscoveryPage(publicReader(), filters, data?.discovery?.after, signal);
+        const after = data?.discovery?.after;
+        const next = await sharePublicRead(`page:${JSON.stringify([key, after])}`, signal, shared =>
+          readDiscoveryPage(publicReader(), filters, after, shared));
         if (!signal.aborted) setLoaded({ key, data: appendPage(data, next) });
       } catch {
         if (!signal.aborted) setLoaded({ key, data, error: true });
@@ -65,7 +68,8 @@ export function useComparisonRecords(ids: string[]) {
     if (!key) return;
     const controller = new AbortController();
     const { signal } = controller;
-    readDiscoveryPage(publicReader(), { ids: key.split(',') }, undefined, signal)
+    sharePublicRead(`compare:${key}`, signal, shared =>
+      readDiscoveryPage(publicReader(), { ids: key.split(',') }, undefined, shared))
       .then(data => { if (!signal.aborted) setState({ key, data }); })
       .catch(() => { if (!signal.aborted) setState({ key, data: null, error: true }); });
     return () => controller.abort();

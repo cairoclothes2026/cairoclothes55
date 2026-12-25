@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { applySaved, createSaveQueue, type SavedChange } from './saved-pieces-state';
 import { createSupabaseBrowserClient } from '@/lib/supabase';
 
 type SavedProduct = {
@@ -15,45 +16,62 @@ type SavedProduct = {
 };
 
 type SavedPiece = { product_id: string; product: SavedProduct | null };
-type Snapshot = { profileId: string; attempt: number; pieces: SavedPiece[]; failed: boolean };
+type Owner = { profileId: string | null; attempt: number; idsOnly: boolean };
+type Snapshot = { owner: Owner; pieces: SavedPiece[]; failed: boolean };
+type Change = SavedChange & { owner: Owner };
 const EMPTY: SavedPiece[] = [];
 
-export function useSavedPieces(profileId: string | null) {
-  const [snapshot, setSnapshot] = useState<Snapshot>();
+function apply(rows: SavedPiece[], change: SavedChange) {
+  return applySaved(rows, change, { product_id: change.productId, product: null });
+}
+
+export function useSavedPieces(profileId: string | null, idsOnly = false) {
   const [attempt, setAttempt] = useState(0);
-  const [pending, setPending] = useState<{ profileId: string; productId: string; save: boolean }>();
-  const [failedWrite, setFailedWrite] = useState<string | null>(null);
-  const inFlight = useRef(false);
-  const current = snapshot?.profileId === profileId && snapshot.attempt === attempt ? snapshot : undefined;
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [pending, setPending] = useState<Change[]>([]);
+  const [failedWrite, setFailedWrite] = useState<Owner | null>(null);
+  const [writes] = useState(createSaveQueue);
+  // Include the request's identity so A → B → A cannot revive an older A snapshot.
+  const owner = useMemo(() => ({ profileId, attempt, idsOnly }), [profileId, attempt, idsOnly]);
+  const current = snapshot?.owner === owner ? snapshot : undefined;
 
   useEffect(() => {
     if (!profileId) return;
-    let active = true;
-
+    const controller = new AbortController();
+    const { signal } = controller;
     async function load(id: string) {
       try {
-        const { data, error } = await createSupabaseBrowserClient().from('favorites')
-          .select('product_id, product:products(id,name_ar,name_en,images,price_egp,discount_percent,store_id,store:stores!products_store_id_fkey(whatsapp,phone))')
-          .eq('profile_id', id)
-          .order('created_at', { ascending: false })
-          .overrideTypes<SavedPiece[], { merge: false }>();
-        if (error) throw error;
-        if (active) setSnapshot({ profileId: id, attempt, pieces: data ?? [], failed: false });
+        await writes.wait(id);
+        signal.throwIfAborted();
+        const db = createSupabaseBrowserClient();
+        const rows = new Map<string, SavedPiece>();
+        const fields = idsOnly ? 'product_id'
+          : 'product_id, product:products(id,name_ar,name_en,images,price_egp,discount_percent,store_id,store:stores!products_store_id_fkey(whatsapp,phone))';
+        // The home grid needs just the ID set. Full cards use one joined read
+        // per page on the favorites screen, never a request per saved product.
+        for (let start = 0; ; ) {
+          const query = db.from('favorites').select(fields).eq('profile_id', id);
+          if (!idsOnly) query.order('created_at', { ascending: false });
+          const { data, error } = await query.order('product_id').range(start, start + 499)
+            .abortSignal(signal).overrideTypes<SavedPiece[], { merge: false }>();
+          signal.throwIfAborted();
+          if (error || !data) throw error;
+          for (const row of data) rows.set(row.product_id, { ...row, product: row.product ?? null });
+          if (data.length < 500) break;
+          start += data.length;
+        }
+        setSnapshot({ owner, pieces: [...rows.values()], failed: false });
       } catch {
-        if (active) setSnapshot({ profileId: id, attempt, pieces: [], failed: true });
+        if (!signal.aborted) setSnapshot({ owner, pieces: [], failed: true });
       }
     }
-
     void load(profileId);
-    return () => { active = false; };
-  }, [profileId, attempt]);
+    return () => controller.abort();
+  }, [profileId, idsOnly, owner, writes]);
 
   async function setSaved(productId: string, save: boolean) {
-    if (!profileId || !current || current.failed || inFlight.current) return;
-    inFlight.current = true;
-    setPending({ profileId, productId, save });
-    setFailedWrite(null);
-    try {
+    if (!profileId || !current || current.failed) return;
+    const task = writes.start(profileId, productId, async () => {
       const favorites = createSupabaseBrowserClient().from('favorites');
       const result = save
         ? await favorites.upsert({ profile_id: profileId, product_id: productId }, {
@@ -62,34 +80,32 @@ export function useSavedPieces(profileId: string | null) {
           })
         : await favorites.delete().eq('profile_id', profileId).eq('product_id', productId);
       if (result.error) throw result.error;
-      setSnapshot((value) => {
-        if (!value || value.profileId !== profileId || value.attempt !== attempt) return value;
-        const otherPieces = value.pieces.filter((piece) => piece.product_id !== productId);
-        return { ...value, pieces: save ? [{ product_id: productId, product: null }, ...otherPieces] : otherPieces };
-      });
+    });
+    if (!task) return;
+    const change = { owner, productId, save };
+    setPending(items => [...items, change]);
+    setFailedWrite(null);
+    try {
+      await task;
+      setSnapshot(value => value?.owner === owner ? { ...value, pieces: apply(value.pieces, change) } : value);
     } catch {
-      setFailedWrite(profileId);
+      setFailedWrite(owner);
     } finally {
-      inFlight.current = false;
-      setPending(undefined);
+      setPending(items => items.filter(item => item !== change));
     }
   }
 
-  // The last confirmed snapshot stays intact until the write succeeds.
-  const selections = current?.pieces ?? EMPTY;
-  const pieces = pending && pending.profileId === profileId
-    ? pending.save && !selections.some(item => item.product_id === pending.productId)
-      ? [{ product_id: pending.productId, product: null }, ...selections]
-      : pending.save ? selections : selections.filter(item => item.product_id !== pending.productId)
-    : selections;
+  // A rejected change drops out of the overlay without rolling back other saves.
+  const active = pending.filter(change => change.owner === owner);
+  const pieces = active.reduce(apply, current?.pieces ?? EMPTY);
 
   return {
     pieces,
     loading: Boolean(profileId && !current),
     loadError: current?.failed ?? false,
-    writeError: Boolean(profileId && failedWrite === profileId),
-    pendingId: pending?.profileId === profileId ? pending.productId : undefined,
-    retry: () => setAttempt((value) => value + 1),
+    writeError: failedWrite === owner,
+    pendingIds: new Set(active.map(change => change.productId)),
+    retry: () => setAttempt(value => value + 1),
     setSaved,
   };
 }

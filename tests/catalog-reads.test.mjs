@@ -24,7 +24,7 @@ const fixtures = {
   coupons: [{ id: 'c', product_id: 'p10', store_id: 'a', discount_percent: 25, code: 'OFFER', title_en: 'Sale' }],
 };
 
-function reader(onRead = () => {}) {
+function reader(onRead = () => {}, includeBadges = false) {
   const requests = [];
   const db = createClient('https://catalog.invalid', 'public-test-key', {
     accessToken: async () => null,
@@ -45,7 +45,8 @@ function reader(onRead = () => {}) {
           });
           const stores = fixtures.stores.filter(s => cards.some(p => p.store_id === s.id));
           const cursor = start + cards.length < rows.length ? [0, 0, 0, '0', '0', cards.at(-1).id] : null;
-          return Response.json({ rows: cards, stores, areas: fixtures.areas, cursor, total: rows.length,
+          const badges = includeBadges ? fixtures.coupons.filter(c => cards.some(p => p.id === c.product_id)) : undefined;
+          return Response.json({ rows: cards, stores, areas: fixtures.areas, cursor, total: rows.length, badges,
             sizes: ['S', 'XXXXXL'], categories: ['men', 'kids'], publishedAreas: ['area'] });
         }
         let data = fixtures[table];
@@ -90,6 +91,15 @@ test('discovery keeps the offer badge, tie-break cursor and distinct phone witho
     assert.ok(table === 'cc_discovery_page' || table === 'coupons');
     if (table === 'coupons') assert.equal(query.get('select'), 'id,store_id,product_id,discount_percent');
   }
+});
+
+test('inline offer badges need only a single page read, including when no offers exist', async () => {
+  const { db, requests } = reader(undefined, true);
+  const first = await readCatalog(db, 'discovery');
+  assert.equal(first.products[0].offer, 25);
+  const second = await readDiscoveryPage(db, {}, first.discovery.after);
+  assert.ok(second.products.every(p => p.offer === undefined));
+  assert.deepEqual(requests.map(r => r.table), ['cc_discovery_page', 'cc_discovery_page']);
 });
 
 test('category and store reads scope database requests and preserve detail-page data', async () => {

@@ -182,7 +182,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const hasAccountSession = Boolean(accountId);
   const accountPath = `/${locale}/account`;
   const favoritesPath = `/${locale}/favorites`;
-  const accountFavorites = useSavedPieces(catalog?.source === 'database' ? accountId : null);
+  const accountFavorites = useSavedPieces(catalog?.source === 'database' ? accountId : null, true);
   const saveToAccount = Boolean(accountId && catalog?.source === 'database');
 
   const nearbyRequest = useRef<AbortController | null>(null);
@@ -279,10 +279,16 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
     nearby: nearbyLocation ? [...nearbyStoreIds] : undefined, metadata: !catalog?.discovery?.sizes,
   }), [area, category, query, order, columns, size, onlyAvailable, maxPrice, attributes, nearbyLocation, nearbyStoreIds, catalog]);
   const visibleProductLimit = returnLimit ?? (productPage.key === productFilterKey ? productPage.limit : DISPLAY_BATCH);
-  const useInitial = !hasActiveFilters && !allSizesRequested && columns === 5 && Boolean(catalog?.discovery);
+  // Column count affects only the two promoted lanes (cursor bucket 0).
+  // If both lanes fit in the first page, reuse that SSR page and its cursor.
+  const useInitial = !hasActiveFilters && !allSizesRequested && Boolean(catalog?.discovery) &&
+    (columns === 5 || catalog?.discovery?.after?.[0] !== 0);
   const results = useDiscoveryPage(catalog, productFilterKey, useInitial, visibleProductLimit);
-  const products = results.data?.products ?? EMPTY_PRODUCTS;
-  const stores = results.data?.stores ?? EMPTY_STORES;
+  // Keep public SSR cards visible while loading a width-specific first page.
+  // Never show them as a response to a search or an active filter.
+  const page = results.data ?? (!hasActiveFilters && results.loading ? catalog : null);
+  const products = page?.products ?? EMPTY_PRODUCTS;
+  const stores = page?.stores ?? EMPTY_STORES;
   const selectedMissing = catalog?.source === 'database' && !results.loading && !results.error
     ? selectedIds.filter(id => !products.some(p => p.id === id) && !initialProducts.some(p => p.id === id))
     : [];
@@ -307,10 +313,10 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       nearby: nearbyLocation ? nearbyStoreIds : null, maxPrice,
     });
   }, [area, areaIndex, attributes, category, maxPrice, nearbyLocation, nearbyStoreIds, onlyAvailable, order, products, query, size, storeIndex, isDemo, stores]);
-  const orderedProducts = useMemo(() => results.data?.discovery
-    ? visible : orderProducts(visible, stores, columns, order), [visible, stores, columns, order, results.data]);
+  const orderedProducts = useMemo(() => results.data?.discovery && (!useInitial || columns === 5)
+    ? visible : orderProducts(visible, stores, columns, order), [visible, stores, columns, order, results.data, useInitial]);
   const visibleProducts = orderedProducts.slice(0, visibleProductLimit);
-  const total = results.data?.discovery?.total ?? visible.length;
+  const total = page?.discovery?.total ?? visible.length;
 
   const relatedStores = useMemo(() => {
     const list = stores.filter((store) => nearbyLocation
@@ -325,7 +331,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
     metadata?.categories?.includes(id) ?? products.some(product => product.category === id));
   const publishedAreas = areas.filter(a =>
     metadata?.publishedAreas?.includes(a.id) ?? stores.some(store => store.areaId === a.id));
-  const hasMore = Boolean(results.data?.discovery?.after);
+  const hasMore = Boolean(page?.discovery?.after);
   const loadingMore = results.loading;
   const catalogError = initialError || results.error;
   const retry = initialError ? retryInitial : results.retry;
@@ -704,7 +710,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                     <ProductLink className="cc-product-image-link" href={`/${locale}/products/${p.id}`} aria-label={ar ? `تفاصيل ${name}` : `Details for ${name}`}><CatalogImage image={p.image} width={700} height={525} alt={name} /></ProductLink>
                     {(p.discountPercent ?? 0) > 0 && <span className="cc-discount-ribbon" data-high-discount={(p.discountPercent ?? 0) > 30 || undefined}>{ar ? `خصم ${nf.format(p.discountPercent!)}٪` : `${p.discountPercent}% OFF`}</span>}
                     {p.offer ? <span className="cc-badge cc-badge-offer" data-high-discount={isDemo && p.offer > 30 || undefined}><Tag size={12} aria-hidden="true" />{isDemo ? (ar ? `خصم ${nf.format(p.offer)}٪` : `${p.offer}% off`) : t(locale, 'عرض من المحل', 'Store offer')}</span> : null}
-                    <button type="button" className={`cc-heart ${isSaved ? 'is-saved' : ''}`} aria-pressed={isSaved} disabled={saveToAccount && (accountFavorites.loading || accountFavorites.loadError || Boolean(accountFavorites.pendingId))} onClick={() => toggleSaved(p.id, isSaved)} aria-label={ar ? `${isSaved ? 'إزالة' : 'حفظ'} ${name} ${isSaved ? 'من المفضلة' : 'في المفضلة'}` : `${isSaved ? 'Remove' : 'Save'} ${name} ${isSaved ? 'from' : 'to'} favourites`}>
+                    <button type="button" className={`cc-heart ${isSaved ? 'is-saved' : ''}`} aria-pressed={isSaved} disabled={saveToAccount && (accountFavorites.loading || accountFavorites.loadError || accountFavorites.pendingIds.has(p.id))} onClick={() => toggleSaved(p.id, isSaved)} aria-label={ar ? `${isSaved ? 'إزالة' : 'حفظ'} ${name} ${isSaved ? 'من المفضلة' : 'في المفضلة'}` : `${isSaved ? 'Remove' : 'Save'} ${name} ${isSaved ? 'from' : 'to'} favourites`}>
                       <Heart size={18} fill={isSaved ? 'currentColor' : 'none'} aria-hidden="true" />
                     </button>
                   </div>
