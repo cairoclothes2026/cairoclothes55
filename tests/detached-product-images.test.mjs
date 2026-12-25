@@ -71,7 +71,7 @@ async function run(method, { write, lookup = {data: [old]}, outage = false, conc
   const request = new Request(nextUrl, {
     method, headers: { origin: nextUrl.origin },
     body: JSON.stringify({store_id: shop, product_id: id, name_ar: 'قميص', name_en: 'Shirt',
-      category: 'men', price_egp: 150, image_url: prefix + replacement}),
+      category: 'men', price_egp: 150, previous_updated_at: '2026-12-21T14:00:00Z', image_url: prefix + replacement}),
   });
   const result = await (method === 'DELETE' ? DELETE : PATCH)(Object.assign(request, {nextUrl}));
   return { status: result.status, calls };
@@ -84,13 +84,13 @@ for (const method of ['PATCH', 'DELETE']) {
 
   test(method + ' never requests deletion of a shared image or after a failed mutation', async () => {
     assert.deepEqual(await run(method, {lookup: {data: []}}), {status: 200, calls: ['write', claim]});
-    assert.deepEqual(await run(method, {write: {data: null, status: 200}}), {status: 404, calls: ['write']});
+    assert.deepEqual(await run(method, {write: {data: null, status: 200}}), {status: method === 'PATCH' ? 409 : 404, calls: ['write']});
     assert.deepEqual(await run(method, {write: {error: {code:'42501'}, status: 403}}), {status: 400, calls: ['write']});
   });
 }
 
 test('PATCH matches the gallery revision and never cleans up after a concurrent replacement', async () => {
-  assert.deepEqual(await run('PATCH', { concurrent: true }), {status: 404, calls: ['write']});
+  assert.deepEqual(await run('PATCH', { concurrent: true }), {status: 409, calls: ['write']});
 });
 
 test('invalid or unavailable cleanup never retries the mutation or widens the deletion', async t => {

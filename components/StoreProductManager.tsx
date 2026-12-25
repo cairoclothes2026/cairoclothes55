@@ -126,7 +126,8 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [draft, setDraft] = useState<Draft>(blankDraft);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [editingId, setEditingId] = useState('');
+  const [editing, setEditing] = useState<{ id: string; updatedAt: string; stale?: boolean } | null>(null);
+  const editingId = editing?.id;
   const [showForm, setShowForm] = useState(false);
   const [pause, setPause] = useState<{ until: number; upload: boolean; seconds: number } | null>(null);
   const paused = pause && (!pause.upload || imageFile) ? pause.seconds : 0;
@@ -316,7 +317,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   }
 
   function beginCreate() {
-    setEditingId('');
+    setEditing(null);
     setDraft(blankDraft);
     setImageFile(null);
     setShowForm(true);
@@ -324,7 +325,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   }
 
   function beginEdit(product: ProductRow) {
-    setEditingId(product.id);
+    setEditing({ id: product.id, updatedAt: product.updated_at });
     setDraft(copyProduct(product));
     setImageFile(null);
     setShowForm(true);
@@ -333,7 +334,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedStoreId || busy || paused) return;
+    if (!selectedStoreId || busy || paused || editing?.stale) return;
     if (!editingId && imageLimitReached) {
       setNotice({ kind: 'error', text: imageLimitMessage });
       return;
@@ -345,7 +346,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       const payload = {
         ...draft,
         store_id: selectedStoreId,
-        ...(editingId ? { product_id: editingId } : {}),
+        ...(editing ? { product_id: editing.id, previous_updated_at: editing.updatedAt } : {}),
         price_egp: Number(draft.price_egp),
         discount_percent: Number(draft.discount_percent),
         sizes: draft.sizes.split(',').map((size) => size.trim()).filter(Boolean),
@@ -371,12 +372,22 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       if (!response.ok) throw new Error(result.error ?? 'save_failed');
       setNotice({ kind: 'success', text: editingId ? tx('تم تحديث المنتج.', 'Product updated.') : tx('تمت إضافة المنتج.', 'Product added.') });
       setShowForm(false);
-      setEditingId('');
+      setEditing(null);
       setDraft(blankDraft);
       setImageFile(null);
       setProductRefresh((value) => value + 1);
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
+      if (editing && (code === 'product_changed' || code === 'missing_product_revision')) {
+        // Keep the draft for copying. Never rebase it onto the refreshed row automatically.
+        setEditing({ ...editing, stale: true });
+        setNotice({ kind: 'error', text: tx(
+          'تغيّرت بيانات المنتج. لم نحفظ تعديلاتك. انسخ ما تريد الاحتفاظ به، ثم أغلق النموذج وافتح المنتج من جديد لمراجعة آخر تحديث.',
+          'This product changed. Your edits were not saved. Copy anything you want to keep, then close the form and reopen the product to review the latest version.',
+        ) });
+        setProductRefresh(value => value + 1);
+        return;
+      }
       if (code === 'store_image_limit') {
         setNotice({ kind: 'error', text: imageLimitMessage });
         setProductRefresh((value) => value + 1);
@@ -618,11 +629,10 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         {paused > 0 && <p role="status" className="onboarding-message">
           {tx('وصلت إلى حدّ المحاولات خلال دقيقة. احتفظنا باختياراتك في النموذج.', 'Too many saves in one minute. Your entries are still in this form.')}
         </p>}
-        <button className="primary-btn" type="submit" disabled={busy || paused > 0}>{paused > 0
+        <button className="primary-btn" type="submit" disabled={busy || paused > 0 || editing?.stale}>{paused > 0
           ? tx(`إعادة المحاولة بعد ${formatNumber(paused, locale)} ث`, `Try again in ${paused}s`)
           : busy ? tx('جارٍ الحفظ…', 'Saving…') : <><Check size={15}/>{editingId ? tx('حفظ التعديلات', 'Save changes') : tx('إضافة المنتج', 'Add product')}</>}</button>
       </form></div>}
     </main>
   );
 }
-

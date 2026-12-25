@@ -18,20 +18,22 @@ hooks.deregister();
 
 const shop = '00000000-0000-4000-8000-000000000010';
 const id = '00000000-0000-4000-8000-000000000020';
+const revision = '2026-12-26T10:11:12.123456+00:00';
 const draft = {
+  previous_updated_at: revision,
   store_id: shop, product_id: id, name_ar: 'قميص', name_en: 'Shirt', category: 'men',
   price_egp: 150, attributes: {piece_type: 'Shirt', color: 'White', pattern: 'Solid', fabric: 'Cotton'},
 };
 
 function fixture(t, { wait = 17, error = null, role = 'owner', atLimit = false,
-  failure = null, cleanup = false } = {}) {
+  failure = null, cleanup = false, loseRace = false } = {}) {
   const calls = [];
-  const product = { id, images: ['old'], price_egp: 100, discount_percent: 0 };
+  const product = { id, updated_at: revision, images: ['old'], price_egp: 100, discount_percent: 0 };
   globalThis.merchantTestDb = {
     auth: { getUser: async () => ({ data: { user: { id: 'merchant' } } }) },
     from(table) {
       return {
-        select() { return this; }, eq() { return this; }, not() { return this; },
+        select() { return this; }, eq(key, value) { if (loseRace && key === 'updated_at') this.version = value; return this; }, not() { return this; },
         limit() { return { data: atLimit ? [{ images: Array(20).fill('full') }] : [] }; },
         update() { calls.push('update'); return this; },
         insert() { calls.push('insert'); return this; },
@@ -39,6 +41,7 @@ function fixture(t, { wait = 17, error = null, role = 'owner', atLimit = false,
         async maybeSingle() {
           if (table === 'store_members') return { data: { member_role: role } };
           if (table === 'stores') return { data: { id: shop, status: 'active' } };
+          if (loseRace && this.version === revision) return { data: null, status: 200 };
           return { data: product };
         },
       };
@@ -118,7 +121,7 @@ test('normal edits can resume and quick price changes do not consume an upload s
   const calls = fixture(t, {wait:0});
   assert.equal((await save()).status, 200);
   assert.deepEqual(calls.splice(0), [['reserve_merchant_product_write', {p_store_id: shop, p_upload:false}], 'storage', 'update']);
-  assert.equal((await save({ input:{...draft, action:'price', previous_price_egp:100} })).status, 200);
+  assert.equal((await save({ input:{...draft, previous_updated_at:undefined, action:'price', previous_price_egp:100} })).status, 200);
   assert.deepEqual(calls, ['update']);
 });
 
@@ -126,7 +129,7 @@ test('a normal photo submission and a replacement each reserve exactly one uploa
   const calls = fixture(t, {wait:0});
   const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDDsAAAAASUVORK5CYII=', 'base64');
   for (const create of [true, false]) {
-    const r = await save({create, upload:true, bytes});
+    const r = await save({create, upload:true, bytes, input: create ? {...draft, previous_updated_at: undefined} : draft});
     assert.equal(r.status, create ? 201 : 200);
     assert.deepEqual(calls.splice(0), [
       ['reserve_merchant_product_write', {p_store_id: shop, p_upload:true}],
@@ -201,4 +204,32 @@ test('sale confirmation rejects a discount changed after the preview', async t =
   const result = await save({input:{...draft,action:'price',previous_price_egp:100,previous_discount_percent:20}});
   assert.equal(result.status,409);
   assert.equal(calls.includes('update'),false);
+});
+
+test('full edits require the revision from the open form and reject stale microseconds before quota or storage', async t => {
+  const calls = fixture(t, {wait:0});
+  for (const previous_updated_at of [undefined, null, 123, '']) {
+    const result = await save({input:{...draft,previous_updated_at}});
+    assert.equal(result.status,400);
+    assert.equal((await result.json()).error,'missing_product_revision');
+  }
+  for (const upload of [false,true]) {
+    const result = await save({upload,input:{...draft, previous_updated_at:'2026-12-26T10:11:12.123455+00:00'}});
+    assert.equal(result.status,409);
+    assert.deepEqual(await result.json(),{error:'product_changed'});
+  }
+  assert.deepEqual(calls,[]);
+});
+
+test('a concurrent save during image upload only cleans up the uncommitted new path after a claim', async t => {
+  const calls = fixture(t, {wait:0,cleanup:true,loseRace:true});
+  const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDDsAAAAASUVORK5CYII=', 'base64');
+  const result = await save({upload:true,bytes});
+  assert.equal(result.status,409);
+  assert.deepEqual(await result.json(), {error:'product_changed'});
+  assert.equal(calls.includes('upload'),true);
+  const claim = calls.find(entry => entry[0] === 'request_failed_upload_cleanup');
+  assert.ok(claim[1].p_path.startsWith(shop + '/'));
+  assert.deepEqual(calls.filter(entry => entry[0] === 'remove'), [['remove', [claim[1].p_path]]]);
+  assert.ok(!calls.some(entry => entry[0] === 'list_detached_product_images'));
 });

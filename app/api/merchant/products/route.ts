@@ -14,6 +14,7 @@ const productFields = 'id,store_id,name_ar,name_en,description_ar,description_en
 type ProductInput = {
   action?: unknown;
   previous_price_egp?: unknown;
+  previous_updated_at?: unknown;
   previous_discount_percent?: unknown;
   attributes?: unknown;
   store_id?: unknown;
@@ -347,6 +348,12 @@ async function saveProduct(request: NextRequest, editing: boolean) {
     }
   }
   if (!editing && !image) return NextResponse.json({ error: 'image_required' }, { status: 400 });
+  // The edit token must be the exact version seen when the form was opened.
+  // Keep PostgreSQL microseconds intact. A JavaScript Date would truncate them.
+  const previousUpdatedAt = text(body.previous_updated_at);
+  if (editing && !previousUpdatedAt) {
+    return NextResponse.json({ error: 'missing_product_revision' }, { status: 400 });
+  }
   const product = parseProduct(body);
   const supplied = body.attributes;
   let metadata: { piece_type: string; colors: string[]; pattern: string; fabric: string } | undefined;
@@ -377,17 +384,18 @@ async function saveProduct(request: NextRequest, editing: boolean) {
     const exact = isRoundedSale(product.price_egp, product.discount_percent);
     if (!editing && !exact) return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
     let previousImages: string[] = [];
-    let previousUpdatedAt = '';
     if (editing) {
       const { data: existing, error } = await access.supabase.from('products').select('id,images,updated_at,price_egp,discount_percent')
         .eq('id', productId).eq('store_id', storeId).maybeSingle();
       if (error) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
       if (!existing) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
+      if (existing.updated_at !== previousUpdatedAt) {
+        return NextResponse.json({ error: 'product_changed' }, { status: 409 });
+      }
       if (!exact && (Number(existing.price_egp) !== product.price_egp || Number(existing.discount_percent) !== product.discount_percent)) {
         return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
       }
       previousImages = existing.images ?? [];
-      previousUpdatedAt = existing.updated_at;
       if (!image && !existing.images?.[0]?.trim()) return NextResponse.json({ error: 'image_required' }, { status: 400 });
       if (!image) {
         const kept = product.images[0];
@@ -463,6 +471,9 @@ async function saveProduct(request: NextRequest, editing: boolean) {
       return NextResponse.json({ error: 'store_image_limit' }, { status: 409 });
     }
     if (error) return NextResponse.json({ error: editing ? 'product_update_failed' : 'product_save_failed' }, { status: 400 });
+    if (editing && !data && status === 200) {
+      return NextResponse.json({ error: 'product_changed' }, { status: 409 });
+    }
     if (!data) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
     if (editing && Array.isArray(data.images) && previousImages.some(url => !data.images.includes(url))) {
       await removeDetachedImages(access.supabase, access.store.id, data.id);
