@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {poseAt} from '../public/cc-scene-17.mjs';
-import {applyBrowse17} from '../ops/silk-19/adapt-browse.mjs';
+import {applyBrowse17} from '../ops/silk-19/archive/adapt-browse.mjs';
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 
 test('Both locales include the initial menu, current styles and the journey strip',()=>{

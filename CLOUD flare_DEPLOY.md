@@ -1,51 +1,5 @@
-# Cloudflare Pages Deployment Guide
+# Cairo Clothes deployment
 
-## Step 1: Create GitHub Repository
-1. Go to https://github.com/new
-2. Repository name: `cairo-clothes-web`
-3. Visibility: Public  
-4. Do NOT initialize (leave unselected)
-5. Click "Create repository"
+The maintained release path uses the Cairo Clothes web Worker and a separate photo consumer. The [release guide](ops/silk-19/manual-release.md) describes the clean Vinext build, artifact checks, staging and manual activation from the reviewed main branch. The [operations summary](ops/silk-19/README.md) covers retained assets and the catalog.
 
-## Step 2: Upload Files to GitHub
-
-### Option A: GitHub Desktop (Recommended)
-1. Install GitHub Desktop from: https://desktop.github.com
-2. File → Clone Repository → Add → Choose local repository
-3. Navigate to `C:\Projects\cairo-clothes-web`
-4. Click "Add as Local Repository"
-5. Click "Publish Repository"
-
-### Option B: PowerShell (if Git is installed)
-```powershell
-# Open PowerShell as Administrator and install Git first:
-winget install Git.Git
-
-# Then run:
-git clone https://github.com/YOUR_USERNAME/cairo-clothes-web.git
-cd cairo-clothes-web
-xcopy "C:\Projects\cairo-clothes-web\*" . /E /H /C /I
-git add .
-git commit -m "Initial commit - Cairo Clothes Platform"
-git push origin main
-```
-
-## Step 3: Deploy to Cloudflare Pages
-1. Go to https://dash.cloudflare.com
-2. Click "Pages" in left sidebar
-3. Click "Create a project"
-4. Select your GitHub repository
-5. Settings:
-   - Framework preset: **Next.js**
-   - Build command: `npm install && npm run build`
-   - Build directory: `.next`
-
-## Step 4: Environment Variables (for production)
-In Cloudflare → Pages → Your site → Settings → Environment variables:
-
-| Key | Value |
-|-----|-------|
-| NEXT_PUBLIC_SITE_URL | https://your-domain.pages.dev |
-
-## Done! 
-Every push to main branch will auto-deploy.
+Before any authorized release, compare the active workflow on the default branch with the reviewed one. A local copy cannot change the behavior of a different branch. Preparing or validating a build locally does not grant publication rights.

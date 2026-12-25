@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {applyHero17} from './adapt-hero.mjs';
+import {applyHero17} from './archive/adapt-hero.mjs';
 
 const text=f=>readFileSync(new URL(f,import.meta.url),'utf8');
 const frame='/images/cc-walk-frame-17-2.webp';

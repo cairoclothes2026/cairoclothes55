@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {adaptPerformance} from './adapt-perf.mjs';
+import {adaptPerformance} from './archive/adapt-perf.mjs';
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
 const file=read('./cc-release.js');
 const id='11111111-2222-3333-4444-555555555555';

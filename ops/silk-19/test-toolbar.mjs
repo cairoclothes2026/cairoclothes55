@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {applyToolbar,applyFilterPalette} from './adapt-toolbar.mjs';
+import {applyToolbar,applyFilterPalette} from './archive/adapt-toolbar.mjs';
 const root = new URL('../../',import.meta.url);
 const read = name => readFileSync(new URL(name,root),'utf8').replaceAll('\r\n','\n');
 const names = ["cc-header-16.css","cc-interface-16.css","cc-interface-16.mjs","cc-nav-16.mjs"];
