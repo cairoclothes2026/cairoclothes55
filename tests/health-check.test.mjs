@@ -5,7 +5,7 @@ import {runChecks,checkDocument,percentiles} from '../lib/health-check.ts';
 test('monitor validates content even if an error page reports success',()=>{
   assert.equal(checkDocument('home','<html><main id="discover">'),'ok');
   assert.equal(checkDocument('stores','<html>دليل المحلات'),'ok');
-  assert.equal(checkDocument('sitemap','<urlset><url><loc>https://cairoclothes.com/</loc></url></urlset>'),'ok');
+  assert.equal(checkDocument('sitemap','<sitemapindex><sitemap><loc>https://cairoclothes.com/sitemap/pages.xml</loc></sitemap></sitemapindex>'),'ok');
   for (const id of ['home','sitemap','stores']) assert.throws(()=>checkDocument(id,'<html>Internal Server Error</html>'));
 });
 test('slow reads, no data and failures have distinct states and redact diagnostics',async()=>{

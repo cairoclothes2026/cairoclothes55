@@ -376,6 +376,11 @@ try {
   const { exerciseDiscovery } = await import('./discovery-pages.mjs');
   await exerciseDiscovery({ db, query, testRole, storeId });
   console.log('PASS discovery cursor and filters');
+  step = 'sitemap dates and partitions';
+  await db.exec(await readFile(new URL('20261225230218_projected_catalog_sitemap.sql', migrations), 'utf8'));
+  const { exerciseSitemap } = await import('./sitemap.mjs');
+  await exerciseSitemap({ db, query, photoPrefix });
+  console.log('PASS sitemap dates and partitions');
 } catch (error) {
   console.error(step, error.code, error.message, error.actual, error.expected);
   process.exitCode=1;
