@@ -25,14 +25,25 @@ for (const marker of ['catalog_cache_revision', 'X-CC-Revision', 'arrivals_recov
   assert.ok(bundle.includes(marker), 'Missing '+marker);
 }
 
-let outbound = 0;
+let outbound = 0, projections = 0;
 const mf = new Miniflare(convertV4MiniflareOptions({
   cf: false,
   modulesRoot: root,
   modules: [main, ...files.filter(f => f !== main)].map(f => ({ type: 'ESModule', path: resolve(root, f) })),
   compatibilityDate: config.compatibilityDate,
   compatibilityFlags: config.compatibilityFlags,
-  outboundService: () => { outbound++; return new Response(null, { status: 503 }); },
+  outboundService: req => {
+    const url = new URL(req.url);
+    if (req.method === 'GET' && url.pathname === '/rest/v1/rpc/catalog_sitemap') {
+      projections++;
+      const data = url.searchParams.get('p_kind') === 'index'
+        ? { pageSize: 1000, products: 1, stores: 0, locations: 0, categories: {} }
+        : [{ id: 'smoke', changed: '2025-04-15' }];
+      return Response.json(data);
+    }
+    outbound++;
+    return new Response(null, { status: 503 });
+  },
   serviceBindings: { ASSETS: () => new Response(null, { status: 404 }) },
   kvNamespaces: ['PHOTO_ALERTS'],
   queueProducers: { PHOTO_JOBS: 'local-photos' },
@@ -56,6 +67,17 @@ try {
   const page = await check('/ar/subscriptions', 200);
   assert.match(await page.text(), /معاينة قبل فتح الاشتراك/);
   assert.equal(page.headers.get('cache-control'), 'private, no-store');
+  const index = await check('/sitemap.xml', 200);
+  const xml = await index.text();
+  assert.match(xml, /<sitemapindex\b/);
+  if (projections) {
+    assert.ok(xml.includes('/sitemap/products-1.xml'));
+    const part = await check('/sitemap/products-1.xml', 200);
+    assert.ok((await part.text()).includes('/ar/products/smoke'));
+    assert.equal(projections, 2);
+  } else {
+    assert.ok(!xml.includes('<loc>'), 'No products without public indexing');
+  }
   assert.equal(outbound, 0);
   console.log('PASS offline Worker smoke test. No external requests.');
 } finally {

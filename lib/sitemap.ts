@@ -43,7 +43,7 @@ async function projection(kind: Kind | 'index', page: number): Promise<unknown> 
   url.searchParams.set('p_page', String(page));
   const response = await fetch(url, {
     headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, Accept: 'application/json' },
-    credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12_000),
+    credentials: 'omit', cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(12_000),
   });
   if (!response.ok) throw Error('Sitemap unavailable');
   return response.json();

@@ -30,10 +30,21 @@ function stub(t, callback) {
     assert.equal(url.pathname, '/rest/v1/rpc/catalog_sitemap');
     assert.deepEqual(init.headers, { apikey:'test-key', Accept:'application/json' });
     assert.equal(init.credentials, 'omit');
+    assert.equal(init.redirect, 'manual');
     assert.equal(init.cache, 'no-store');
     return Response.json(callback(url.searchParams.get('p_kind'),Number(url.searchParams.get('p_page'))));
   });
 }
+test('sitemap requests reject redirects without forwarding public credentials', async t => {
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    requests.push([url.origin, init.redirect]);
+    return Response.redirect('https://other.invalid/', 302);
+  });
+  assert.equal((await index()).status, 503);
+  assert.deepEqual(requests, [['https://catalog.invalid', 'manual']]);
+});
+
 const locations = xml => [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1].slice(origin.length));
 
 test('sitemap index splits anonymous projected rows and keeps public paths', async t => {
