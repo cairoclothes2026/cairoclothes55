@@ -366,6 +366,11 @@ try {
     await expect('independent capacity',upload,[storeId(2)+'/own.webp'],[]);
   });
   console.log(JSON.stringify({scope:'storage capacity',passed:checks.length-beforeCapacity}));
+  step = 'catalog pagination and facets';
+  await db.exec(await readFile(new URL('20261225225925_paged_catalog.sql', migrations), 'utf8'));
+  const { exerciseCatalogPages } = await import('./catalog-page.mjs');
+  await exerciseCatalogPages({ db, query, photoPrefix });
+  console.log('PASS catalog pagination and facets');
 } catch (error) {
   console.error(step, error.code, error.message, error.actual, error.expected);
   process.exitCode=1;

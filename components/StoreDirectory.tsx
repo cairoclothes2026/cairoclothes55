@@ -1,14 +1,10 @@
-'use client';
-
-import { useState } from 'react';
 import { homePath } from '@/lib/home-path';
-import { directoryInventory, directoryResults, type DirectoryCategory } from '@/lib/directory-inventory';
+import type { DirectoryCategory } from '@/lib/directory-inventory';
 
 import { DemoNotice } from '@/components/home/HomeSections';
 import { PageBrand } from '@/components/PageBrand';
 import { CatalogImage } from '@/components/CatalogImage';
 import '@/components/home/home.css';
-import { useCatalog } from '@/lib/catalog-client';
 import type { CatalogData, Locale } from '@/lib/catalog';
 
 const filters = [
@@ -20,17 +16,16 @@ const filters = [
 
 type DirectoryProps = {
   locale: Locale;
-  initialCatalog?: CatalogData | null;
-  inventory?: ReturnType<typeof directoryInventory>;
+  catalog: CatalogData | null;
+  category: DirectoryCategory;
+  children?: React.ReactNode;
 };
 
-export function StoreDirectory({ locale, initialCatalog = null, inventory }: DirectoryProps) {
+export function StoreDirectory({ locale, catalog, category, children }: DirectoryProps) {
   const ar = locale === 'ar';
-  const [category, setCategory] = useState<DirectoryCategory>('all');
-  const { data: catalog, loading, error } = useCatalog(initialCatalog);
   const isDemo = catalog?.source === 'demo';
   const areas = catalog?.areas ?? [];
-  const stores = directoryResults(catalog?.stores ?? [], category, inventory ?? directoryInventory(catalog?.products ?? []));
+  const stores = catalog?.stores ?? [];
 
   return (
     <>
@@ -40,16 +35,15 @@ export function StoreDirectory({ locale, initialCatalog = null, inventory }: Dir
         <a className="back-home" href={homePath(locale)} aria-label={ar ? 'العودة للاكتشاف' : 'Back to discovery'}>← {ar ? 'العودة للاكتشاف' : 'Back to discovery'}</a>
         <div className="eyebrow dark"><span/> {ar ? 'دليل القاهرة' : 'CAIRO DIRECTORY'}</div>
         <h1>{ar ? 'محلات تستحق الاكتشاف' : 'Stores worth discovering'}</h1>
-        <div className="cc-directory-filter" role="group" aria-label={ar ? 'فلترة المحلات حسب الفئة' : 'Filter stores by category'}>
+        <form method="get" action={`/${locale}/stores`} className="cc-directory-filter" role="group" aria-label={ar ? 'فلترة المحلات حسب الفئة' : 'Filter stores by category'}>
           {filters.map(({ id, ...labels }) => (
-            <button key={id} type="button" aria-pressed={category === id} onClick={() => setCategory(id)}>
+            <button key={id} type="submit" name="category" value={id} aria-pressed={category === id}>
               {labels[locale]}
             </button>
           ))}
-        </div>
-        {loading && <p className="cc-data-message" role="status">{ar ? 'جارٍ تحميل المحلات…' : 'Loading stores…'}</p>}
-        {error && <p className="cc-data-message is-error" role="alert">{ar ? 'تعذر تحميل المحلات من قاعدة البيانات. حاول تحديث الصفحة.' : 'We could not load stores from the database. Please refresh the page.'}</p>}
-        {!loading && !error && <p className={stores.length ? 'cc-sr' : 'cc-data-message'} role="status">
+        </form>
+        {!catalog && <p className="cc-data-message is-error" role="alert">{ar ? 'تعذر تحميل المحلات من قاعدة البيانات. حاول تحديث الصفحة.' : 'We could not load stores from the database. Please refresh the page.'}</p>}
+        {catalog && <p className={stores.length ? 'cc-sr' : 'cc-data-message'} role="status">
           {stores.length ? (ar ? `عدد المحلات المعروضة ${stores.length}` : `Stores shown: ${stores.length}`)
             : category === 'all' ? (ar ? 'لا توجد محلات منشورة حاليًا.' : 'There are no published stores yet.')
               : (ar ? 'لا توجد محلات تعرض هذه الفئة حاليًا.' : 'No stores currently list this category.')}
@@ -79,6 +73,7 @@ export function StoreDirectory({ locale, initialCatalog = null, inventory }: Dir
             );
           })}
         </div>
+        {children}
       </main>
     </>
   );

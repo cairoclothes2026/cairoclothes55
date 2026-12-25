@@ -22,7 +22,7 @@ export function sizeKey(value: string) {
   return count > 1 ? count + 'xl' : key;
 }
 
-export function catalogSizes(products: readonly Product[]) {
+export function catalogSizes(products: readonly Pick<Product, 'sizes'>[]) {
   const unique = new Map<string, string>();
   for (const product of products) {
     for (const value of product.sizes) {

@@ -26,7 +26,7 @@ export async function readVersionedCatalog(
   } catch { return read(); }
   const result = await read();
   if (!healthy() || result.source !== 'database' || result.products.length > 500 || result.stores.length > 500 ||
-    (!result.products.length && !/^(catalog:(all|discovery)|category:(men|women|kids))$/.test(scope))) return result;
+    (!result.products.length && !(scope.startsWith('paged:') && result.stores.length) && !/^(catalog:(all|discovery)|category:(men|women|kids))$/.test(scope))) return result;
   const json = JSON.stringify(result);
   if (new TextEncoder().encode(json).byteLength <= 524288) {
     defer((async () => {

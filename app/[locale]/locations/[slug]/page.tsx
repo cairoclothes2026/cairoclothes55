@@ -1,8 +1,10 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { cache } from 'react';
 import type { Locale } from '@/lib/catalog';
-import { getPublicCatalog } from '@/lib/catalog-server';
+import { pagedCatalog, LOCATION_PAGE_SIZE, STORE_PAGE_SIZE } from '@/lib/paged-catalog';
+import { readCategoryQuery } from '@/lib/category-filters';
+import { CatalogPager } from '../../_catalog/CatalogPager';
 import { salePrice } from '@/lib/number-format';
 import { homePath } from '@/lib/home-path';
 import { absoluteSiteUrl, catalogMetadata, shouldIndexPage } from '@/lib/site-seo';
@@ -10,14 +12,27 @@ import { JsonLd } from '@/components/JsonLd';
 import { PageBrand } from '@/components/PageBrand';
 import { CatalogImage } from '@/components/CatalogImage';
 
-type PageProps = { params: Promise<{ locale: string; slug: string }> };
+type Query = { page?: string | string[]; stores?: string | string[] };
+type PageProps = { params: Promise<{ locale: string; slug: string }>; searchParams: Promise<Query> };
 
-const locationView = cache(async (locale: Locale, slug: string) => {
-  const catalog = await getPublicCatalog();
+function pathFor(slug: string, page: number, storePage: number): `/${string}` {
+  const query = new URLSearchParams();
+  if (page > 1) query.set('page', String(page));
+  if (storePage > 1) query.set('stores', String(storePage));
+  return `/locations/${encodeURIComponent(slug)}${query.size ? '?' + query : ''}`;
+}
+
+const locationView = cache(async (locale: Locale, slug: string, page: number, storePage: number) => {
+  const catalog = await pagedCatalog({ kind: 'location', area: slug, page, storePage });
   const area = catalog?.areas.find(item => item.id === slug);
   if (catalog && !area) notFound();
-  const stores = catalog?.stores.filter(s => s.areaId === slug) ?? [];
-  const products = catalog?.products.filter(p => p.areaId === slug) ?? [];
+  const stores = catalog?.stores ?? [];
+  const products = catalog?.products ?? [];
+  const storePages = Math.ceil((catalog?.totalStores ?? 0) / STORE_PAGE_SIZE);
+  const pages = Math.ceil((catalog?.totalProducts ?? 0) / LOCATION_PAGE_SIZE);
+  if (catalog && (page > Math.max(1, pages) || storePage > Math.max(1, storePages))) {
+    redirect(`/${locale}${pathFor(slug, page > pages ? 1 : page, storePage > storePages ? 1 : storePage)}`);
+  }
   const ar = locale === 'ar';
   const areaName = area?.[locale] ?? (ar ? 'القاهرة' : 'Cairo');
   const title = ar ? `ملابس في ${areaName}` : `Clothing in ${areaName}`;
@@ -26,16 +41,20 @@ const locationView = cache(async (locale: Locale, slug: string) => {
     : `Find clothing stores in ${areaName}, compare listed prices and check the store locations before visiting.`;
   return {
     locale, ar, catalog, stores, products, areaName, title, description,
-    path: `/locations/${encodeURIComponent(slug)}`,
+    path: pathFor(slug, page, storePage), slug, page, pages, storePage, storePages,
     index: shouldIndexPage(catalog, stores.length > 0 || products.length > 0),
   } as const;
 });
 
-async function readLocation({ params }: PageProps) {
-  const { locale, slug } = await params;
+async function readLocation({ params, searchParams }: PageProps) {
+  const [{ locale, slug }, query] = await Promise.all([params, searchParams]);
+  if (!slug || slug.length > 100) notFound();
+  const page = readCategoryQuery({ page: query.page }).page;
+  const storePage = readCategoryQuery({ page: query.stores }).page;
   if (locale !== 'ar' && locale !== 'en') notFound();
   await connection();
-  return locationView(locale, slug);
+  if (!page || !storePage) redirect(`/${locale}${pathFor(slug, page || 1, storePage || 1)}`);
+  return locationView(locale, slug, page, storePage);
 }
 
 export async function generateMetadata(props: PageProps) {
@@ -43,7 +62,7 @@ export async function generateMetadata(props: PageProps) {
 }
 
 export default async function LocationPage(props: PageProps) {
-  const { locale, ar, catalog, stores, products, areaName, title, description, path, index } = await readLocation(props);
+  const { locale, ar, catalog, stores, products, areaName, title, description, path, index, slug, page, pages, storePage, storePages } = await readLocation(props);
   const amount = new Intl.NumberFormat('en-US');
   const url = absoluteSiteUrl(`/${locale}${path}`);
   const schema = index && url ? {
@@ -71,9 +90,9 @@ export default async function LocationPage(props: PageProps) {
         <header className="cc-location-header">
           <PageBrand locale={locale} />
           <h1>{title}</h1>
-          <p className="cc-location-description">
-            {ar ? `عدد المحلات ${stores.length} · عدد القطع ${products.length}` : `Stores ${stores.length} · Pieces ${products.length}`}
-          </p>
+          {catalog && <p className="cc-location-description">
+            {ar ? `عدد المحلات ${catalog.totalStores} · عدد القطع ${catalog.totalProducts}` : `Stores ${catalog.totalStores} · Pieces ${catalog.totalProducts}`}
+          </p>}
         </header>
 
         {catalog?.source === 'demo' && (
@@ -100,6 +119,8 @@ export default async function LocationPage(props: PageProps) {
                 </li>
               ))}
             </ul>
+            <CatalogPager locale={locale} page={storePage} pages={storePages} label={ar ? 'صفحات المحلات' : 'Store pages'}
+              href={next => `/${locale}${pathFor(slug, page, next)}#stores-heading`} />
           </section>
         ) : (
           <p className="cc-empty-state">
@@ -111,7 +132,7 @@ export default async function LocationPage(props: PageProps) {
           <section className="cc-products-grid" aria-labelledby="products-heading">
             <h2 id="products-heading">{ar ? 'منتجات مختارة' : 'Featured products'}</h2>
             <ul>
-              {products.slice(0, 12).map(product => (
+              {products.map(product => (
                 <li key={product.id} className="cc-product-card">
                   <a href={`/${locale}/products/${encodeURIComponent(product.id)}`}>
                     <CatalogImage image={product.image} width={300} height={225} alt={ar ? product.ar : product.en} />
@@ -130,6 +151,8 @@ export default async function LocationPage(props: PageProps) {
                 </li>
               ))}
             </ul>
+            <CatalogPager locale={locale} page={page} pages={pages} label={ar ? 'صفحات المنتجات' : 'Product pages'}
+              href={next => `/${locale}${pathFor(slug, next, storePage)}#products-heading`} />
           </section>
         )}
       </main>

@@ -2,13 +2,13 @@ import { after } from 'next/server';
 import { readVersionedCatalog } from './catalog-cache';
 import { cache } from 'react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { areas as demoAreas, products as demoProducts, stores as demoStores, type CatalogData, type Product } from '@/lib/catalog';
+import { areas as demoAreas, products as demoProducts, stores as demoStores, type CatalogData } from '@/lib/catalog';
 import { logCatalogFailure, readCatalog, readProduct, readStore } from './catalog-reader';
 
 const demoCatalog: CatalogData = { areas: demoAreas, stores: demoStores, products: demoProducts, source: 'demo' };
 
 /** Read the public RLS-protected catalog on the server so crawlers receive real page content in the first HTML response. */
-async function publicRead(
+export async function publicRead(
   scope: string,
   read: (db: SupabaseClient) => Promise<CatalogData>,
   demo: CatalogData = demoCatalog,
@@ -59,11 +59,6 @@ export function warmDiscovery() {
 export const getPublicCatalog = cache((id?: string, mode: 'all' | 'discovery' = 'all') => id === undefined
   ? publicRead('catalog:' + mode, (db) => readCatalog(db, mode))
   : publicRead('product:' + id, (db) => readProduct(db, id)));
-
-export const getCategoryCatalog = cache((category: Product['category']) =>
-  publicRead('category:' + category, (db) => readCatalog(db, category), {
-    ...demoCatalog, products: demoProducts.filter((item) => item.category === category),
-  }));
 
 export const getStoreCatalog = cache((slug: string) => {
   const stores = demoStores.filter((item) => item.slug === slug);

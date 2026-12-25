@@ -56,24 +56,33 @@ export function categoryPath(category: Category, page: number, filters: ProductF
   return params.size ? `/${category}?${params}` : `/${category}`;
 }
 
-export function categoryResults(products: Product[], areas: Area[], query: CategoryQuery) {
+function facets(query: CategoryQuery, districts: Area[], sizes: string[]) {
   const parsed = readCategoryQuery(query);
   const { filters, page } = parsed;
-  // Options always use the whole category, even on a later page or with no matches.
-  const areaIds = new Set(products.map(p => p.areaId));
-  const districts = areas.filter(a => areaIds.has(a.id));
-  const sizes = catalogSizes(products);
   const wantedSize = sizeKey(filters.size ?? '');
   const chosenSize = sizes.find(size => sizeKey(size) === wantedSize);
   const stale = (filters.area && !districts.some(a => a.id === filters.area)) || (filters.size && !chosenSize);
   const error = parsed.error ?? (stale ? 'stale' : null);
   const applied = { ...filters, size: chosenSize };
-  const matches = error ? [] : parsed.active ? filterProducts(products, applied) : products;
+  return { page, filters: applied, active: parsed.active, error, max: parsed.max, sizes, districts };
+}
+
+// The database already selected the requested page. Never page it a second time.
+export function categoryPageResults(query: CategoryQuery, districts: Area[], rawSizes: string[], rows: Product[], matches: number) {
+  const parsed = facets(query, districts, catalogSizes([{ sizes: rawSizes }]));
+  const total = parsed.error ? 0 : matches;
+  return { ...parsed, total, pages: Math.ceil(total / CATEGORY_PAGE_SIZE), visible: parsed.error ? [] : rows };
+}
+
+// The in-memory path is reserved for the development demo and local fixtures.
+export function categoryResults(products: Product[], areas: Area[], query: CategoryQuery) {
+  const areaIds = new Set(products.map(p => p.areaId));
+  const parsed = facets(query, areas.filter(a => areaIds.has(a.id)), catalogSizes(products));
+  const { page, filters, active, error } = parsed;
+  const matches = error ? [] : active ? filterProducts(products, filters) : products;
   const start = (page - 1) * CATEGORY_PAGE_SIZE;
   return {
-    page, filters: applied, active: parsed.active, error, max: parsed.max,
-    sizes,
-    districts, total: matches.length, pages: Math.ceil(matches.length / CATEGORY_PAGE_SIZE),
+    ...parsed, total: matches.length, pages: Math.ceil(matches.length / CATEGORY_PAGE_SIZE),
     visible: matches.slice(start, start + CATEGORY_PAGE_SIZE),
   };
 }
