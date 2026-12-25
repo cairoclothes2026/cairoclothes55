@@ -515,7 +515,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         <div ref={navContainer} className={navPinned ? 'cc-site-navigation is-pinned' : 'cc-site-navigation'}>
           <nav className="cc-mobile-tabbar" aria-label={t(locale, 'أقسام الموقع', 'Site navigation')}>
             <a className="is-current" href={homePath(locale)} aria-current="page"><HomeIcon size={21} aria-hidden="true" /><span>{t(locale, 'الرئيسية', 'Home')}</span></a>
-            <a href="#discover" onClick={() => setMobileMoreOpen(false)}><Search size={21} aria-hidden="true" /><span>{t(locale, 'اكتشف', 'Discover')}</span></a>
+            <a href="#discover" onClick={() => setMobileMoreOpen(false)}><Search size={21} aria-hidden="true" /><span>{t(locale, 'البحث', 'Search')}</span></a>
             <a href={favoritesPath}><Heart size={21} aria-hidden="true" /><span>{t(locale, 'المفضلة', 'Favorites')}</span></a>
             <a href={`/${locale}/stores`}><StoreIcon size={21} aria-hidden="true" /><span>{t(locale, 'المحلات', 'Stores')}</span></a>
             <a href={`/${locale}/online-stores`} aria-label={t(locale, 'المتاجر الأونلاين', 'Online stores')}><ShoppingBag size={21} aria-hidden="true" /><span className="cc-nav-short">{t(locale, 'أونلاين', 'Online')}</span><span className="cc-nav-full">{t(locale, 'المتاجر الأونلاين', 'Online stores')}</span></a>

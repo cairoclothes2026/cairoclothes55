@@ -525,7 +525,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-compare-panel th, .cc-compare-panel td { overflow-wrap: anywhere; padding: 10px 14px; text-align: start; border-bottom: 1px solid var(--cc-line); vertical-align: top; }
 .cc-compare-panel thead th { position: sticky; top: 0; background: var(--cc-cream); font-size: 15px; }
 .cc-compare-panel tbody th { color: var(--cc-muted); font-weight: 600; white-space: nowrap; width: 1%; }
-.cc-compare-panel a { color: var(--cc-burgundy); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.cc-compare-panel a:not(.cc-whatsapp) { color: var(--cc-burgundy); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .cc-ltr-cell { unicode-bidi: plaintext; }
 
 /* ---------- responsive ---------- */

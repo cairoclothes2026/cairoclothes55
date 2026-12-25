@@ -7,8 +7,7 @@ import { AnimatedWordmark } from './AnimatedWordmark';
 import { homePath } from '@/lib/home-path';
 import type { Locale } from '@/lib/catalog';
 
-// Only the client commit sets this marker. The progressive comparison button
-// must not change the server-rendered children before React has matched them.
+// Wait for React to match the server markup before enhancing the header menu.
 function markDockReady(node: HTMLElement | null) {
   node?.setAttribute('data-cc-dock-ready', '');
 }
@@ -22,7 +21,7 @@ export function PageNavigation({ locale }: { locale: Locale }) {
   const inside = /^\/(ar|en)\/(account|favorites|store-dashboard|admin|merchant|subscriptions)(\/|$)/.test(path);
   const links = [
     { href: home, name: ar ? 'الرئيسية' : 'Home', Icon: Home },
-    { href: home + '#discover', name: ar ? 'اكتشف' : 'Discover', Icon: Search },
+    { href: home + '#discover', name: ar ? 'البحث' : 'Search', Icon: Search },
     { href: prefix + '/favorites', name: ar ? 'المفضلة' : 'Favorites', Icon: Heart },
     { href: prefix + '/stores', name: ar ? 'المحلات' : 'Stores', Icon: Store },
     { href: prefix + '/online-stores', name: ar ? 'أونلاين' : 'Online', Icon: ShoppingBag },

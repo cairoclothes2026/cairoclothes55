@@ -10,8 +10,8 @@ const layouts = ['app/(default)/layout.tsx','app/[locale]/layout.tsx'].map(path=
   // Reconstruct the v16.1 fixture from the current layout.
   const layout=read(path).replaceAll('-17.','-16.')
     .replace('cc-header-16.css?v=2','cc-header-16.css')
-    .replace('cc-interface-16.css?v=4','cc-interface-16.css?v=2')
-    .replace('cc-interface-16.mjs?v=4','cc-interface-16.mjs')
+    .replace('cc-interface-16.css?v=5','cc-interface-16.css?v=2')
+    .replace('cc-interface-16.mjs?v=5','cc-interface-16.mjs')
     .replace(/^.*cc-strip-16.*\n/m,'');
   assert.equal(layout.match(/href="\/cc-interface-16\.css\?v=2"/g)?.length,1);
   return layout;

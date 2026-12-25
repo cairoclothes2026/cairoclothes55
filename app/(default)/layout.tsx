@@ -13,9 +13,9 @@ export default function DefaultRootLayout({ children }: { children: React.ReactN
     <html lang="ar-u-nu-latn" dir="rtl">
       <head>
         <link rel="stylesheet" href="/cc-header-17.css?v=2" />
-        <link rel="stylesheet" href="/cc-interface-17.css?v=4" />
+        <link rel="stylesheet" href="/cc-interface-17.css?v=5" />
         <link rel="stylesheet" href="/cc-strip-17.css?v=4" />
-        <script type="module" async src="/cc-interface-17.mjs?v=4" />
+        <script type="module" async src="/cc-interface-17.mjs?v=5" />
         <link rel="preload" href="/fonts/Impact.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/Alyamama-Regular.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
       </head>

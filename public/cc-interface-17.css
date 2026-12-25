@@ -1,6 +1,14 @@
 @media screen and (max-width:600px) {
-  html body .cc-home .cc-mobile-tabbar:has(>.ccu-compare)>button[aria-controls="cc-mobile-more"],
-  html body .persistent-dock:has(>.ccu-compare)>button[popovertarget="page-more"] { display:none!important }
+  /* Keep the five phone tabs in the same physical positions in both locales. */
+  html:root body :is(.cc-home .cc-mobile-tabbar,.persistent-dock) {
+    direction: ltr;
+    grid-template-columns: repeat(5,minmax(0,1fr));
+    reading-flow: grid-rows;
+  }
+  html:root body :is(.cc-home .cc-mobile-tabbar,.persistent-dock)>a[href$="/stores"] { order: -2 }
+  html:root body :is(.cc-home .cc-mobile-tabbar,.persistent-dock)>a[href$="/online-stores"] { order: -1 }
+  html body .cc-home .cc-mobile-tabbar>button[aria-controls="cc-mobile-more"],
+  html body .persistent-dock>button[popovertarget="page-more"] { display:none!important }
   html body :is(.cc-mobile-toolbar-actions,.cc-site-tools)>.ccu-trigger,
   html body .ccu-menu .ccu-close {
     display:grid; place-items:center; flex:none; inline-size:42px; block-size:42px; border-radius:10px;
@@ -570,6 +578,7 @@ html body .cc-price-checked .cc-price-change {
     --cc-interactive-surface: var(--cream);
   }
   .cc-contact-row .cc-whatsapp:hover:not(:active,:focus-visible),
+  .cc-compare-panel .cc-whatsapp:hover:not(:active,:focus-visible),
   :is(.cc-compare-btn,.cc-chips button).is-active:hover:not(:active,:focus-visible) {
     --cc-interactive-ink: var(--paper);
     --cc-interactive-surface: var(--green);

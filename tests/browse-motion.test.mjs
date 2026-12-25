@@ -19,7 +19,7 @@ test('Both locales include the initial menu, current styles and the journey stri
   assert.match(read('components/home/HomeSections.tsx'),/<ol aria-hidden="true">/);
   assert.match(read('components/PageNavigation.tsx'),/ref=\{markDockReady\}/);
   assert.match(read('public/cc-nav-17.mjs'),/!dock\.hasAttribute\("data-cc-dock-ready"\)/);
-  assert.ok(read('public/cc-interface-17.mjs').includes('/cc-nav-17.mjs?v=4'));
+  assert.ok(read('public/cc-interface-17.mjs').includes('/cc-nav-17.mjs?v=5'));
   assert.doesNotMatch(read('app/storefront.css'),/var\(--cc-interactive-\w+,\s*revert-layer/);
   assert.throws(()=>applyBrowse17(new Map(),{}),/Unexpected v16/);
 });

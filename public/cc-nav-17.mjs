@@ -50,8 +50,6 @@ export function initNav() {
     // button only for older pages that do not have a native trigger.
     const nativeTrigger = q(":scope > button.ccu-trigger[popovertarget]", toolbar);
     const trigger = nativeTrigger || button("ccu-trigger", label, "menu");
-    const compare = button("ccu-compare",tr("المقارنة","Compare"),"compare");
-    compare.append(el("span","",tr("المقارنة","Compare")));
     const dialog = el("dialog","ccu-menu");
     dialog.setAttribute("aria-label",label);
     dialog.dir = ar ? "rtl" : "ltr";
@@ -77,7 +75,6 @@ export function initNav() {
       trigger.setAttribute("aria-expanded","false");
       toolbar.append(trigger);
     }
-    dock.append(compare);
     const accountTarget = () => {
       const cta = q(".cc-site-action, .cc-mobile-auth-link.is-primary",toolbar);
       if (!cta || cta.origin !== location.origin || !/^\/(ar|en)\/(account|store-dashboard|admin|merchant)(\/|$)/.test(cta.pathname)) return null;
@@ -266,7 +263,6 @@ export function initNav() {
         case "help": show(q(".cc-visit-faq summary") || q("#cc-faq-title")); break;
       }
     }
-    compare.onclick = () => runAction("compare");
     let mounted = true, autoTimer;
     const arriving = location.hash.slice(1);
     if (home && ["compare","search","categories","help"].includes(arriving)) {
@@ -285,7 +281,7 @@ export function initNav() {
       autoTimer = setTimeout(whenReady,170);
     }
     return {
-      dock, toolbar, trigger, compare, locale,
+      dock, toolbar, trigger, locale,
       refresh() {
         if (dialog.open && accountTarget() !== lastState) buildMenu();
       },
@@ -301,7 +297,6 @@ export function initNav() {
         trigger.removeEventListener("click",activate);
         if (nativeTrigger) trigger.removeAttribute("aria-expanded");
         else trigger.remove();
-        compare.remove();
       }
     };
   }
@@ -312,7 +307,7 @@ export function initNav() {
     const toolbar = dock && q(home?".cc-mobile-toolbar-actions":".persistent-brand .cc-site-tools");
     const locale = (home && dock.closest("[lang]")?.lang) || (location.pathname.startsWith("/en/") ? "en" : "ar");
     if (current) {
-      if (current.dock === dock && current.toolbar === toolbar && current.locale === locale && current.compare.isConnected && current.trigger.isConnected) {
+      if (current.dock === dock && current.toolbar === toolbar && current.locale === locale && current.trigger.isConnected) {
         current.refresh();
         return;
       }

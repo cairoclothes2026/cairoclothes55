@@ -7,7 +7,7 @@ const css = read('public/cc-interface-17.css');
 
 test('both layouts request the updated product contact styles', () => {
   for (const layout of ['(default)', '[locale]']) {
-    assert.match(read('app/' + layout + '/layout.tsx'), /href="\/cc-interface-17\.css\?v=4"/);
+    assert.match(read('app/' + layout + '/layout.tsx'), /href="\/cc-interface-17\.css\?v=5"/);
   }
 });
 
