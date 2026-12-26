@@ -9,7 +9,7 @@ const hooks = registerHooks({
     return next(context.parentURL?.endsWith('/lib/catalog-reader.ts') && id.startsWith('./') ? id + '.ts' : id, context);
   },
 });
-const { readCatalog, readDiscoveryPage, readStore } = await import('../lib/catalog-reader.ts');
+const { readAreaCatalog, readCatalog, readDiscoveryPage, readStore } = await import('../lib/catalog-reader.ts');
 hooks.deregister();
 
 const rows = Array.from({ length: 41 }, (_, i) => ({
@@ -18,7 +18,10 @@ const rows = Array.from({ length: 41 }, (_, i) => ({
   description_en: 'Only needed on detail pages', available: true, images: ['image'], sizes: ['S'],
 }));
 const fixtures = {
-  areas: [{ id: 'area' }],
+  areas: [
+    { id: 'area', name_ar: 'مدينة نصر', name_en: 'Nasr City' },
+    { id: 'empty', name_ar: 'الزمالك', name_en: 'Zamalek' },
+  ],
   stores: ['a', 'b', 'unrelated'].map(id => ({ id, slug: 'shop-' + id, area_id: 'area', phone: '+201000000001', whatsapp: id === 'a' ? '201000000002' : null })),
   products: rows,
   coupons: [{ id: 'c', product_id: 'p10', store_id: 'a', discount_percent: 25, code: 'OFFER', title_en: 'Sale' }],
@@ -68,6 +71,16 @@ function reader(onRead = () => {}, includeBadges = false) {
   });
   return { db, requests };
 }
+
+test('store pickers list the same active areas as discovery even without inventory', async () => {
+  const { db, requests } = reader();
+  const picker = await readAreaCatalog(db);
+  assert.deepEqual(requests.map(r => r.table), ['areas']);
+  assert.equal(requests[0].query.get('active'), 'eq.true');
+  assert.equal(requests[0].query.get('order'), 'name_en.asc,id.asc');
+  assert.deepEqual(picker.areas, (await readCatalog(db, 'discovery')).areas);
+  assert.deepEqual(picker.areas[1], { id: 'empty', ar: 'الزمالك', en: 'Zamalek' });
+});
 
 test('discovery keeps the offer badge, tie-break cursor and distinct phone without downloading detail copy', async () => {
   const { db, requests } = reader();

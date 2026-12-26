@@ -160,11 +160,20 @@ function readProducts(db: SupabaseClient, filter: { storeId?: string; category?:
   }, signal);
 }
 
+function activeAreas(db: SupabaseClient, signal?: AbortSignal) {
+  return readPages<AreaRow>((a, b, first) => db.from('areas').select(areaFields, first ? { count: 'exact' } : {}).eq('active', true).order('name_en').order('id').range(a, b), signal);
+}
+
+// The picker lists all active areas, including those with no published shops.
+export async function readAreaCatalog(db: SupabaseClient): Promise<CatalogData> {
+  return assemble(await activeAreas(db), [], [], []);
+}
+
 export async function readCatalog(db: SupabaseClient, mode: 'all' | 'discovery' | Product['category'] = 'all', signal?: AbortSignal): Promise<CatalogData> {
   if (mode === 'discovery') return readDiscoveryPage(db, { columns: 5, metadata: true }, undefined, signal);
   const category = mode === 'all' ? undefined : mode;
   const [areas, stores, page] = await Promise.all([
-    readPages<AreaRow>((a, b, first) => db.from('areas').select(areaFields, first ? { count: 'exact' } : {}).eq('active', true).order('name_en').order('id').range(a, b), signal),
+    activeAreas(db, signal),
     readPages<StoreRow>((a, b, first) => db.from('stores').select(storeFields, first ? { count: 'exact' } : {}).eq('status', 'active').order('name_en').order('id').range(a, b), signal),
     Promise.all([
       readProducts(db, { category }, signal),

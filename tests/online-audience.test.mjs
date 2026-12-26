@@ -6,7 +6,7 @@ import {
 } from '../lib/online-preview.ts';
 
 const customer = { userId: 'a', role: 'customer', stores: [] };
-const merchant = { userId: 'm', role: 'merchant', stores: [{ id: 'mine', name: { ar: 'متجري', en: 'My shop' } }] };
+const merchant = { userId: 'm', role: 'merchant', stores: [{ id: 'mine', areaId: 'nasr-city', name: { ar: 'متجري', en: 'My shop' } }] };
 const admin = { userId: 'z', role: 'admin', stores: [] };
 const orders = [{ customerId: 'a', shopId: 'theirs' }, { customerId: 'b', shopId: 'mine' }];
 
@@ -79,7 +79,7 @@ test('server requires verified user, admin session or active own membership befo
       { profile_id: 'other', member_role: 'owner', store_id: 'theirs' },
     ],
     stores: [
-      { id: 'mine', status: 'active', name_ar: 'متجري', name_en: 'My shop' },
+      { id: 'mine', status: 'active', area_id: 'nasr-city', name_ar: 'متجري', name_en: 'My shop' },
       { id: 'pending', status: 'pending' }, { id: 'theirs', status: 'active' },
     ],
   };

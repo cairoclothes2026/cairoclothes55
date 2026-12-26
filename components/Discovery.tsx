@@ -1,5 +1,6 @@
 'use client';
 
+import { AreaSelect } from './AreaSelect';
 import { ProductLink } from './ProductLink';
 import { WhatsAppLink } from './WhatsAppLink';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -437,14 +438,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
     : area;
 
   const areaSelect = (id: string, className: string) => (
-    <div className={`cc-area ${className}`}>
-      <label htmlFor={id} className="cc-sr">{t(locale, 'المكان المحدد أو منطقة البحث', 'Detected place or search area')}</label>
-      <MapPin size={16} aria-hidden="true" />
-      <select id={id} value={selectedArea} onChange={(e) => chooseArea(e.target.value)}>
-        <option value="all">{t(locale, 'كل القاهرة', 'All Cairo')}</option>
-        {areas.map((a) => <option key={a.id} value={a.id}>{ar ? a.ar : a.en}</option>)}
-      </select>
-    </div>
+    <AreaSelect id={id} className={className} locale={locale} areas={areas} value={selectedArea} onChange={chooseArea} />
   );
 
   const balanceText = typeof search.remaining === 'number'

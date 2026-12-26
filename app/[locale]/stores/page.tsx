@@ -7,6 +7,7 @@ import type { DirectoryCategory } from '@/lib/directory-inventory';
 import type { Locale } from '@/lib/catalog';
 import { readCategoryQuery } from '@/lib/category-filters';
 import { pagedCatalog, STORE_PAGE_SIZE } from '@/lib/paged-catalog';
+import { getStoreAreas } from '@/lib/catalog-server';
 import { catalogMetadata, shouldIndexPage } from '@/lib/site-seo';
 import { CatalogPager } from '../_catalog/CatalogPager';
 
@@ -22,8 +23,12 @@ function pathFor(category: DirectoryCategory, page: number, area?: string): `/${
 }
 
 const directoryView = cache(async (locale: Locale, category: DirectoryCategory, page: number, area?: string) => {
-  const catalog = await pagedCatalog({ kind: 'directory', category, area, storePage: page });
-  const stale = !!(area && catalog && !catalog.areas.some(item => item.id === area));
+  const [results, areas] = await Promise.all([
+    pagedCatalog({ kind: 'directory', category, area, storePage: page }),
+    getStoreAreas(),
+  ]);
+  const catalog = results && areas ? { ...results, areas } : results;
+  const stale = !!(area && areas && !areas.some(item => item.id === area));
   const pages = stale ? 0 : Math.ceil((catalog?.totalStores ?? 0) / STORE_PAGE_SIZE);
   if (catalog && page > 1 && page > pages) redirect(`/${locale}${pathFor(category, 1, area)}`);
   return { locale, category, page, area, stale, catalog, pages, ar: locale === 'ar' };

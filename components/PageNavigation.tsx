@@ -29,6 +29,7 @@ export function PageNavigation({ locale }: { locale: Locale }) {
   return <>
     <div className="persistent-brand"><a href={home} aria-label="Cairo Clothes"><AnimatedWordmark /></a>
       <nav className="cc-site-tools" aria-label={ar ? 'التنقل الرئيسي' : 'Main navigation'}>
+        {(path === prefix + '/stores' || path === prefix + '/online-stores') && <div id="cc-store-area-slot" className="cc-store-area-slot" />}
         <a href={prefix + '/stores'} className="cc-site-places">{ar ? 'المحلات' : 'Stores'}</a>
         {!inside && <a href={prefix + '/login'} className="cc-site-login">{ar ? 'تسجيل الدخول' : 'Sign in'}</a>}
         {inside

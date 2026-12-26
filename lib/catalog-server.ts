@@ -3,7 +3,7 @@ import { readVersionedCatalog } from './catalog-cache';
 import { cache } from 'react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { areas as demoAreas, products as demoProducts, stores as demoStores, type CatalogData } from '@/lib/catalog';
-import { logCatalogFailure, readCatalog, readProduct, readStore } from './catalog-reader';
+import { logCatalogFailure, readAreaCatalog, readCatalog, readProduct, readStore } from './catalog-reader';
 
 const demoCatalog: CatalogData = { areas: demoAreas, stores: demoStores, products: demoProducts, source: 'demo' };
 
@@ -65,4 +65,9 @@ export const getStoreCatalog = cache((slug: string) => {
   return publicRead('store:' + slug, (db) => readStore(db, slug), {
     ...demoCatalog, stores, products: demoProducts.filter((item) => item.storeId === stores[0]?.id),
   });
+});
+
+export const getStoreAreas = cache(async () => {
+  const catalog = await publicRead('catalog:areas', readAreaCatalog);
+  return catalog?.areas;
 });

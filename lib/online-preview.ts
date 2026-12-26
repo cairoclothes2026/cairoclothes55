@@ -2,7 +2,7 @@ import type { Locale } from './catalog';
 
 export type PreviewName = Record<Locale, string>;
 export type PreviewItem = { id: string; name: PreviewName; price: number; image: string };
-export type PreviewShop = { id: string; name: PreviewName; items: PreviewItem[] };
+export type PreviewShop = { id: string; areaId: string; name: PreviewName; items: PreviewItem[] };
 export type PreviewOrder = {
   id: string; customerId: string; shopId: string; shop: PreviewName; item: PreviewName; quantity: number;
   unitPrice: number; size: string; date: string; confirmed: boolean;
@@ -10,12 +10,15 @@ export type PreviewOrder = {
 export type PreviewState = { shops: PreviewShop[]; orders: PreviewOrder[] };
 export const initialPreview: PreviewState = {
   shops: [
-    { id: 'studio', name: { ar: 'استوديو وسط البلد', en: 'Downtown Studio' }, items: [
+    { id: 'studio', areaId: 'downtown', name: { ar: 'استوديو وسط البلد', en: 'Downtown Studio' }, items: [
       { id: 'blazer', name: { ar: 'بليزر كحلي', en: 'Navy blazer' }, price: 1250, image: '/images/category-men.webp' },
       { id: 'burgundy', name: { ar: 'بليزر نبيتي', en: 'Burgundy blazer' }, price: 1150, image: '/images/category-women.webp' }
     ] },
-    { id: 'junior', name: { ar: 'خطوة صغيرة', en: 'Little Steps' }, items: [
+    { id: 'junior', areaId: 'heliopolis', name: { ar: 'خطوة صغيرة', en: 'Little Steps' }, items: [
       { id: 'cardigan', name: { ar: 'كارديجان أطفال', en: 'Kids’ cardigan' }, price: 450, image: '/images/category-kids.webp' }
+    ] },
+    { id: 'maadi-mode', areaId: 'maadi', name: { ar: 'معادي مود', en: 'Maadi Mode' }, items: [
+      { id: 'blouse', name: { ar: 'بلوزة كاجوال', en: 'Casual blouse' }, price: 800, image: '/images/category-women.webp' }
     ] }
   ],
   orders: []
@@ -24,7 +27,7 @@ export const initialPreview: PreviewState = {
 export type PreviewAccess = {
   role: 'admin' | 'merchant' | 'customer';
   userId: string;
-  stores: Pick<PreviewShop, 'id' | 'name'>[];
+  stores: Pick<PreviewShop, 'id' | 'name' | 'areaId'>[];
 };
 export type Panel = 'browse' | 'orders' | 'merchant' | 'admin';
 

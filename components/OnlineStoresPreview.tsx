@@ -2,10 +2,10 @@
 
 import { useEffect, useSyncExternalStore, useState, type FormEvent } from 'react';
 import Image from 'next/image';
-import { Check, CreditCard, ShoppingBag } from 'lucide-react';
+import { Check, CreditCard, MapPin, ShoppingBag } from 'lucide-react';
 import { PageBrand } from './PageBrand';
-import { homePath } from '@/lib/home-path';
-import type { Locale } from '@/lib/catalog';
+import { StoreAreaSelect } from './StoreAreaSelect';
+import type { Area, Locale } from '@/lib/catalog';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase';
 import {
   allowedPanel, initialPreview, loadPreview, managedShops, panelOrders, storePreview, subscribePreview,
@@ -13,7 +13,7 @@ import {
 } from '@/lib/online-preview';
 import './online-stores.css';
 
-type PageProps = { locale: Locale; shopId?: string };
+type PageProps = { locale: Locale; shopId?: string; areas: Area[]; area?: string };
 
 export function OnlineStoresPreview(props: PageProps) {
   const [access, setAccess] = useState<PreviewAccess | null>(null);
@@ -52,7 +52,7 @@ export function OnlineStoresPreview(props: PageProps) {
   return <Storefront key={access ? access.userId + access.role : 'guest'} {...props} access={access} />;
 }
 
-function Storefront({ locale, shopId, access }: PageProps & { access: PreviewAccess | null }) {
+function Storefront({ locale, shopId, areas, area, access }: PageProps & { access: PreviewAccess | null }) {
   const ar = locale === 'ar';
   const t = (arabic: string, english: string) => ar ? arabic : english;
   const data = useSyncExternalStore(subscribePreview, () => loadPreview(access), () => initialPreview);
@@ -65,6 +65,7 @@ function Storefront({ locale, shopId, access }: PageProps & { access: PreviewAcc
   const base = '/' + locale + '/online-stores';
   const managed = managedShops(access, data.shops);
   const stores = [...initialPreview.shops, ...managed];
+  const visibleStores = area ? stores.filter(store => store.areaId === area) : stores;
   const shop = stores.find(s => s.id === shopId);
   const merchant = managed.find(s => s.id === merchantId) ?? managed[0];
   const canTestOrder = access && (access.role !== 'merchant' || managed.some(s => s.id === shop?.id));
@@ -115,23 +116,33 @@ function Storefront({ locale, shopId, access }: PageProps & { access: PreviewAcc
   ];
   const tabs = sections.filter(([key]) => allowedPanel(access, key));
   const visibleOrders = panelOrders(access, panel, data.orders, merchant?.id);
-  const shopLink = (id: string) => base + '?shop=' + encodeURIComponent(id);
+  const listLink = area ? base + '?area=' + encodeURIComponent(area) : base;
+  const shopLink = (id: string) => listLink + (area ? '&' : '?') + 'shop=' + encodeURIComponent(id);
   return <main className="online-market" dir={ar ? 'rtl' : 'ltr'} lang={locale}>
     <header><PageBrand locale={locale}/><a href={'/' + (ar ? 'en' : 'ar') + '/online-stores' + (shopId ? '?shop=' + encodeURIComponent(shopId) : '')}>{ar ? 'English' : 'العربية'}</a></header>
     <div className="online-wrap">
-      <a className="online-back" href={homePath(locale)}>{t('الرئيسية','Home')}</a>
       <h1>{t('المتاجر الأونلاين','Online stores')}</h1>
       <p className="online-notice">{access
         ? t('معاينة تجريبية لحسابك في جلسة المتصفح الحالية فقط. لا يُخصم أي مبلغ ولا يُرسل طلب حقيقي إلى التاجر.', 'Preview for this account and browser session only. No payment is taken or real order placed.')
         : t('متاجر تجريبية للعرض فقط. الطلب والدفع غير متاحين حاليًا.', 'Sample storefronts only. Ordering and payments are not available yet.')}</p>
       {tabs.length > 1 && <nav className="online-tabs" aria-label={t('أقسام المعاينة','Preview sections')}>{tabs.map(([key,label]) => <button key={key} aria-pressed={panel === key} onClick={() => openPanel(key)}>{label}</button>)}</nav>}
       {message && <p role="status" className="online-notice">{message}</p>}
-        {panel === 'browse' && !purchase && (!shopId ? <div className="online-grid">{stores.map(s =>
-          <a key={s.id} href={shopLink(s.id)} className="online-card">
-            {s.items[0] && <Image src={s.items[0].image} width={420} height={270} unoptimized alt=""/>}
-            <div><h2>{s.name[locale]}</h2><span>{t('عدد المنتجات','Products')} · {s.items.length}</span></div>
-          </a>)}</div> : <>
-          <a href={base}>{t('كل المتاجر','All stores')}</a>
+        {panel === 'browse' && !purchase && (!shopId ? <>
+          <StoreAreaSelect locale={locale} areas={areas} area={area} />
+          {!visibleStores.length && <p role="status">{t('لا توجد متاجر أونلاين في هذه المنطقة حاليًا.', 'No online stores in this area yet.')}</p>}
+          <div className="online-grid cc-store-tiles">{visibleStores.map(s => {
+            const location = areas.find(item => item.id === s.areaId);
+            return <a key={s.id} href={shopLink(s.id)} className="online-card">
+              {s.items[0] && <Image src={s.items[0].image} width={420} height={270} unoptimized alt=""/>}
+              <div>
+                <h2><bdi>{s.name[locale]}</bdi></h2>
+                {location && <p className="cc-directory-address"><MapPin size={15} aria-hidden="true" />{location[locale]}</p>}
+                <b>{s.items.length} {ar ? 'قطعة' : s.items.length === 1 ? 'piece' : 'pieces'}</b>
+              </div>
+            </a>;
+          })}</div>
+        </> : <>
+          <a href={listLink}>{t('كل المتاجر','All stores')}</a>
           <h2>{shop ? shop.name[locale] : t('المتجر غير موجود في هذه المعاينة','Store not found in this preview')}</h2>
           {shop && !shop.items.length && <p>{t('لم يضف التاجر منتجات بعد.','This merchant has not listed products yet.')}</p>}
           <div className="online-grid">{shop?.items.map(item => <article className="online-card" key={item.id}>

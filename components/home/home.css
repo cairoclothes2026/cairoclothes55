@@ -322,10 +322,6 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-lang:hover { background: var(--cc-navy); color: var(--paper); }
 
 /* area select (native <select>: accessible and RTL-correct) */
-.cc-area { position: relative; display: flex; align-items: center; min-height: 48px; background: var(--cream); border: 1px solid var(--border); border-radius: 10px; }
-.cc-area > svg { position: absolute; inset-inline-start: 14px; color: var(--cc-burgundy); pointer-events: none; }
-.cc-area select { appearance: none; -webkit-appearance: none; width: 100%; min-height: 46px; border: 0; background: transparent; padding-block: 0; padding-inline: 40px 36px; font-size: 15px; font-weight: 600; text-overflow: ellipsis; cursor: pointer; }
-.cc-area::after { content: ''; position: absolute; inset-inline-end: 15px; width: 8px; height: 8px; border-inline-end: 2px solid var(--cc-navy); border-block-end: 2px solid var(--cc-navy); transform: translateY(-2px) rotate(45deg); pointer-events: none; }
 .cc-nearby-tools { display: flex; justify-content: flex-start; align-items: center; min-width: 0; }
 .cc-nearby-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 1px solid var(--cc-burgundy); background: var(--cream); color: var(--cc-burgundy); font-size: 14px; font-weight: 600; cursor: pointer; border-radius: 10px; }
 .cc-nearby-button:disabled { cursor: wait; }
@@ -389,9 +385,9 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-search { position: relative; display: flex; align-items: center; height: 76px; min-height: 76px; background: var(--cream); border: 1px solid var(--border); padding-inline: 14px 0; gap: 10px; color: var(--cc-muted); border-radius: 10px; }
 .cc-search input { flex: 1; min-width: 0; min-height: 50px; border: 0; background: transparent; outline: 0; font-size: 16px; color: var(--cc-navy); }
 .cc-search input::placeholder { color: var(--slate); }
-.cc-search:focus-within, .cc-area:focus-within { outline: 3px solid var(--plum); outline-offset: 2px; }
+.cc-search:focus-within { outline: 3px solid var(--plum); outline-offset: 2px; }
 .cc-footer :focus-visible, .cc-mobile-toolbar :focus-visible, .cc-mobile-toolbar .cc-area:focus-within { outline-color: var(--cc-gold); }
-.cc-search input:focus-visible, .cc-area select:focus-visible { outline: 0; }
+.cc-search input:focus-visible { outline: 0; }
 .cc-area-search { height: 76px; min-height: 76px; }
 .cc-location-controls .cc-nearby-tools { justify-content: flex-start; }
 .cc-location-controls .cc-nearby-tools, .cc-location-controls .cc-nearby-button { height: 76px; }
@@ -960,25 +956,6 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
     justify-content: space-between;
     gap: 8px;
   }
-  .cc-mobile-toolbar .cc-area {
-    flex: 0 0 clamp(136px, 38vw, 166px);
-    width: clamp(136px, 38vw, 166px);
-    min-width: 136px;
-    min-height: 38px;
-    border-color: rgba(255, 252, 242, .16);
-    border-radius: 999px;
-    background: rgba(255, 252, 242, .06);
-    color: var(--paper);
-  }
-  .cc-mobile-toolbar .cc-area > svg { inset-inline-start: 12px; color: var(--cc-gold); }
-  .cc-mobile-toolbar .cc-area::after { border-color: rgba(255, 252, 242, .8); }
-  .cc-mobile-toolbar .cc-area select {
-    min-height: 36px;
-    padding-inline: 26px 24px;
-    color: var(--paper);
-    font-size: 13px;
-  }
-  .cc-mobile-toolbar .cc-area select option { color: var(--cc-navy); background: var(--cream); }
   .cc-mobile-toolbar-actions { display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: clamp(3px, 1vw, 7px); min-width: 0; }
   .cc-mobile-auth-link {
     display: inline-flex;
@@ -1328,7 +1305,6 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 
 /* Mobile header alignment only; keep the desktop header untouched. */
 @media (max-width: 600px) {
-  .cc-mobile-toolbar .cc-area select { text-align: center; text-align-last: center; }
   .cc-mobile-brand { justify-content: left; }
 }
 

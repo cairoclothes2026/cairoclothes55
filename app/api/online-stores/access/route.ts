@@ -24,11 +24,11 @@ async function currentViewer(): Promise<PreviewAccess | null> {
     .select('store_id').eq('profile_id', user.id).in('member_role', ['owner', 'manager']);
   if (memberError || !memberships?.length) return null;
   const { data, error: storeError } = await db.from('stores')
-    .select('id,name_ar,name_en').eq('status', 'active').in('id', memberships.map(m => m.store_id));
+    .select('id,name_ar,name_en,area_id').eq('status', 'active').in('id', memberships.map(m => m.store_id));
   if (storeError || !data?.length) return null;
   return {
     userId: user.id, role: 'merchant',
-    stores: data.map(s => ({ id: s.id, name: { ar: s.name_ar || s.name_en, en: s.name_en || s.name_ar } })),
+    stores: data.map(s => ({ id: s.id, areaId: s.area_id, name: { ar: s.name_ar || s.name_en, en: s.name_en || s.name_ar } })),
   };
 }
 
