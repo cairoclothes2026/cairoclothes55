@@ -929,7 +929,13 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-mobile-search { display: none; }
 
 @media (max-width: 600px) {
-  .cc-home { padding-block-end: calc(70px + env(safe-area-inset-bottom)); }
+  .cc-home {
+    --cc-phone-gutter: 16px;
+    --cc-phone-gap: 8px;
+    --cc-phone-target: 44px;
+    --cc-phone-brand: clamp(76px, calc(20vw + 6px), 96px);
+    padding-block-end: calc(70px + env(safe-area-inset-bottom));
+  }
   .cc-compare {
     bottom: calc(64px + env(safe-area-inset-bottom));
     grid-template-columns: minmax(0, 1fr);
@@ -952,20 +958,25 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
     color: var(--paper);
     background: var(--cc-navy);
   }
-  .cc-mobile-toolbar {
-    padding: 12px 14px 10px;
+  /* Keep both sections of the silk background on one scale. The fixed
+     60px toolbar fits a 44px touch target plus 8px above and below it. */
+  html body .cc-home .cc-mobile-header :is(.cc-mobile-brand, .cc-mobile-toolbar) {
+    --cc-field-height: calc(60px + var(--cc-phone-brand));
+  }
+  html body .cc-home .cc-mobile-header .cc-mobile-toolbar {
+    padding: 8px var(--cc-phone-gutter);
     display: flex;
     direction: ltr;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--cc-phone-gap);
   }
-  .cc-mobile-toolbar .cc-area {
-    flex: 0 0 clamp(136px, 38vw, 166px);
-    width: clamp(136px, 38vw, 166px);
-    min-width: 136px;
-    min-height: 38px;
-    border-color: rgba(255, 252, 242, .16);
+  html body .cc-home .cc-mobile-header .cc-mobile-toolbar .cc-area {
+    flex: 0 1 36%;
+    min-width: 92px;
+    min-height: var(--cc-phone-target);
+    border: 0;
+    box-shadow: inset 0 0 0 1px rgba(255, 252, 242, .16);
     border-radius: 999px;
     background: rgba(255, 252, 242, .06);
     color: var(--paper);
@@ -973,46 +984,72 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-mobile-toolbar .cc-area > svg { inset-inline-start: 12px; color: var(--cc-gold); }
   .cc-mobile-toolbar .cc-area::after { border-color: rgba(255, 252, 242, .8); }
   .cc-mobile-toolbar .cc-area select {
-    min-height: 36px;
+    min-height: var(--cc-phone-target);
+    text-align: center;
+    text-align-last: center;
     padding-inline: 26px 24px;
     color: var(--paper);
     font-size: 13px;
   }
   .cc-mobile-toolbar .cc-area select option { color: var(--cc-navy); background: var(--cream); }
-  .cc-mobile-toolbar-actions { display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: clamp(3px, 1vw, 7px); min-width: 0; }
+  .cc-mobile-toolbar-actions {
+    display: flex;
+    flex: 1 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: inherit;
+    min-width: 0;
+  }
+  html body .cc-home .cc-mobile-toolbar .ccu-trigger {
+    inline-size: var(--cc-phone-target);
+    block-size: var(--cc-phone-target);
+  }
   .cc-mobile-auth-link {
     display: inline-flex;
-    flex: 0 1 auto;
+    flex: 1 0 auto;
     align-items: center;
     justify-content: center;
-    min-width: 0;
-    min-height: 34px;
-    padding-inline: clamp(5px, 1.6vw, 9px);
+    min-width: var(--cc-phone-target);
+    max-width: 156px;
     overflow: hidden;
     border: 1px solid rgba(255, 252, 242, .55);
     color: var(--paper);
     font-family: inherit;
-    font-size: clamp(9px, 2.7vw, 12px);
     font-weight: 600;
     line-height: 1.15;
     text-overflow: ellipsis;
     white-space: nowrap;
-    border-radius: 10px;
+  }
+  html body .cc-home .cc-mobile-toolbar .cc-mobile-auth-link {
+    min-height: var(--cc-phone-target);
+    padding-inline: 4px;
+    font-size: clamp(11px, 3vw, 14px);
+    border-radius: 12px;
   }
   .cc-mobile-notifications { display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 36px; color: var(--paper); }
-  .cc-mobile-brand { display: flex; justify-content: center; min-width: 0; padding: 6px 14px 10px; background: var(--cc-mobile-brand-surface); }
+  html body .cc-home .cc-home-first-screen .cc-mobile-header .cc-mobile-brand {
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+    min-height: var(--cc-phone-brand);
+    padding: 2px 12px;
+    background: var(--cc-mobile-brand-surface);
+  }
   .cc-mobile-brand .cc-brand { direction: ltr; gap: 10px; max-width: 100%; }
+  html body .cc-home .cc-mobile-brand .cc-brand:not(.cc-brand-light) .brand-signature-art {
+    inline-size: min(100%, 420px);
+    margin-inline: auto;
+  }
   .cc-home[lang='en'] .cc-hero-desktop-copy { display: inline; }
   .cc-home[lang='en'] .cc-hero-mobile-copy { display: none; }
   .cc-mobile-search {
     display: flex;
     direction: ltr;
     align-items: center;
-    gap: 10px;
-    min-height: 48px;
-    padding: 0 8px 0 13px;
-    border-radius: 13px;
-    margin: 10px 14px 0;
+    gap: var(--cc-phone-gap);
+    padding: 4px;
+    border-radius: 16px;
+    margin: 0 var(--cc-phone-gutter);
     background: var(--cc-navy);
     color: var(--paper);
   }
@@ -1029,14 +1066,14 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
     font-size: 16px;
   }
   .cc-mobile-search input::placeholder { color: var(--stone); opacity: 1; }
-  .cc-mobile-search button {
+  .cc-home .cc-mobile-search button {
     display: grid;
     flex: none;
     place-items: center;
-    width: 38px;
-    height: 38px;
+    min-width: var(--cc-phone-target);
+    min-height: var(--cc-phone-target);
     border: 1px solid var(--gold);
-    border-radius: 11px;
+    border-radius: 12px;
     background: var(--cc-navy);
     color: var(--paper);
     cursor: pointer;
@@ -1197,23 +1234,23 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     direction: inherit;
-    gap: 9px;
-    padding: 12px 14px 2px;
+    gap: var(--cc-phone-gap);
+    padding: 16px var(--cc-phone-gutter);
     background: var(--paper);
   }
-  .cc-mobile-categories button {
+  html body .cc-home .cc-home-first-screen .cc-mobile-categories button {
     display: grid;
-    grid-template-rows: auto auto;
-    gap: 6px;
+    grid-template-rows: auto minmax(32px, auto);
+    gap: 0;
     min-width: 0;
-    padding: 0 0 7px;
+    padding: 0;
     overflow: hidden;
     border: 1px solid var(--line);
-    border-radius: 13px;
+    border-radius: 16px;
     background: var(--cream);
     color: var(--cc-navy);
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     text-align: center;
     cursor: pointer;
@@ -1315,10 +1352,16 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home > .cc-stores { display: none; }
 }
 
-/* Mobile header alignment only; keep the desktop header untouched. */
-@media (max-width: 600px) {
-  .cc-mobile-toolbar .cc-area select { text-align: center; text-align-last: center; }
-  .cc-mobile-brand { justify-content: left; }
+/* Leave the static, wrapping list unconstrained for reduced motion. */
+@media (max-width: 600px) and (prefers-reduced-motion: no-preference) {
+  .cc-home .cc-strip .cc-strip-track > ol > li { min-height: 52px; padding: 8px var(--cc-phone-gutter); }
+  .cc-home .cc-strip .cc-journey-icon { width: 32px; height: 32px; }
+  .cc-home .cc-strip .cc-strip-track li b { line-height: 1.4; }
+  .cc-home .cc-strip .cc-strip-track li div > span { line-height: 1.3333; }
+}
+@media (max-width: 370px) {
+  .cc-home { --cc-phone-gutter: 12px; }
+  html body .cc-home .cc-mobile-header .cc-mobile-toolbar { gap: 4px; }
 }
 
 @media (max-width: 600px) {
