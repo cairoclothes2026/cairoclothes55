@@ -3,6 +3,15 @@
 begin;
 set local lock_timeout = '3s';
 
+-- Require the existing function, so PostgreSQL keeps its owner and access list.
+do $check$
+begin
+  if to_regprocedure('public.catalog_page(text,public.product_category,text,text,numeric,boolean,integer,integer)') is null then
+    raise exception 'catalog_page is missing';
+  end if;
+end
+$check$;
+
 create or replace function public.catalog_page(
   p_kind text, p_category public.product_category default null,
   p_area text default null, p_size text default null, p_max numeric default null,
@@ -104,8 +113,4 @@ begin
   );
 end
 $$;
-revoke all on function public.catalog_page(text,public.product_category,text,text,numeric,boolean,integer,integer)
-  from public, authenticated, service_role;
-grant execute on function public.catalog_page(text,public.product_category,text,text,numeric,boolean,integer,integer)
-  to anon;
 commit;
