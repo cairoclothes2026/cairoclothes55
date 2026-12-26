@@ -30,6 +30,3 @@
   .cc-home .cc-compare-scroll { max-height:min(42dvh,360px); }
   .cc-loading-cards .cc-card:nth-child(n+4) { display:none; }
 }
-@media(max-width:360px) {
-  .cc-home #discover .cc-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
-}

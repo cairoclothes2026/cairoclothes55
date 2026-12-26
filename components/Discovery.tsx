@@ -44,12 +44,11 @@ const EMPTY_DISTANCES = new Map<string, number>();
 
 // Keep store rows aligned with the responsive product grid.
 function subscribeGridWidth(notify: () => void) {
-  const queries = ['(max-width: 360px)', '(max-width: 600px)', '(max-width: 860px)', '(max-width: 1100px)'].map(query => window.matchMedia(query));
+  const queries = ['(max-width: 600px)', '(max-width: 860px)', '(max-width: 1100px)'].map(query => window.matchMedia(query));
   queries.forEach(query => query.addEventListener('change', notify));
   return () => queries.forEach(query => query.removeEventListener('change', notify));
 }
 function gridColumns() {
-  if (window.matchMedia('(max-width: 360px)').matches) return 2;
   if (window.matchMedia('(max-width: 600px)').matches) return 3;
   if (window.matchMedia('(max-width: 860px)').matches) return 2;
   return window.matchMedia('(max-width: 1100px)').matches ? 3 : 5;

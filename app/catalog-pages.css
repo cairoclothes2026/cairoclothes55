@@ -139,9 +139,21 @@
 
 @media (max-width: 600px) {
   .cc-category-page .cc-products-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(4px, 1.5vw, 8px);
   }
+  .cc-category-page .cc-products-grid > :not(.cc-product-card) { grid-column: 1 / -1; }
   .cc-category-page .cc-product-card { overflow-wrap: anywhere; }
+  .cc-category-page .cc-product-card .cc-category-card-media img { height: 100%; }
+  .cc-category-page .cc-category-card-body,
+  .cc-category-page .cc-category-store-link { padding: 6px; }
+  .cc-category-page .cc-category-card-body :is(h2, p) { margin: 0 0 4px; font-size: 13px; }
+  .cc-category-page .cc-category-discount { inset-block-start: 4px; inset-inline-start: 4px; min-height: 21px; padding: 2px 4px; font-size: 10px; }
   .cc-category-page .cc-category-product-price { flex-wrap: wrap; }
+  .cc-category-page .cc-product-card > a.cc-category-store-link,
+  .cc-category-page .cc-product-card > a.cc-whatsapp { display: flex; }
+  .cc-category-page .cc-product-card > a.cc-whatsapp { font-size: 12px; padding-inline: 3px; gap: 3px; }
+  .cc-category-page .cc-whatsapp svg { width: 14px; height: 14px; }
+  .cc-category-page .cc-whatsapp .whatsapp-full-label { display: none; }
+  .cc-category-page .cc-whatsapp .whatsapp-short-label { display: inline; }
 }

@@ -1192,28 +1192,33 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home-first-screen > .cc-hero .cc-hero-lead,
   .cc-home-first-screen > .cc-hero .cc-hero-actions { display: none; }
 
-  /* The mobile hero is hidden. Keep equal space between the guide, cards and search. */
+  /* Scale the three tiles and their gutters together, keeping the vertical
+     spacing to the guide and search independent of the tile size. */
   html body .cc-home .cc-home-first-screen > .cc-mobile-categories {
+    --tile-scale: .75;
     display: grid;
+    width: calc(100% * var(--tile-scale));
+    margin-inline: auto;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     direction: inherit;
-    gap: 9px;
-    padding: 12px 14px 2px;
+    gap: calc(9px * var(--tile-scale));
+    padding: 12px calc(14px * var(--tile-scale)) 2px;
     background: var(--paper);
   }
-  .cc-mobile-categories button {
+  html body .cc-home .cc-home-first-screen .cc-mobile-categories button {
     display: grid;
-    grid-template-rows: auto auto;
-    gap: 6px;
+    grid-template-rows: auto minmax(calc(26px * var(--tile-scale)), auto);
+    gap: 0;
     min-width: 0;
-    padding: 0 0 7px;
+    padding: 0;
     overflow: hidden;
     border: 1px solid var(--line);
-    border-radius: 13px;
+    border-radius: calc(15px * var(--tile-scale));
     background: var(--cream);
     color: var(--cc-navy);
     font: inherit;
-    font-size: 13px;
+    font-size: 12px;
+    line-height: 1.4;
     font-weight: 700;
     text-align: center;
     cursor: pointer;
@@ -1298,7 +1303,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home .cc-filters .cc-price { display: grid; grid-template-columns: 1fr; gap: 4px; }
   .cc-home .cc-chips { display: none; }
   .cc-home .cc-count { margin: 0 0 10px; font-size: 11px; }
-  .cc-home .cc-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: clamp(4px, 1.5vw, 8px); }
+  .cc-home .cc-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: clamp(4px, 1.5vw, 8px); }
   .cc-home .cc-card { border-radius: 12px; overflow: hidden; }
   .cc-home .cc-card-media { aspect-ratio: 4 / 4.5; }
   .cc-home .cc-card-body { gap: 5px; padding: 6px; overflow-wrap: anywhere; }
@@ -1313,6 +1318,17 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home .cc-compare-btn,
   .cc-home .cc-store-link { min-height: 40px; font-size: 12px; }
   .cc-home > .cc-stores { display: none; }
+}
+
+/* 70% of the original 47px guide. Keep the full viewport width, animation
+   and static reduced-motion grid. Allow both lines to grow with text zoom. */
+@media (max-width: 600px) and (prefers-reduced-motion: no-preference) {
+  .cc-home .cc-strip .cc-strip-track > ol > li { min-height: 33px; padding: 2px 10px; gap: 6px; }
+  .cc-home .cc-strip .cc-journey-icon { width: 21px; height: 21px; border-radius: 6px; }
+  .cc-home .cc-strip .cc-journey-icon svg { width: 13px; height: 13px; }
+  .cc-home .cc-strip .cc-strip-track li b { font-size: 13px; line-height: 1.2; }
+  .cc-home .cc-strip .cc-strip-track li b span { font-size: 11px; line-height: inherit; }
+  .cc-home .cc-strip .cc-strip-track li div > span { font-size: 11px; line-height: 1.2; }
 }
 
 /* Mobile header alignment only; keep the desktop header untouched. */
