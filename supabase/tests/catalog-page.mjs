@@ -53,6 +53,22 @@ export async function exerciseCatalogPages({ db, query, photoPrefix }) {
     assert.equal(next.stores.filter(s=>s.areaId==='b1-zone').length,1);
     assert.ok(!next.stores.some(s=>directory.stores.some(first=>first.id===s.id)));
 
+    // Filter before counting and LIMIT, independent of both category and page.
+    const filtered = await rpc("'directory','kids','b1-zone',p_store_page=>2");
+    assert.deepEqual([filtered.totalStores,filtered.stores.length,filtered.products.length],[25,1,0]);
+    assert.equal(filtered.stores[0].areaId,'b1-zone');
+    assert.equal(filtered.stores[0].products,2);
+    const anyCategory = await rpc("'directory',p_area=>'b1-zone',p_store_page=>2");
+    assert.deepEqual([anyCategory.totalStores,anyCategory.stores.length],[26,2]);
+    assert.equal(anyCategory.stores.at(-1).products,0);
+    const empty = await rpc("'directory','women','b1-zone'");
+    assert.deepEqual([empty.totalStores,empty.stores],[0,[]]);
+    assert.deepEqual(empty.areas,directory.areas);
+    assert.deepEqual(filtered.areas,directory.areas);
+    assert.ok(filtered.areas.some(a=>a.id==='test-zone'));
+    assert.ok(filtered.areas.some(a=>a.id==='b1-zone'));
+    assert.equal((await rpc("'directory',p_area=>'unknown-zone'")).totalStores,0);
+
     const area = await rpc("'location',p_area=>'b1-zone',p_page=>5,p_store_page=>2");
     assert.deepEqual([area.totalProducts,area.products.length,area.totalStores,area.stores.length],[50,2,26,2]);
     assert.equal(area.stores.at(-1).products,0);

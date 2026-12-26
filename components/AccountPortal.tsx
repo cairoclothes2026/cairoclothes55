@@ -182,7 +182,9 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
           <LegalConsentControl locale={locale} accountType="merchant" checked={legalAccepted} onChange={setLegalAccepted} />
           <AuthProviderButtons locale={locale} mode="register" accountType="merchant" legalConsentConfirmed={legalAccepted} />
           <div className="account-divider"><span>{tx('أو بالبريد الإلكتروني', 'OR WITH EMAIL')}</span></div>
-          <a className="primary-btn" href={`/${locale}/join-store`}>{tx('المتابعة بالبريد الإلكتروني', 'Continue with email')} ↗</a>
+          <form className="onboarding-form" action={`/${locale}/join-store`} method="get">
+            <button className="primary-btn" type="submit" disabled={!legalAccepted}>{tx('المتابعة بالبريد الإلكتروني', 'Continue with email')} ↗</button>
+          </form>
           <button className="onboarding-text-button" type="button" onClick={() => chooseAccountType(null)}>{tx('العودة لاختيار نوع الحساب', 'Back to account type')}</button>
         </div>}
         {(!registering || accountType === 'customer') && <>

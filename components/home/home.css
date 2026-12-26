@@ -1192,12 +1192,13 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home-first-screen > .cc-hero .cc-hero-lead,
   .cc-home-first-screen > .cc-hero .cc-hero-actions { display: none; }
 
-  .cc-mobile-categories {
+  /* The mobile hero is hidden. Keep equal space between the guide, cards and search. */
+  html body .cc-home .cc-home-first-screen > .cc-mobile-categories {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     direction: inherit;
     gap: 9px;
-    padding: 14px 14px 4px;
+    padding: 12px 14px 2px;
     background: var(--paper);
   }
   .cc-mobile-categories button {

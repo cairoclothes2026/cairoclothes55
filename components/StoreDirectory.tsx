@@ -5,6 +5,7 @@ import { DemoNotice } from '@/components/home/HomeSections';
 import { PageBrand } from '@/components/PageBrand';
 import { CatalogImage } from '@/components/CatalogImage';
 import '@/components/home/home.css';
+import './store-directory-area.css';
 import type { CatalogData, Locale } from '@/lib/catalog';
 
 const filters = [
@@ -18,14 +19,16 @@ type DirectoryProps = {
   locale: Locale;
   catalog: CatalogData | null;
   category: DirectoryCategory;
+  area?: string;
+  stale?: boolean;
   children?: React.ReactNode;
 };
 
-export function StoreDirectory({ locale, catalog, category, children }: DirectoryProps) {
+export function StoreDirectory({ locale, catalog, category, area: selectedArea, stale, children }: DirectoryProps) {
   const ar = locale === 'ar';
   const isDemo = catalog?.source === 'demo';
   const areas = catalog?.areas ?? [];
-  const stores = catalog?.stores ?? [];
+  const stores = stale ? [] : catalog?.stores ?? [];
 
   return (
     <>
@@ -35,18 +38,35 @@ export function StoreDirectory({ locale, catalog, category, children }: Director
         <a className="back-home" href={homePath(locale)} aria-label={ar ? 'العودة للاكتشاف' : 'Back to discovery'}>← {ar ? 'العودة للاكتشاف' : 'Back to discovery'}</a>
         <div className="eyebrow dark"><span/> {ar ? 'دليل القاهرة' : 'CAIRO DIRECTORY'}</div>
         <h1>{ar ? 'محلات تستحق الاكتشاف' : 'Stores worth discovering'}</h1>
-        <form method="get" action={`/${locale}/stores`} className="cc-directory-filter" role="group" aria-label={ar ? 'فلترة المحلات حسب الفئة' : 'Filter stores by category'}>
-          {filters.map(({ id, ...labels }) => (
-            <button key={id} type="submit" name="category" value={id} aria-pressed={category === id}>
-              {labels[locale]}
+        <form method="get" action={`/${locale}/stores`} className="cc-directory-tools" aria-label={ar ? 'تصفية المحلات' : 'Filter stores'}>
+          <div className="cc-directory-area">
+            <label htmlFor="cc-directory-district">{ar ? 'المنطقة' : 'Area'}</label>
+            <select id="cc-directory-district" name="area" defaultValue={stale ? '' : selectedArea ?? ''} disabled={!areas.length}>
+              <option value="">{ar ? 'كل المناطق' : 'All areas'}</option>
+              {areas.map(item => <option key={item.id} value={item.id}>{item[locale]}</option>)}
+            </select>
+            <button type="submit" name={category === 'all' ? undefined : 'category'} value={category} disabled={!areas.length}>
+              {ar ? 'تطبيق' : 'Apply'}
             </button>
-          ))}
+          </div>
+          <div className="cc-directory-filter" role="group" aria-label={ar ? 'فلترة المحلات حسب الفئة' : 'Filter stores by category'}>
+            {filters.map(({ id, ...labels }) => (
+              <button key={id} type="submit" name={id === 'all' ? undefined : 'category'} value={id} aria-pressed={category === id}>
+                {labels[locale]}
+              </button>
+            ))}
+          </div>
         </form>
+        {(selectedArea || category !== 'all') && <a className="cc-directory-reset" href={`/${locale}/stores`}>
+          {ar ? 'عرض كل المحلات' : 'Show all stores'}
+        </a>}
         {!catalog && <p className="cc-data-message is-error" role="alert">{ar ? 'تعذر تحميل المحلات من قاعدة البيانات. حاول تحديث الصفحة.' : 'We could not load stores from the database. Please refresh the page.'}</p>}
         {catalog && <p className={stores.length ? 'cc-sr' : 'cc-data-message'} role="status">
           {stores.length ? (ar ? `عدد المحلات المعروضة ${stores.length}` : `Stores shown: ${stores.length}`)
-            : category === 'all' ? (ar ? 'لا توجد محلات منشورة حاليًا.' : 'There are no published stores yet.')
-              : (ar ? 'لا توجد محلات تعرض هذه الفئة حاليًا.' : 'No stores currently list this category.')}
+            : stale ? (ar ? 'هذه المنطقة غير متاحة حاليًا. اختر منطقة أخرى.' : 'This area is no longer available. Choose another area.')
+              : selectedArea ? (ar ? 'لا توجد محلات تطابق اختيارك في هذه المنطقة.' : 'No stores match your selection in this area.')
+                : category === 'all' ? (ar ? 'لا توجد محلات منشورة حاليًا.' : 'There are no published stores yet.')
+                  : (ar ? 'لا توجد محلات تعرض هذه الفئة حاليًا.' : 'No stores currently list this category.')}
         </p>}
         <div className="directory-grid">
           {stores.map((store) => {

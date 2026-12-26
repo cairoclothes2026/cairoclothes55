@@ -15,7 +15,7 @@ type PageData = CatalogData & {
 
 type Request =
   | { kind: 'category'; category: Product['category']; page: number; filters: ProductFilters }
-  | { kind: 'directory'; category: DirectoryCategory; storePage: number }
+  | { kind: 'directory'; category: DirectoryCategory; storePage: number; area?: string }
   | { kind: 'location'; area: string; page: number; storePage: number };
 
 function validPage(value: unknown): value is PageData {
@@ -34,7 +34,7 @@ function demoPage(req: Request): PageData {
     const items = products.filter(p => p.category === req.category);
     return { ...empty, stores, products: items, totalStores: stores.length, totalProducts: items.length, categoryTotal: items.length };
   }
-  const localStores = req.kind === 'directory' ? directoryResults(stores, req.category, directoryInventory(products))
+  const localStores = req.kind === 'directory' ? directoryResults(req.area ? stores.filter(s => s.areaId === req.area) : stores, req.category, directoryInventory(products))
     : stores.filter(s => s.areaId === req.area);
   const items = req.kind === 'location' ? products.filter(p => p.areaId === req.area) : [];
   const page = req.kind === 'location' ? req.page : 1;
@@ -50,14 +50,15 @@ export async function pagedCatalog(req: Request): Promise<PageData | null> {
   const args = {
     p_kind: req.kind,
     p_category: req.kind === 'location' || req.category === 'all' ? null : req.category,
-    p_area: req.kind === 'location' ? req.area : filters.area ?? null,
+    p_area: (req.kind === 'category' ? filters.area : req.area) ?? null,
     p_size: filters.size ? sizeKey(filters.size) : null,
     p_max: filters.maxPrice ?? null, p_available: !!filters.onlyAvailable,
     p_page: req.kind === 'directory' ? 1 : req.page || 1,
     p_store_page: req.kind === 'category' ? 1 : req.storePage,
   };
   // Identical RPC arguments, including both location pages, share the revision-checked key.
-  const scope = 'paged:' + JSON.stringify(Object.values(args));
+  // Earlier directory entries contained only the current page’s area names.
+  const scope = (req.kind === 'directory' ? 'paged:directory-v2:' : 'paged:') + JSON.stringify(Object.values(args));
   const value = await publicRead(scope, async db => {
     const { data, error } = await db.rpc('catalog_page', args);
     if (error || !validPage(data)) throw new Error('catalog_page_unavailable');

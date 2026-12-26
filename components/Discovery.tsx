@@ -546,6 +546,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         </div>
       </div>
       <Hero locale={locale} />
+      <JourneyStrip locale={locale} />
 
       <section className="cc-mobile-categories" aria-label={t(locale, 'تصفّح حسب الفئة', 'Shop by category')}>
         {CATEGORY_IDS.map((id) => (
@@ -555,7 +556,6 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           </button>
         ))}
       </section>
-      <JourneyStrip locale={locale} />
       </div>
 
       {showSearch && <form className="cc-mobile-search" role="search" onSubmit={(e) => { e.preventDefault(); void search.submit(); document.getElementById('discover')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}>

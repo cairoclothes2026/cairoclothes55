@@ -14,6 +14,7 @@ import { AuthProviderButtons } from '@/components/AuthProviderButtons';
 import { LegalConsentControl } from '@/components/LegalConsentControl';
 import { AccountDeletion } from '@/components/AccountDeletion';
 import { clearRegistrationIntent, legalRegistrationStatus, registrationContinuationPath, saveRegistrationIntent } from '@/lib/legal-registration';
+import styles from './Consent.module.css';
 
 type Notice = { kind: 'info' | 'error' | 'success'; text: string } | null;
 type SavedApplication = { slug: string; locationSaved?: boolean };
@@ -36,6 +37,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
   const [savingApplication, setSavingApplication] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [legalAccepted, setLegalAccepted] = useState(false);
+  const [applicationConsent, setApplicationConsent] = useState(false);
   const [savedApplication, setSavedApplication] = useState<SavedApplication | null>(null);
   const registrationStep = savedApplication ? 3 : user ? 2 : 1;
   const tx = (arabic: string, english: string) => ar ? arabic : english;
@@ -88,6 +90,8 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
+        setApplicationConsent(false);
+        setLegalAccepted(false);
         setUser(null);
         setAccountType(null);
         setAuthLoading(false);
@@ -154,6 +158,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
 
   async function submitApplication(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!applicationConsent || savingApplication) return;
     setSavingApplication(true);
     setNotice(null);
     const formData = new FormData(event.currentTarget);
@@ -290,9 +295,12 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
               <label>{tx('الموقع LOCATION — رابط Google Maps (اختياري)', 'LOCATION — Google Maps link (optional)')}<input name="location_url" type="url" inputMode="url" placeholder="https://maps.google.com/..." maxLength={1000} value={locationUrl} onChange={(event) => setLocationUrl(event.target.value)} /><small>{tx('يمكنك تحديد موقع الجهاز بعد الوقوف داخل المحل، أو لصق رابط خرائط Google.', 'Use location detection while at the store, or paste a Google Maps link.')}</small><button className="outline-btn" type="button" onClick={() => void detectStoreLocation()} disabled={detectingLocation}>{detectingLocation ? tx('جارٍ تحديد الموقع…', 'Finding location…') : tx('تحديد موقعي تلقائيًا', 'Detect my location')}</button></label>
               <label>{tx('وصف مختصر للمحل بالعربية (اختياري)', 'Short store description in Arabic (optional)')}<textarea name="description_ar" maxLength={500} rows={3} /></label>
               <label>{tx('وصف مختصر للمحل بالإنجليزية (اختياري)', 'Short store description in English (optional)')}<textarea name="description_en" maxLength={500} rows={3} /></label>
-              <label className="onboarding-consent"><input required type="checkbox" name="consent" />{tx('أؤكد أنني مخوّل بإرسال بيانات هذا المحل، وأوافق على استخدامها لمراجعة طلب الانضمام.', 'I am authorized to submit these store details and agree they may be used to review this application.')}</label>
+              <label className={`onboarding-consent ${styles.notice} ${styles.application}`}>
+                <input required type="checkbox" name="consent" checked={applicationConsent} onChange={(event) => setApplicationConsent(event.target.checked)} />
+                {tx('أؤكد أنني مخوّل بإرسال بيانات هذا المحل، وأوافق على استخدامها لمراجعة طلب الانضمام.', 'I am authorized to submit these store details and agree they may be used to review this application.')}
+              </label>
               {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
-              <button className="primary-btn" type="submit" disabled={savingApplication}>{savingApplication ? tx('جارٍ حفظ الطلب…', 'Saving application…') : tx('إرسال طلب الانضمام للمراجعة', 'Submit application for review')} ↗</button>
+              <button className="primary-btn" type="submit" disabled={savingApplication || !applicationConsent}>{savingApplication ? tx('جارٍ حفظ الطلب…', 'Saving application…') : tx('إرسال طلب الانضمام للمراجعة', 'Submit application for review')} ↗</button>
               <small>{tx('لن يظهر المحل للعامة حتى تتم مراجعته واعتماده.', 'The store will not be visible publicly until it has been reviewed and approved.')}</small>
             </form>
             <EmailPreference locale={locale}/><div className="account-link-settings"><h2>{tx('ربط حساب اجتماعي', 'Connect a social account')}</h2><p>{tx('استخدم حسابًا مرتبطًا لتسجيل الدخول مستقبلًا إلى مساحة المحل.', 'Use a connected account to sign in to your store space next time.')}</p><AuthProviderButtons locale={locale} mode="link" redirectPath={`/${locale}/join-store`} connectedProviders={(user.identities ?? []).map((identity) => identity.provider)}/></div>

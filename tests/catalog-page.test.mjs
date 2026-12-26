@@ -60,6 +60,18 @@ test('directory filters and independent location page numbers partition the cach
   assert.equal(reads[3].args.p_page,2);
 });
 
+test('directory uses a dedicated cache key per area, category and store page', async () => {
+  respond({ ...row, products: [] });
+  const offset = calls.length;
+  for (const area of [undefined, 'nasr', 'maadi']) {
+    await pagedCatalog({ kind: 'directory', category: 'women', area, storePage: 2 });
+  }
+  const reads = calls.slice(offset);
+  assert.deepEqual(reads.map(read => read.args.p_area), [null, 'nasr', 'maadi']);
+  assert.equal(new Set(reads.map(read => read.scope)).size, 3);
+  assert.ok(reads.every(({ args }) => args.p_kind === 'directory' && args.p_category === 'women' && args.p_store_page === 2));
+});
+
 test('stale filters do not display unfiltered results and oversized RPC responses fail closed', async () => {
   respond(structuredClone(row));
   const { results } = await categoryCatalogPage('kids', { size: 'missing' });

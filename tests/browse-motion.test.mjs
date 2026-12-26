@@ -40,10 +40,10 @@ test('The compact strip moves by one list width, right in Arabic and left in Eng
   assert.match(strip,/<ol>\{items\}<\/ol>\s*<ol aria-hidden="true">\{items\}<\/ol>/);
 });
 
-test('A single edge-to-edge strip stays above search and filters even with zero results',()=>{
+test('The single edge-to-edge guide precedes the mobile categories, search and filters',()=>{
   const src=read('components/Discovery.tsx');
   assert.equal(src.match(/<JourneyStrip\b/g)?.length,1);
-  assert.match(src,/cc-mobile-categories[\s\S]*<JourneyStrip[\s\S]*cc-mobile-search[\s\S]*id="cc-filters"/);
+  assert.match(src,/<Hero locale=\{locale\} \/>\s*<JourneyStrip locale=\{locale\} \/>\s*<section className="cc-mobile-categories"[\s\S]*cc-mobile-search[\s\S]*id="cc-filters"/);
   const css=read('public/cc-strip-17.css');
   assert.doesNotMatch(src+css,/cc-strip-row/);
   assert.doesNotMatch(read('components/home/home.css'),/\.cc-home-first-screen > \.cc-journey\s*\{\s*display:\s*none/);

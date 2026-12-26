@@ -368,6 +368,7 @@ try {
   console.log(JSON.stringify({scope:'storage capacity',passed:checks.length-beforeCapacity}));
   step = 'catalog pagination and facets';
   await db.exec(await readFile(new URL('20261225225925_paged_catalog.sql', migrations), 'utf8'));
+  await db.exec(await readFile(new URL('20261226083712_directory_area.sql', migrations), 'utf8'));
   const { exerciseCatalogPages } = await import('./catalog-page.mjs');
   await exerciseCatalogPages({ db, query, photoPrefix });
   console.log('PASS catalog pagination and facets');
