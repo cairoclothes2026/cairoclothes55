@@ -644,14 +644,14 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
 
         {showSearch && (
           <div className="cc-size-row">
-            {(hasMore || sizes.length > 0 || size) && <>
-              <label htmlFor="cc-size">{t(locale, 'المقاس', 'Size')}</label>
-              <select id="cc-size" value={size} onChange={e => setSize(e.target.value)} disabled={!filtersReady}>
+            {(hasMore || sizes.length > 0 || size) && (
+              <select id="cc-size" aria-label={t(locale, 'المقاس', 'Size')}
+                value={size} onChange={e => setSize(e.target.value)} disabled={!filtersReady}>
                 <option value="">{t(locale, 'كل المقاسات', 'All sizes')}</option>
                 {size && !sizes.includes(size) && <option value={size}>{size}</option>}
-                {sizes.map(value => <option key={value} value={value}>{value === '5XL+' ? t(locale, 'أكبر من 4XL', 'Larger than 4XL') : value}</option>)}
+                {sizes.map(value => <option key={value} value={value}>{value === '5XL+' ? t(locale, 'أكبر من 4XL', 'Over 4XL') : value}</option>)}
               </select>
-            </>}
+            )}
             <select id="cc-price-order" aria-label={t(locale, 'ترتيب القطع حسب السعر بعد الخصم', 'Sort by price after discount')}
               value={order} disabled={!filtersReady} onChange={e => {
                 if (isPriceOrder(e.target.value)) setOrder(e.target.value);

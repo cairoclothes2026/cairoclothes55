@@ -40,7 +40,7 @@ test('page two is already paged, with global facets, price and grouped Arabic si
     p_area: 'nasr', p_max: 1200, p_available: true,
   });
   assert.deepEqual(results.visible, row.products);
-  assert.deepEqual(results.sizes, ['S','M','XXL','5XL+']);
+  assert.deepEqual(results.sizes, ['5XL+','XXL','M','S']);
   assert.deepEqual(results.districts,row.areas);
   assert.equal(results.total,25);
   assert.equal(results.pages,2);

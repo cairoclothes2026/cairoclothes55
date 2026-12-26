@@ -19,12 +19,12 @@ const pieces = [
   { ...shirt, id: 'e', discountPercent: 0 }, { ...shirt, id: 'f', sizes: ['مقاس واحد'], price: 20_000 },
 ];
 
-test('category filters share ascending sizes and accept one larger-than-4XL group', () => {
+test('category filters share descending sizes and accept one larger-than-4XL group', () => {
   const data = ['M', '3XL', '4XL', '5XL', '5XL+', '7XL', 'S'].map((size, id) => ({
     ...shirt, id, sizes: [size], price: 2501, discountPercent: 50,
   }));
   const result = categoryResults(data, areas, { size: '5XL+', max: '1,250.50' });
-  assert.deepEqual(result.sizes, ['S', 'M', '3XL', '4XL', '5XL+']);
+  assert.deepEqual(result.sizes, ['5XL+', '4XL', '3XL', 'M', 'S']);
   assert.deepEqual(result.visible.map(p => p.id), [3, 4, 5]);
   assert.equal(categoryResults(data, areas, { size: '5XL+', max: '1,250.49' }).total, 0);
   assert.equal(categoryPath('men', 1, result.filters), '/men?size=5XL%2B&max=1250.5');

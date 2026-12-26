@@ -11,7 +11,7 @@ export type ProductFilters = {
 
 // The merchant picker stores one inclusive label; keep actual sizes on product cards.
 const extended = '5XL+';
-const ascending = ['xxxs', 'xxs', 'xs', 's', 'm', 'l', 'xl', '2xl', '3xl', '4xl'];
+const descending = ['4xl', '3xl', '2xl', 'xl', 'l', 'm', 's', 'xs', 'xxs', 'xxxs'];
 
 export function sizeKey(value: string) {
   const key = normalize(value);
@@ -31,11 +31,11 @@ export function catalogSizes(products: readonly Pick<Product, 'sizes'>[]) {
     }
   }
   const rank = (key: string) => {
-    const index = ascending.indexOf(key);
-    return index < 0 ? ascending.length : index;
+    const index = descending.indexOf(key);
+    return index < 0 ? descending.length : index;
   };
-  const ordered = [...unique.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'en', { numeric: true }));
-  return [...ordered.map(key => unique.get(key)!), extended];
+  const ordered = [...unique.keys()].sort((a, b) => rank(a) - rank(b) || b.localeCompare(a, 'en', { numeric: true }));
+  return [extended, ...ordered.map(key => unique.get(key)!)];
 }
 
 // A department can supply an explicit ceiling of any size. Only the home

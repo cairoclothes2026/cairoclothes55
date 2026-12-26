@@ -115,7 +115,7 @@ test('late pages can add a cheaper product, without duplicated size options or l
     ...piece, id: 'p' + i, price: 400 - i, sizes: i === 80 ? ['XXL', '٤٢', 'xl'] : ['XL', '42'],
   }));
   const result = searchCatalog(data, lookup, { ...base, order: 'ascending' });
-  assert.deepEqual(catalogSizes(data), ['XL', 'XXL', '42', '5XL+']);
+  assert.deepEqual(catalogSizes(data), ['5XL+', 'XXL', 'XL', '42']);
   assert.equal(orderProducts(result.visible, [], 3, 'ascending')[0].id, 'p80');
   const state = { account: 'customer', category: 'men', price: '300', size: 'XL', attributes: emptyAttributes,
     available: true, term: 'قميص', offset: 170, limit: 40, order: 'ascending' };
@@ -124,10 +124,12 @@ test('late pages can add a cheaper product, without duplicated size options or l
   assert.equal(parseReturnState(state, 'someone-else'), null);
 });
 
-test('garment sizes ascend with one extended option and natural ordering for numeric sizes', () => {
+test('garment sizes descend from the extended group, then numeric sizes run largest first', () => {
   const data = ['4XL', '3XL', '2XL', 'XL', 'M', 'S', 'L', '10', '2', '٦XL', '5XL', '5XL+', 'XXXXXL', 'XXL']
     .map((size, id) => ({ ...piece, id, sizes: [size] }));
-  assert.deepEqual(catalogSizes(data), ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '2', '10', '5XL+']);
+  assert.deepEqual(catalogSizes(data), ['5XL+', '4XL', '3XL', '2XL', 'XL', 'L', 'M', 'S', '10', '2']);
+  assert.deepEqual(catalogSizes([{ sizes: ['XS', '٤٠', 'XXS', '42', '٣٨', '40', 'S'] }]),
+    ['5XL+', 'S', 'XS', 'XXS', '42', '٤٠', '٣٨']);
   assert.deepEqual(ids(filterProducts(data, { size: '5XL+' })), [9, 10, 11, 12]);
   assert.deepEqual(ids(filterProducts(data, { size: '4XL' })), [0]);
   assert.deepEqual(ids(filterProducts(data, { size: '2XL' })), [2, 13]);
