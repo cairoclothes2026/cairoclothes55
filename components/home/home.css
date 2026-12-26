@@ -1192,33 +1192,28 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home-first-screen > .cc-hero .cc-hero-lead,
   .cc-home-first-screen > .cc-hero .cc-hero-actions { display: none; }
 
-  /* Scale the three tiles and their gutters together, keeping the vertical
-     spacing to the guide and search independent of the tile size. */
+  /* The mobile hero is hidden. Keep equal space between the guide, cards and search. */
   html body .cc-home .cc-home-first-screen > .cc-mobile-categories {
-    --tile-scale: .75;
     display: grid;
-    width: calc(100% * var(--tile-scale));
-    margin-inline: auto;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     direction: inherit;
-    gap: calc(9px * var(--tile-scale));
-    padding: 12px calc(14px * var(--tile-scale)) 2px;
+    gap: 9px;
+    padding: 12px 14px 2px;
     background: var(--paper);
   }
-  html body .cc-home .cc-home-first-screen .cc-mobile-categories button {
+  .cc-mobile-categories button {
     display: grid;
-    grid-template-rows: auto minmax(calc(26px * var(--tile-scale)), auto);
-    gap: 0;
+    grid-template-rows: auto auto;
+    gap: 6px;
     min-width: 0;
-    padding: 0;
+    padding: 0 0 7px;
     overflow: hidden;
     border: 1px solid var(--line);
-    border-radius: calc(15px * var(--tile-scale));
+    border-radius: 13px;
     background: var(--cream);
     color: var(--cc-navy);
     font: inherit;
-    font-size: 12px;
-    line-height: 1.4;
+    font-size: 13px;
     font-weight: 700;
     text-align: center;
     cursor: pointer;
