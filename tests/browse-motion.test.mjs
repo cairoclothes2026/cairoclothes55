@@ -19,7 +19,7 @@ test('Both locales include the initial menu, current styles and the journey stri
   assert.match(read('components/home/HomeSections.tsx'),/<ol aria-hidden="true">/);
   assert.match(read('components/PageNavigation.tsx'),/ref=\{markDockReady\}/);
   assert.match(read('public/cc-nav-17.mjs'),/!dock\.hasAttribute\("data-cc-dock-ready"\)/);
-  assert.ok(read('public/cc-interface-17.mjs').includes('/cc-nav-17.mjs?v=5'));
+  assert.ok(read('public/cc-interface-17.mjs').includes('/cc-nav-17.mjs?v=6'));
   assert.doesNotMatch(read('app/storefront.css'),/var\(--cc-interactive-\w+,\s*revert-layer/);
   assert.throws(()=>applyBrowse17(new Map(),{}),/Unexpected v16/);
 });
@@ -131,3 +131,46 @@ function checkGait(hz) {
   assert.deepEqual(steps,[50,60,50]);
   assert.ok(flat>samples&&flex>samples);
 }
+
+test('current dock and menu assets match the release probe and both locales', () => {
+  const probe = read('ops/silk-19/consumer.js');
+  for (const url of ['/cc-interface-17.css?v=6', '/cc-interface-17.mjs?v=6', '/cc-nav-17.mjs?v=6']) {
+    assert.ok(probe.includes(url));
+    if (url.includes('-nav-')) assert.ok(read('public/cc-interface-17.mjs').includes(url));
+    else for (const locale of ['(default)', '[locale]']) assert.ok(read('app/' + locale + '/layout.tsx').includes(url));
+  }
+});
+
+test('menus keep their real links inert on exit and shorten an interrupted slide', () => {
+  const home = read('components/Discovery.tsx');
+  assert.match(home, /id="cc-mobile-more"[^>]+hidden=\{!mobileMoreOpen\} inert=\{!mobileMoreOpen\}/);
+  assert.doesNotMatch(read('public/cc-interface-17.mjs'), /cloneNode|data-cc-exit/);
+  const nav = read('public/cc-nav-17.mjs');
+  assert.match(nav, /const side = ar \? 1 : -1/);
+  assert.match(nav, /\(out \? 220 : 300\) \* Math\.min\(1, Math\.abs\(end - start\)\)/);
+  assert.match(nav, /reduce\.matches \|\| !dialog\.animate/);
+  const css = read('public/cc-interface-17.css');
+  assert.match(css, /transition-property:opacity,translate,display,overlay;\s*transition-duration:220ms/);
+  assert.match(css, /\.cc-mobile-more:not\(\[hidden\]\),#page-more:popover-open[^{]*\{[^}]*transition-duration:300ms/);
+  assert.match(css, /\.cc-filters\.is-mobile-open\s*\{[^}]*transition-duration:270ms/);
+});
+
+test('heart and comparison motion skip restored state and respect reduced motion', async t => {
+  const { flyToComparison, pulseHeart } = await import('../components/home/product-motion.ts');
+  const reduce = { matches: true };
+  t.after(() => { delete globalThis.window; });
+  globalThis.window = { matchMedia: () => reduce };
+  const button = {
+    isConnected: true, getAttribute: () => 'true',
+    querySelector: () => assert.fail('should not start a pulse'),
+    closest: () => assert.fail('should not read card geometry'),
+  };
+  pulseHeart(button);
+  flyToComparison(button);
+  reduce.matches = false;
+  flyToComparison({ ...button, isConnected: false });
+  flyToComparison({ ...button, getAttribute: () => 'false' });
+  const home = read('components/Discovery.tsx');
+  assert.match(home, /if \(!isSaved\) pulseHeart\(event\.currentTarget\)/);
+  assert.match(home, /if \(!isCompared\) compareSource\.current = event\.currentTarget/);
+});

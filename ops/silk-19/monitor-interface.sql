@@ -5,6 +5,14 @@ SELECT blob1 AS operation, blob2 AS state, double2 AS response_status,
        SUM(double3 * _sample_interval) AS bytes_processed_or_saved
 FROM cc_performance_v1
 WHERE timestamp >= NOW() - INTERVAL '24' HOUR
-  AND blob1 IN ('page','catalog','grid','product-write','photos','producer','queue')
+  AND blob1 IN ('page','catalog','grid','product-write','photos','producer','queue','notification')
 GROUP BY operation, state, response_status
-ORDER BY operation, state, response_status
+ORDER BY operation, state, response_status;
+
+-- Compare interaction and content timing per device without collecting URLs.
+SELECT blob1 AS metric, blob2 AS screen, SUM(_sample_interval) AS samples,
+       quantileExactWeighted(0.75)(double1, _sample_interval) AS p75_ms
+FROM cc_performance_v1
+WHERE timestamp >= NOW() - INTERVAL '24' HOUR AND blob1 IN ('LCP','INP')
+GROUP BY metric, screen
+ORDER BY metric, screen

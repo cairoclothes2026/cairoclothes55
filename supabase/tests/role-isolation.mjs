@@ -345,6 +345,10 @@ try {
     await expect('reject coupon edits', 'update public.coupons set discount_percent=10 where store_id=$1', [storeId(1)], '42501');
   });
   console.log(JSON.stringify({scope:'merchant writes',passed:checks.length-beforeMerchant,checks:checks.slice(beforeMerchant)}));
+  await db.exec(await readFile(new URL('20261227000100_merchant_product_creation.sql', migrations), 'utf8'));
+  const { exerciseMerchantCreation } = await import('./merchant-creation.mjs');
+  await exerciseMerchantCreation({ db, query, testRole, actorId, storeId, sessionId, photoPrefix });
+  console.log('PASS merchant product creation and replay');
   const beforeCapacity = checks.length;
   step = 'storage capacity';
   await db.exec(await readFile(new URL('20261225225220_bound_store_storage_objects.sql', migrations), 'utf8'));
@@ -383,6 +387,13 @@ try {
   const { exerciseSitemap } = await import('./sitemap.mjs');
   await exerciseSitemap({ db, query, photoPrefix });
   console.log('PASS sitemap dates and partitions');
+  const { exerciseApplicationRetries } = await import('./application-retries.mjs');
+  await exerciseApplicationRetries({ db, query, testRole, actorId });
+  console.log('PASS application and search retries');
+  await db.exec(await readFile(new URL('20261227000200_catalog_scopes.sql', migrations), 'utf8'));
+  const { exerciseScopes } = await import('./catalog-scopes.mjs');
+  await exerciseScopes({ db, query, storeId });
+  console.log('PASS catalog revision isolation');
 } catch (error) {
   console.error(step, error.code, error.message, error.actual, error.expected);
   process.exitCode=1;

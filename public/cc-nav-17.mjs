@@ -87,32 +87,29 @@ export function initNav() {
     };
     let entry = false, afterBack = null, leaving = false, motion = null;
     const side = ar ? 1 : -1;
-    // 960 timing samples/second, interpolated by the compositor at the actual screen rate.
-    // Reverse from the current position if someone closes during the entrance.
+    // Interpolate only the two endpoints. A quick dismissal continues from
+    // the panel's actual position, with the duration scaled to the distance.
     function travel(out, done) {
-      const from = out ? getComputedStyle(dialog).transform : null;
+      const width = Math.max(1, dialog.offsetWidth);
+      const start = out ? dialog.getBoundingClientRect().left / width : side;
+      const end = out ? side : 0;
       motion?.cancel();
       motion = null;
-      if (reduce.matches || !dialog.animate || !dialog.open) { done?.(); return }
-      const width = Math.max(1,dialog.offsetWidth);
-      const start = !out ? side : !from || from === "none" ? 0 : new DOMMatrixReadOnly(from).m41 / width;
-      const end = out ? side : 0;
-      const count = Math.round(960 * (out ? .40625 : .625) * Math.abs(end-start));
-      if (count <= 1) { done?.(); return }
-      const frames = Array.from({length:count+1}, (_,i) => {
-        const t = i/count;
-        const u = out ? t*t*(2-t) : 1-(1-t)**3*(1+1.45*t);
-        return {transform:"translate3d("+((start+(end-start)*u)*100).toFixed(5)+"%,0,0)"};
+      const duration = (out ? 220 : 300) * Math.min(1, Math.abs(end - start));
+      if (reduce.matches || !dialog.animate || !dialog.open || duration < 1) { done?.(); return }
+      const active = dialog.animate([start, end].map(x => ({ transform: `translateX(${x * 100}%)` })), {
+        duration, easing: out ? "cubic-bezier(.4,0,.8,.5)" : "cubic-bezier(.22,.74,.22,1)", fill: "both"
       });
-      const active = dialog.animate(frames,{duration:count*1000/960,easing:"linear",fill:"both"});
       motion = active;
       active.onfinish = () => {
-        if (active!==motion) return;
-        motion=null;
-        if(out)done?.();
+        if (active !== motion) return;
+        motion = null;
+        done?.();
         active.cancel();
       };
     }
+    const stopMotion = () => { if (reduce.matches) motion?.finish() };
+    reduce.addEventListener("change", stopMotion);
     function finish(next) {
       motion?.cancel();
       motion=null;
@@ -291,6 +288,7 @@ export function initNav() {
         clearTimeout(autoTimer);
         afterBack = null;
         window.removeEventListener("popstate",popped);
+        reduce.removeEventListener("change", stopMotion);
         if (dialog.open) finish();
         hint?.remove();
         dialog.remove();

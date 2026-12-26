@@ -151,3 +151,41 @@ test('only exhausted delivery failures are recorded, after retry, even when KV i
   assert.deepEqual(events,['retry','retry','retry','put','ack']);
   verifyWrite(writes);
 });
+
+test('only new store applications post a private idempotent notification without contact information',async()=>{
+  const sent=[],writes=[];
+  for(const status of [201,200,400]){
+    const tasks=[];
+    const response=await worker.fetch(request('/api/stores','POST'),{
+      handler:()=>Response.json({application:{id,status:'pending',phone:'private'}},{status}),
+      PHOTO_JOBS:{send(body){sent.push(body)}}
+    },{waitUntil:task=>tasks.push(task)});
+    assert.equal(response.status,status);
+    await Promise.all(tasks);
+  }
+  assert.equal(sent.length,1);
+  const at=sent[0].at;
+  assert.deepEqual(sent[0],{kind:'store-application',id,at});
+  let ack=0;
+  const message={body:sent[0],attempts:1,ack(){ack++},retry(){assert.fail()}};
+  await consumer.queue({messages:[message,message]},{PHOTO_ALERTS:{put(...args){writes.push(args);}}});
+  assert.equal(ack,2);
+  assert.deepEqual(writes[0],writes[1]);
+  assert.deepEqual(writes[0],['z:application:'+id,'1',{expiration:Math.floor(at/1000)+86400,metadata:{at}}]);
+  const response=await worker.fetch(request(),{
+    handler:()=>Response.json({},{headers:{[marker]:'allowed'}}),
+    PHOTO_ALERTS:{list:()=>({keys:[{name:writes[0][0],metadata:{at}}]})}
+  });
+  assert.deepEqual(await response.json(),{alerts:[],lastApplication:at});
+});
+
+test('timing endpoint accepts only anonymous bounded durations and fixed labels',async()=>{
+  const points=[];
+  const send=overrides=>worker.fetch(new Request('https://site.invalid/api/ui-timing',{method:'POST',
+    headers:{Origin:'https://site.invalid','X-CC-Metric':'INP','X-CC-Time':'176','X-CC-Screen':'mobile',...overrides}}),
+    {CC_PERF:{writeDataPoint(point){points.push(point)}}});
+  for(const input of [{Origin:'https://other.invalid'},{'X-CC-Time':'8e9'},{'X-CC-Metric':'raw-input'},{'X-CC-Screen':'other'}])
+    assert.equal((await send(input)).status,400);
+  assert.equal((await send({})).status,204);
+  assert.deepEqual(points,[{indexes:['INP'],blobs:['INP','mobile'],doubles:[176,0,0]}]);
+});

@@ -55,9 +55,9 @@ test('admin photo diagnostics are never mounted on guest, denied or verification
 });
 
 async function photoPanel(response, cancel = false) {
-  let state = [], effect, request;
+  let state = [], lastApplication, effect, request;
   const {AdminPhotoAlerts} = admin({
-    useState: () => [state, items => { state = items; }],
+    useState: initial => Array.isArray(initial) ? [state, items => { state = items; }] : [lastApplication, time => { lastApplication = time; }],
     useEffect: run => { effect = run; },
   }, async (path, options) => {
     request = {path, ...options};
@@ -92,4 +92,13 @@ test('admin panel renders only real photo failures, with isolated IDs and Cairo 
     assert(html.includes(valid.failedAt) && !html.includes('fake'));
     assert(html.includes(locale === 'ar' ? 'بتوقيت القاهرة' : '15:00'));
   }
+});
+
+test('a recent application has a separate admin notice without a false photo failure', async () => {
+  const render = await photoPanel(Response.json({ alerts:[], lastApplication:Date.now() }));
+  assert.match(render('ar'), /آخر طلب انضمام/);
+  assert.match(render('en'), /Latest store application/);
+  assert.doesNotMatch(render('en'), /photo processing/);
+  const expired = await photoPanel(Response.json({ alerts:[], lastApplication:1 }));
+  assert.equal(expired('ar'), '');
 });

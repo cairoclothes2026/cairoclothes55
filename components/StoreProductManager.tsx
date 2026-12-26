@@ -9,6 +9,7 @@ import { GarmentSelect } from '@/components/GarmentSelect';
 import { formatDate, formatNumber, salePrice } from '@/lib/number-format';
 import { getCurrentMapLocation } from '@/lib/browser-location';
 import { compressProductImage } from '@/lib/product-image';
+import { pendingFormIntent } from '@/lib/store-application-intent';
 import { countListingImages, storeImageLimit } from '@/lib/store-image-quota';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase';
 import { AuthProviderButtons } from '@/components/AuthProviderButtons';
@@ -114,6 +115,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const configured = isSupabaseConfigured();
   const [access, setAccess] = useState<'checking' | 'not-configured' | 'signed-out' | 'ready'>(() => configured ? 'checking' : 'not-configured');
   const [userEmail, setUserEmail] = useState('');
+  const [accountId, setAccountId] = useState('');
   const [connectedProviders, setConnectedProviders] = useState<string[]>([]);
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [selectedStoreId, setSelectedStoreId] = useState('');
@@ -150,6 +152,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const priceRequest = useRef<AbortController | null>(null);
+  const pendingPhoto = useRef<{ source: File; upload: File; digest: number[] } | null>(null);
   const [savingPriceId, setSavingPriceId] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [productRefresh, setProductRefresh] = useState(0);
@@ -180,6 +183,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         const legal = await legalRegistrationStatus(supabase);
         if (!active) return;
         if (legal.required) { window.location.replace(registrationContinuationPath(locale)); return; }
+        setAccountId(user.id);
         setUserEmail(user.email ?? '');
         setConnectedProviders((user.identities ?? []).map((identity) => identity.provider));
 
@@ -271,6 +275,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
     setProducts([]);
     setStores([]);
     setSelectedStoreId('');
+    setAccountId('');
     setUserEmail('');
     setNotice(null);
   }
@@ -317,6 +322,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   }
 
   function beginCreate() {
+    pendingPhoto.current = null;
     setEditing(null);
     setDraft(blankDraft);
     setImageFile(null);
@@ -325,6 +331,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   }
 
   function beginEdit(product: ProductRow) {
+    pendingPhoto.current = null;
     setEditing({ id: product.id, updatedAt: product.updated_at });
     setDraft(copyProduct(product));
     setImageFile(null);
@@ -342,7 +349,6 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
     setBusy(true);
     setNotice(null);
     try {
-      const uploadImage = imageFile ? await compressProductImage(imageFile) : null;
       const payload = {
         ...draft,
         store_id: selectedStoreId,
@@ -352,6 +358,19 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         sizes: draft.sizes.split(',').map((size) => size.trim()).filter(Boolean),
       };
       const json = JSON.stringify(payload);
+      // Reuse the encoded bytes across retries. Only a digest and a random
+      // key survive a tab reload, never the photo or the listing details.
+      let uploadImage = null;
+      let creation = null;
+      if (imageFile && !editing) {
+        if (pendingPhoto.current?.source !== imageFile) {
+          const upload = await compressProductImage(imageFile);
+          const hash = await crypto.subtle.digest('SHA-256', await upload.arrayBuffer());
+          pendingPhoto.current = { source: imageFile, upload, digest: Array.from(new Uint8Array(hash)) };
+        }
+        uploadImage = pendingPhoto.current.upload;
+        creation = await pendingFormIntent('product', accountId, [json, pendingPhoto.current.digest]);
+      } else if (imageFile) uploadImage = await compressProductImage(imageFile);
       const form = uploadImage ? new FormData() : null;
       if (form && uploadImage) {
         form.set('product', json);
@@ -359,7 +378,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       }
       const response = await fetch('/api/merchant/products', {
         method: editingId ? 'PATCH' : 'POST',
-        headers: form ? undefined : { 'Content-Type': 'application/json' },
+        headers: creation ? { 'Idempotency-Key': creation.id } : form ? undefined : { 'Content-Type': 'application/json' },
         body: form ?? json,
       });
       const result = await response.json() as { error?: string; retry_after?: number };
@@ -369,7 +388,15 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         setPause({ until: Date.now() + seconds * 1000, seconds, upload: Boolean(uploadImage) });
         return;
       }
-      if (!response.ok) throw new Error(result.error ?? 'save_failed');
+      if (!response.ok) {
+        // A confirmed rejection can leave the previous path claimed for cleanup.
+        if (result.error === 'product_save_failed' || result.error === 'store_image_limit' || result.error === 'product_deleted') {
+          creation?.complete();
+        }
+        throw new Error(result.error ?? 'save_failed');
+      }
+      creation?.complete();
+      pendingPhoto.current = null;
       setNotice({ kind: 'success', text: editingId ? tx('تم تحديث المنتج.', 'Product updated.') : tx('تمت إضافة المنتج.', 'Product added.') });
       setShowForm(false);
       setEditing(null);
@@ -378,6 +405,16 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       setProductRefresh((value) => value + 1);
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
+      if (!editing && code === 'product_deleted') {
+        setShowForm(false);
+        pendingPhoto.current = null;
+        setNotice({ kind: 'error', text: tx(
+          'حُذف المنتج بعد إضافته. راجع قائمة المنتجات قبل إضافة منتج جديد.',
+          'This product was deleted after it was added. Review the list before adding a new product.',
+        ) });
+        setProductRefresh(value => value + 1);
+        return;
+      }
       if (editing && (code === 'product_changed' || code === 'missing_product_revision')) {
         // Keep the draft for copying. Never rebase it onto the refreshed row automatically.
         setEditing({ ...editing, stale: true });
@@ -462,6 +499,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   }
 
   async function deleteProduct(product: ProductRow) {
+    if (busy || loadingProducts || product.store_id !== selectedStoreId) return;
     if (!window.confirm(tx('هل تريد حذف هذا المنتج؟', 'Delete this product?'))) return;
     setBusy(true);
     setNotice(null);
@@ -469,9 +507,20 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       const response = await fetch('/api/merchant/products', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ store_id: selectedStoreId, product_id: product.id }),
+        body: JSON.stringify({ store_id: selectedStoreId, product_id: product.id, previous_updated_at: product.updated_at }),
       });
-      if (!response.ok) throw new Error('delete_failed');
+      if (!response.ok) {
+        const { error } = await response.json() as { error?: string };
+        if (error === 'product_changed' || error === 'missing_product_revision' || error === 'product_not_found') {
+          setNotice({ kind: 'error', text: error === 'product_not_found'
+            ? tx('لم يعد المنتج موجودًا في المحل.', 'This product is no longer in the store.')
+            : tx('تغيّرت بيانات المنتج، فلم نحذفه. راجع آخر تحديث قبل محاولة الحذف مرة أخرى.',
+              'This product changed and was not deleted. Review the latest version before trying again.') });
+          setProductRefresh(value => value + 1);
+          return;
+        }
+        throw new Error('delete_failed');
+      }
       setNotice({ kind: 'success', text: tx('تم حذف المنتج.', 'Product deleted.') });
       setProductRefresh((value) => value + 1);
     } catch {
@@ -528,7 +577,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
             {dashboardView === 'manage' && activeStores.length > 0 && selectedStore?.status === 'active' && <button className="primary-btn" type="button" disabled={busy || loadingProducts || Boolean(loadError) || imageLimitReached} onClick={beginCreate}><Plus size={16}/>{tx('أضف منتجًا', 'Add a product')}</button>}
           </div>
 
-          {notice && <div className={`onboarding-message ${notice.kind}`}>{notice.text}</div>}
+          {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
           {loadError && <div className="onboarding-message error" role="alert">{loadError}</div>}
           {stores.length === 0 && !loadError && <section className="admin-panel merchant-empty"><h2>{tx('لا يوجد محل مرتبط بهذا الحساب', 'No store is linked to this account')}</h2><p>{tx('استخدم بريد مالك المحل أو مديره. إذا أرسلت طلبًا للتو، سجّل الدخول بالبريد نفسه بعد تأكيده.', 'Sign in with the store owner or manager email. If you just submitted an application, use the same email after confirming it.')}</p></section>}
 
@@ -578,7 +627,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
                     <button type="button" className="outline-btn" disabled={busy || !!savingPriceId} onClick={() => beginEdit(product)}>{tx('تعديل السعر', 'Edit price')}</button>
                     {savingPriceId === product.id && <small role="status">{tx('حفظ…', 'Saving…')}</small>}
                   </div><div className="merchant-product-size-summary"><small>{tx('المقاسات:', 'Sizes:')}</small>{(product.sizes ?? []).length ? product.sizes.map((size) => <span key={size}>{size}</span>) : <small>{tx('غير محددة', 'Not set')}</small>}</div>{selectedStore.member_role === 'owner' && <section className="product-click-count"><strong>{tx('الإحصائيات', 'Statistics')}</strong><div>{tx('عدد الضغطات على المنتج', 'Product clicks')} · {product.clicks == null ? tx('غير متاح', 'Unavailable') : formatNumber(product.clicks, locale)}</div></section>}<small>{tx('آخر تحديث', 'Updated')} · {dateText(product.updated_at)}</small></div>
-                  <div className="merchant-product-actions"><button type="button" className="outline-btn" disabled={busy || savingPriceId === product.id} onClick={() => beginEdit(product)}><Pencil size={14}/>{tx('تعديل', 'Edit')}</button><button type="button" className="outline-btn delete-product-btn" disabled={busy || savingPriceId === product.id} onClick={() => void deleteProduct(product)}><Trash2 size={14}/>{tx('حذف', 'Delete')}</button></div>
+                  <div className="merchant-product-actions"><button type="button" className="outline-btn" disabled={busy || savingPriceId === product.id} onClick={() => beginEdit(product)}><Pencil size={14}/>{tx('تعديل', 'Edit')}</button><button type="button" className="outline-btn delete-product-btn" disabled={busy || loadingProducts || savingPriceId === product.id} onClick={() => void deleteProduct(product)}><Trash2 size={14}/>{tx('حذف', 'Delete')}</button></div>
                 </article>;
               })}</div>
             </section>}

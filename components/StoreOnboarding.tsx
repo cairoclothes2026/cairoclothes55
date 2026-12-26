@@ -1,6 +1,7 @@
 'use client';
 
 import { storeContactNumber } from '@/lib/whatsapp';
+import { storeApplicationIntent } from '@/lib/store-application-intent';
 import { PageBrand } from '@/components/PageBrand';
 
 import { EmailPreference } from './EmailPreference';
@@ -17,7 +18,7 @@ import { clearRegistrationIntent, legalRegistrationStatus, registrationContinuat
 import styles from './Consent.module.css';
 
 type Notice = { kind: 'info' | 'error' | 'success'; text: string } | null;
-type SavedApplication = { slug: string; locationSaved?: boolean };
+type SavedApplication = { slug: string; status: string; locationSaved?: boolean };
 
 export function StoreOnboarding({ locale }: { locale: Locale }) {
   const ar = locale === 'ar';
@@ -158,11 +159,12 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
 
   async function submitApplication(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!applicationConsent || savingApplication) return;
+    if (!user || !applicationConsent || savingApplication) return;
     setSavingApplication(true);
     setNotice(null);
     const formData = new FormData(event.currentTarget);
-    if (!storeContactNumber(String(formData.get('phone') ?? ''))) {
+    const phone = storeContactNumber(String(formData.get('phone') ?? ''));
+    if (!phone) {
       setSavingApplication(false);
       setNotice({ kind: 'error', text: tx('أدخل رقم هاتف صحيحًا، مثل 01012345678.', 'Enter a valid phone number, for example 01012345678.') });
       return;
@@ -172,7 +174,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
       name_ar: String(formData.get('name_ar') ?? ''),
       name_en: String(formData.get('name_en') ?? ''),
       area_id: String(formData.get('area_id') ?? ''),
-      phone: String(formData.get('phone') ?? ''),
+      phone,
       address_ar: String(formData.get('address_ar') ?? ''),
       address_en: String(formData.get('address_en') ?? ''),
       location_url: String(formData.get('location_url') ?? ''),
@@ -182,28 +184,33 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
     };
 
     try {
+      const intent = await storeApplicationIntent(user.id, payload);
       const response = await fetch('/api/stores', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, request_id: intent.id }),
       });
       const result = await response.json() as { error?: string; application?: SavedApplication; locationSaved?: boolean };
-      if (!response.ok || !result.application) {
+      if (!response.ok || !result.application?.slug) {
         if (response.status === 401) throw new Error('authentication_required');
+        if (result.error === 'refresh_required') throw new Error('refresh_required');
         if (result.error === 'invalid_area') throw new Error('invalid_area');
         if (result.error === 'account_type_conflict') throw new Error('account_type_conflict');
         throw new Error('application_not_saved');
       }
+      intent.complete();
       setSavedApplication({ ...result.application, locationSaved: result.locationSaved });
       setNotice({ kind: result.locationSaved === false ? 'error' : 'success', text: result.locationSaved === false
         ? tx('تم حفظ الطلب، لكن لم يُحفظ رابط الموقع. يمكنك إضافته من لوحة المحل بعد ذلك.', 'Your application was saved, but the location link was not. You can add it later from the store dashboard.')
-        : tx('تم حفظ طلبك بنجاح، وحالته الآن قيد المراجعة.', 'Your application was saved and is now pending review.') });
+        : tx('تم حفظ طلبك بنجاح.', 'Your application was saved.') });
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
       const text = code === 'account_type_conflict'
         ? tx('هذا الحساب مسجل كحساب متسوق. سجّل الخروج واختر «حساب محل» لإنشاء حساب منفصل.', 'This account is registered as a shopper. Sign out and choose “Store account” to create a separate account.')
         : code === 'authentication_required'
         ? tx('انتهت جلسة الدخول. أعد تسجيل الدخول بالبريد ثم أرسل الطلب.', 'Your sign-in session expired. Sign in by email again, then submit the application.')
+        : code === 'refresh_required'
+          ? tx('حدّث الصفحة ثم أعد إرسال طلب المحل.', 'Refresh the page and submit your application again.')
         : code === 'invalid_area'
           ? tx('المنطقة المختارة غير متاحة. حدّث الصفحة واختر منطقة أخرى.', 'That area is unavailable. Refresh the page and choose another area.')
           : tx('تعذر حفظ الطلب الآن. تحقق من اتصالك وحاول مرة أخرى.', 'We could not save the application. Check your connection and try again.');
@@ -243,8 +250,15 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
           <p role="status">{tx('جارٍ التحقق من تسجيل الدخول…', 'Checking your sign-in…')}</p>
         ) : savedApplication ? (
           <div className="onboarding-confirmation">
-            <b>{tx('وصل طلبك وهو قيد المراجعة.', 'Your application is in the review queue.')}</b>
-            <span>{locale === 'ar' ? <>سنراجع بيانات المحل قبل ظهوره في دليل <span className="cc-wordmark">CAIRO CLOTHES</span>. رقم الطلب:</> : <>We will review the store details before it appears in the <span className="cc-wordmark">CAIRO CLOTHES</span> directory. Application reference:</>} <code>{savedApplication.slug}</code></span>
+            <b>{savedApplication.status === 'pending'
+              ? tx('وصل طلبك وهو قيد المراجعة.', 'Your application is in the review queue.')
+              : tx('وصل طلبك. راجع حالته في لوحة المحل.', 'We received your application. Check its status in the store dashboard.')}</b>
+            <span>
+              {savedApplication.status === 'pending' && (ar
+                ? <>سنراجع بيانات المحل قبل ظهوره في دليل <span className="cc-wordmark">CAIRO CLOTHES</span>. </>
+                : <>We will review the store details before it appears in the <span className="cc-wordmark">CAIRO CLOTHES</span> directory. </>)}
+              {tx('رقم الطلب', 'Application reference')} <code dir="ltr">{savedApplication.slug}</code>
+            </span>
             {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
             <a className="primary-btn" href={`/${locale}/store-dashboard`}>{tx('تابع حالة الطلب في لوحة المحل', 'Track your application in the store dashboard')}</a>
           </div>

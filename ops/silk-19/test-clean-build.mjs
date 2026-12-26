@@ -60,6 +60,10 @@ try {
     await check(path, 404, 'POST');
   }
   await check('/api/merchant/products', 403, 'POST');
+  const timing = await mf.dispatchFetch('https://local.invalid/api/ui-timing', {method:'POST', headers:{
+    Origin:'https://local.invalid', 'Content-Type':'application/json', 'X-CC-Screen':'mobile', 'X-CC-Metric':'INP','X-CC-Time':'180',
+  }});
+  assert.equal(timing.status,204);
   const css = await check('/cc-header-17.css?v=2', 200);
   assert.match(await css.text(), /cc-header-ink/);
   const icon = await check('/favicon.ico', 200, 'HEAD');

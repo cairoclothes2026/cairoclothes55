@@ -28,7 +28,7 @@ const draft = {
 function fixture(t, { wait = 17, error = null, role = 'owner', atLimit = false,
   failure = null, cleanup = false, loseRace = false } = {}) {
   const calls = [];
-  const product = { id, updated_at: revision, images: ['old'], price_egp: 100, discount_percent: 0 };
+  const product = { id, updated_at: revision, images: ['old'], available:true, active:true, price_egp: 100, discount_percent: 0 };
   globalThis.merchantTestDb = {
     auth: { getUser: async () => ({ data: { user: { id: 'merchant' } } }) },
     from(table) {
@@ -46,10 +46,17 @@ function fixture(t, { wait = 17, error = null, role = 'owner', atLimit = false,
         },
       };
     },
-    async rpc(name, params) {
+    rpc(name, params) {
+      if (name === 'merchant_create_product') {
+        return {select(){return this;}, async maybeSingle(){
+          if (!params.p_product) return {data:null};
+          calls.push('insert');
+          return failure ?? {data:{...product,images:params.p_product.images}};
+        }};
+      }
       calls.push([name, params]);
       if (name === 'request_failed_upload_cleanup') {
-        if (cleanup instanceof Error) throw cleanup;
+        if (cleanup instanceof Error) return Promise.reject(cleanup);
         return {data: cleanup};
       }
       return {data: wait, error};
@@ -77,7 +84,7 @@ async function save({ upload = false, input = draft, create = false, bytes = 'mo
     form.set('image', new Blob([bytes], {type: 'image/png'}), 'photo.png');
     body = form;
   }
-  const req = new Request(url, {method: create ? 'POST' : 'PATCH', headers: {origin: url.origin}, body});
+  const req = new Request(url, {method: create ? 'POST' : 'PATCH', headers: {origin: url.origin, ...(create ? {'Idempotency-Key':crypto.randomUUID()} : {})}, body});
   return (create ? POST : PATCH)(Object.assign(req, { nextUrl: url }));
 }
 
@@ -125,12 +132,24 @@ test('normal edits can resume and quick price changes do not consume an upload s
   assert.deepEqual(calls, ['update']);
 });
 
+test('only edits without a photo or visibility change skip photo preparation', async t => {
+  fixture(t, {wait:0});
+  const quick = await save({input:{...draft,action:'price',previous_price_egp:100}});
+  const edit = await save();
+  const visibility = await save({input:{...draft,available:false}});
+  assert.equal(quick.headers.get('x-cc-photo-job'),'skip');
+  assert.equal(edit.headers.get('x-cc-photo-job'),'skip');
+  assert.equal(visibility.status,200);
+  assert.equal(visibility.headers.has('x-cc-photo-job'),false);
+});
+
 test('a normal photo submission and a replacement each reserve exactly one upload before storage', async t => {
   const calls = fixture(t, {wait:0});
   const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDDsAAAAASUVORK5CYII=', 'base64');
   for (const create of [true, false]) {
     const r = await save({create, upload:true, bytes, input: create ? {...draft, previous_updated_at: undefined} : draft});
     assert.equal(r.status, create ? 201 : 200);
+    assert.equal(r.headers.has('x-cc-photo-job'),false);
     assert.deepEqual(calls.splice(0), [
       ['reserve_merchant_product_write', {p_store_id: shop, p_upload:true}],
       'storage', 'upload', create ? 'insert' : 'update',
@@ -144,7 +163,7 @@ test('cleanup uses a specific server claim only after a definite product rejecti
     const failure = { status, data:null, error:{code:'23514',message:'store_image_limit'} };
     const calls = fixture(t, {wait:0, failure, cleanup});
     const response = await save({create:true,upload:true,bytes});
-    assert.equal(response.status,409);
+    assert.equal(response.status,status === 409 ? 409 : 503);
     const claim = calls.find(entry => entry[0] === 'request_failed_upload_cleanup');
     const removals = calls.filter(entry => entry[0] === 'remove');
     if (status === 409) {

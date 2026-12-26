@@ -33,6 +33,7 @@ function isPhotoAlert(value: unknown): value is PhotoAlert {
 }
 
 function AdminPhotoAlerts({ locale }: { locale: Locale }) {
+  const [lastApplication, setLastApplication] = useState<number>();
   const [alerts, setAlerts] = useState<PhotoAlert[]>([]);
   useEffect(() => {
     const controller = new AbortController();
@@ -45,6 +46,8 @@ function AdminPhotoAlerts({ locale }: { locale: Locale }) {
         const data = await response.json();
         if (!controller.signal.aborted && Array.isArray(data?.alerts)) {
           setAlerts(data.alerts.filter(isPhotoAlert));
+          if (Number.isSafeInteger(data.lastApplication) && data.lastApplication > Date.now() - 86400000
+            && data.lastApplication < Date.now() + 60000) setLastApplication(data.lastApplication);
         }
       } catch {
         // Unavailable or cancelled diagnostics must not block the admin dashboard.
@@ -54,12 +57,16 @@ function AdminPhotoAlerts({ locale }: { locale: Locale }) {
     return () => controller.abort();
   }, []);
 
-  if (!alerts.length) return null;
+  if (!alerts.length && !lastApplication) return null;
   const tx = (ar: string, en: string) => translate(locale, ar, en);
   const date = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo',
   });
-  return <section className="admin-state is-error" aria-label={tx('تنبيهات صور المنتجات', 'Product photo alerts')}>
+  return <>
+    {lastApplication && <p role="status" className="admin-state">
+      {tx('آخر طلب انضمام لمحل خلال ٢٤ ساعة', 'Latest store application in the last 24 hours')} · <time dateTime={new Date(lastApplication).toISOString()}>{date.format(lastApplication)}</time>
+    </p>}
+    {alerts.length > 0 && <section className="admin-state is-error" aria-label={tx('تنبيهات صور المنتجات', 'Product photo alerts')}>
     <details>
       <summary><strong>{tx('تعذّرت معالجة صور منتجات', 'Product photo processing failed')} ({alerts.length})</strong></summary>
       <p>{tx('معرّف المنتج ووقت الفشل بتوقيت القاهرة', 'Product ID and failure time in Cairo')}</p>
@@ -69,7 +76,8 @@ function AdminPhotoAlerts({ locale }: { locale: Locale }) {
         </li>)}
       </ul>
     </details>
-  </section>;
+  </section>}
+  </>;
 }
 
 export function AdminReview({ locale }: { locale: Locale }) {

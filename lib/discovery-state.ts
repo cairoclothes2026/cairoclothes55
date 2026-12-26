@@ -63,6 +63,7 @@ export type ReturnState = {
   limit: number;
   offset: number;
   term: string;
+  searchRequestId?: string;
 };
 
 // Navigation only. The term has already been submitted. Never restore coordinates or credentials.
@@ -76,5 +77,10 @@ export function parseReturnState(raw: unknown, account: string | null): ReturnSt
     s.limit < 1 || s.limit > 2000 || !Number.isFinite(s.offset) || !s.attributes) return null;
   const { color, fabric, pattern, piece_type } = s.attributes;
   if (![color, fabric, pattern, piece_type].every(v => typeof v === 'string' && v.length <= 100)) return null;
-  return { ...s, attributes: { color, fabric, pattern, piece_type } };
+  const result = { ...s, attributes: { color, fabric, pattern, piece_type } };
+  if (!account || !s.term || typeof s.searchRequestId !== 'string' ||
+    !/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(s.searchRequestId)) {
+    delete result.searchRequestId;
+  }
+  return result;
 }

@@ -8,7 +8,7 @@ import { readDiscoveryPage, type DiscoveryFilters } from './catalog-reader';
 import { mapCoordinates } from './map-location';
 import { DEMO_STORE_IDS } from './demo-filter';
 
-type PageState = { key: string; data: CatalogData | null; error?: boolean };
+type PageState = { key: string; refresh?: number; data: CatalogData | null; error?: boolean };
 
 // Keep earlier pages for comparisons and the related-store shelf, deduplicating
 // records that moved between reads. A page never overwrites a different filter.
@@ -28,11 +28,11 @@ function appendPage(previous: CatalogData | null, page: CatalogData): CatalogDat
 }
 
 export function useDiscoveryPage(
-  initial: CatalogData | null, key: string, useInitial: boolean, limit: number,
+  initial: CatalogData | null, key: string, useInitial: boolean, limit: number, refresh?: number,
 ) {
   const [loaded, setLoaded] = useState<PageState | null>(null);
   const enabled = initial?.source === 'database';
-  const state = loaded?.key === key ? loaded : null;
+  const state = loaded?.key === key && loaded.refresh === refresh ? loaded : null;
   const data = state?.data ?? (useInitial || !enabled ? initial : null);
   const error = Boolean(state?.error);
   const needsPage = enabled && !error && (!data || (Boolean(data.discovery?.after) && data.products.length < limit));
@@ -46,15 +46,15 @@ export function useDiscoveryPage(
       try {
         const filters: DiscoveryFilters = JSON.parse(key);
         const after = data?.discovery?.after;
-        const next = await sharePublicRead(`page:${JSON.stringify([key, after])}`, signal, shared =>
+        const next = await sharePublicRead(`page:${JSON.stringify([key, after, refresh])}`, signal, shared =>
           readDiscoveryPage(publicReader(), filters, after, shared));
-        if (!signal.aborted) setLoaded({ key, data: appendPage(data, next) });
+        if (!signal.aborted) setLoaded({ key, refresh, data: appendPage(data, next) });
       } catch {
-        if (!signal.aborted) setLoaded({ key, data, error: true });
+        if (!signal.aborted) setLoaded({ key, refresh, data, error: true });
       }
     }, data ? 0 : 120);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [data, key, needsPage]);
+  }, [data, key, refresh, needsPage]);
 
   return { data, error, loading: needsPage, retry: () => setLoaded(current => current && { ...current, error: false }) };
 }

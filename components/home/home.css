@@ -1279,7 +1279,20 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home .cc-card { border-radius: 12px; overflow: hidden; }
   .cc-home .cc-card-media { aspect-ratio: 4 / 4.5; }
   .cc-home .cc-card-body { gap: 5px; padding: 6px; overflow-wrap: anywhere; }
-  .cc-home .cc-grid .cc-heart { width: 28px; height: 28px; top: 4px; inset-inline-end: 4px; }
+  /* Keep the 28px disc and 18px icon in place inside a 44px corner target. */
+  .cc-home .cc-grid .cc-heart {
+    top: 0; inset-inline-end: 0; z-index: 1; border-radius: 0; padding: 9px;
+    place-items: start end; background: transparent; box-shadow: none;
+  }
+  .cc-home .cc-grid .cc-heart::before {
+    content: ""; position: absolute; z-index: -1; width: 28px; height: 28px; top: 4px; inset-inline-end: 4px;
+    border-radius: 50%; box-shadow: 0 2px 8px rgb(37 36 34 / 18%); background: var(--paper);
+  }
+  .cc-home .cc-grid .cc-heart:hover::before { background: var(--stone); }
+  .cc-home .cc-grid .cc-heart.is-saved::before { background: var(--orange); }
+  @layer ccInteractive {
+    html:root body .cc-home .cc-grid .cc-heart:is(:hover, :active, :focus-visible) { background-color: transparent !important; }
+  }
   .cc-home .cc-grid .cc-discount-ribbon { top: 4px; inset-inline-start: 4px; padding: 2px 4px; min-height: 21px; font-size: 10px; }
   .cc-home .cc-grid .cc-store-line, .cc-home .cc-grid .cc-avail { gap: 3px; font-size: 11px; }
   .cc-home .cc-grid .cc-whatsapp { gap: 3px; padding: 4px; font-size: 11px; line-height: 1.4; }

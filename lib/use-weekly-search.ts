@@ -5,7 +5,15 @@ import { createSupabaseBrowserClient } from './supabase';
 import { readSearchSettings } from './search-settings';
 
 type Owner = { account: string | null };
-type SearchState = { owner: Owner | null; term: string; remaining: number | null | undefined; balanceFailed: boolean; message: 'login' | 'limit' | 'error' | null };
+type SearchState = {
+  owner: Owner | null;
+  term: string;
+  requestId?: string;
+  refresh?: number;
+  remaining: number | null | undefined;
+  balanceFailed: boolean;
+  message: 'login' | 'limit' | 'error' | null;
+};
 const initial: SearchState = { owner: null, term: '', remaining: undefined, balanceFailed: false, message: null };
 
 export function useWeeklySearch(account: string | null, weeklyLimit: boolean | undefined, demo = false) {
@@ -46,18 +54,18 @@ export function useWeeklySearch(account: string | null, weeklyLimit: boolean | u
     pending.current = null;
     setSubmitting(null);
     setDraft('');
-    setState(prev => ({ ...prev, term: '', message: null }));
+    setState(prev => ({ ...prev, term: '', requestId: undefined, refresh: undefined, message: null }));
   }
 
-  function restoreTerm(term: string) {
+  function restoreTerm(term: string, requestId?: string) {
+    attempt.current = null;
     if (pending.current) {
       revision.current++;
       pending.current = null;
-      attempt.current = null;
       setSubmitting(null);
     }
     setDraft(term);
-    setState(prev => ({ ...(prev.owner === owner ? prev : initial), owner, term, message: null }));
+    setState(prev => ({ ...(prev.owner === owner ? prev : initial), owner, term, requestId, refresh: undefined, message: null }));
   }
 
   async function submit() {
@@ -72,19 +80,26 @@ export function useWeeklySearch(account: string | null, weeklyLimit: boolean | u
       if (!account) {
         const settings = await readSearchSettings();
         if (version === revision.current) {
-          setState(settings.hide_guest_search ? { ...initial, owner, message: 'login' } : { ...initial, owner, term });
+          setState(settings.hide_guest_search ? { ...initial, owner, message: 'login' } : { ...initial, owner, term, refresh: version });
         }
         return;
       }
       if (attempt.current?.account !== account || attempt.current.term !== term) {
-        attempt.current = { account, term, id: crypto.randomUUID() };
+        // Recheck the server on refresh. Its UUID ledger deduplicates within
+        // the current week and still applies changes to the weekly limit.
+        const activeId = term === current.term ? current.requestId : undefined;
+        attempt.current = { account, term, id: activeId ?? crypto.randomUUID() };
       }
-      const { data, error } = await createSupabaseBrowserClient().rpc('weekly_shopper_search', { p_request: attempt.current.id });
+      const requestId = attempt.current.id;
+      const { data, error } = await createSupabaseBrowserClient().rpc('weekly_shopper_search', { p_request: requestId });
       if (error || typeof data?.allowed !== 'boolean') throw new Error('quota_unavailable');
       if (version === revision.current) {
-        setState({ owner, balanceFailed: false, term: data.allowed ? term : current.term, remaining: data.remaining, message: data.allowed ? null : 'limit' });
+        setState({
+          ...current, owner, balanceFailed: false, remaining: data.remaining,
+          ...(data.allowed ? { term, requestId, refresh: version, message: null } : { message: 'limit' }),
+        });
+        attempt.current = null;
       }
-      if (version === revision.current) attempt.current = null;
     } catch {
       if (version === revision.current) setState({ ...current, owner, message: 'error' });
     } finally {

@@ -21,6 +21,7 @@ const origin = 'https://photofixture.supabase.co';
 const prefix = origin + '/storage/v1/object/public/product-images/';
 const old = shop + '/30000000-0000-4000-8000-000000000003.jpg';
 const replacement = shop + '/40000000-0000-4000-8000-000000000004.webp';
+const revision = '2026-12-21T14:00:00.123456+00:00';
 const claim = ['list_detached_product_images', {p_store_id: shop, p_product_id: id}];
 
 const before = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -31,7 +32,7 @@ test.afterEach(() => {
   else process.env.NEXT_PUBLIC_SUPABASE_URL = before;
 });
 
-async function run(method, { write, lookup = {data: [old]}, outage = false, concurrent = false } = {}) {
+async function run(method, { write, lookup = {data: [old]}, outage = false, concurrent = false, version = revision } = {}) {
   const calls = [];
   const store = {
     getPublicUrl(path) { return { data: { publicUrl: prefix + path } }; },
@@ -53,9 +54,13 @@ async function run(method, { write, lookup = {data: [old]}, outage = false, conc
         async maybeSingle() {
           if (table === 'store_members') return { data: { member_role: 'manager' } };
           if (table === 'stores') return { data: { id: shop, status: 'active' } };
-          if (!mutation) return { data: {id, images: [prefix + old], updated_at: '2026-12-21T14:00:00Z', price_egp: 150, discount_percent: 0} };
+          if (!mutation && method === 'DELETE') {
+            assert.deepEqual(filters, {id, store_id:shop});
+            return { data: concurrent ? {id} : null };
+          }
+          if (!mutation) return { data: {id, images: [prefix + old], updated_at: revision, price_egp: 150, discount_percent: 0} };
           calls.push('write');
-          if (concurrent && filters.updated_at === '2026-12-21T14:00:00Z') return {data: null, status: 200};
+          if (concurrent && filters.updated_at === revision) return {data: null, status: 200};
           return write ?? { data: mutation, status: 200 };
         },
       };
@@ -71,7 +76,7 @@ async function run(method, { write, lookup = {data: [old]}, outage = false, conc
   const request = new Request(nextUrl, {
     method, headers: { origin: nextUrl.origin },
     body: JSON.stringify({store_id: shop, product_id: id, name_ar: 'قميص', name_en: 'Shirt',
-      category: 'men', price_egp: 150, previous_updated_at: '2026-12-21T14:00:00Z', image_url: prefix + replacement}),
+      category: 'men', price_egp: 150, previous_updated_at: version, image_url: prefix + replacement}),
   });
   const result = await (method === 'DELETE' ? DELETE : PATCH)(Object.assign(request, {nextUrl}));
   return { status: result.status, calls };
@@ -91,6 +96,13 @@ for (const method of ['PATCH', 'DELETE']) {
 
 test('PATCH matches the gallery revision and never cleans up after a concurrent replacement', async () => {
   assert.deepEqual(await run('PATCH', { concurrent: true }), {status: 409, calls: ['write']});
+});
+
+test('DELETE matches the exact revision and rejects a concurrent edit without image cleanup', async () => {
+  assert.deepEqual(await run('DELETE', {concurrent:true}), {status:409, calls:['write']});
+  for (const version of [null, 123, '']) {
+    assert.deepEqual(await run('DELETE', {version}), {status:400, calls:[]});
+  }
 });
 
 test('invalid or unavailable cleanup never retries the mutation or widens the deletion', async t => {

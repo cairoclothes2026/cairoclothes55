@@ -48,14 +48,21 @@ async function photoAlerts(response,env,allowed){
   try{
     const {keys}=await env.PHOTO_ALERTS.list({limit:100});
     const alerts=[];
+    let lastApplication;
     for(const key of keys.slice(0,100)){
+      if(key.name.startsWith("z:application:")){
+        const at=key.metadata?.at;
+        if(validId(key.name.slice(14)) && Number.isSafeInteger(at) && at>Date.now()-86400000 &&
+           at<=Date.now()+60000 && (!lastApplication||at>lastApplication)) lastApplication=at;
+        continue;
+      }
       const failedAt=key.metadata?.failedAt;
       if(!validId(key.name)||typeof failedAt!=="string"||
          !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(failedAt)||!Number.isFinite(Date.parse(failedAt)))continue;
       alerts.push({productId:key.name,failedAt});
     }
     alerts.sort((a,b)=>Date.parse(b.failedAt)-Date.parse(a.failedAt));
-    return Response.json({alerts},{headers});
+    return Response.json({alerts,lastApplication},{headers});
   }catch{
     record(env,"photo-alerts","read_failed",start);
     return Response.json({error:"service_unavailable"},{status:503,headers});
@@ -91,10 +98,39 @@ function gridResponse(request,photo,env,start){
   record(env,"grid",state,start,photo.status,photo.status===200?bytes:0);
   return photo
 }
+// No identifiers, URLs, arbitrary labels or bodies enter the metrics dataset.
+function uiTiming(request,env){
+  const headers={"Cache-Control":"private, no-store"};
+  const metric=request.headers.get("X-CC-Metric"),screen=request.headers.get("X-CC-Screen");
+  const duration=request.headers.get("X-CC-Time");
+  if(request.method!=="POST" || request.headers.get("Origin")!==new URL(request.url).origin ||
+    request.headers.get("Sec-Fetch-Site")==="cross-site" ||
+    !["INP","LCP"].includes(metric) || !["wide","mobile"].includes(screen) ||
+    !/^[0-9]{1,5}$/.test(duration||"") || Number(duration)>60000 || Number(request.headers.get("content-length"))>0)
+    return new Response(null,{status:400,headers});
+  try{
+    env.CC_PERF?.writeDataPoint({indexes:[metric],blobs:[metric,screen],doubles:[Number(duration),0,0]});
+  }catch{}
+  return new Response(null,{status:204,headers});
+}
+
+// Publish from a confirmed create only. The consumer first stores a short-lived,
+// private dashboard notification. No contact details leave the application.
+async function scheduleApplication(response,env){
+  const start=Date.now();
+  try{
+    const {application}=await response.json();
+    if(application?.status!=="pending" || !validId(application.id))return;
+    await env.PHOTO_JOBS.send({kind:"store-application",id:application.id,at:start});
+    record(env,"notification","queued",start);
+  }catch{record(env,"notification","failed",start)}
+}
+
 export default {
   ...app,
   async fetch(request,env,ctx){
     const start=Date.now(),path=new URL(request.url).pathname;
+    if(path==="/api/ui-timing")return uiTiming(request,env);
     const read=request.method==="GET"||request.method==="HEAD";
     // A cached document can still request a retired poster from the previous
     // asset bundle. Serve the current scene's first frame on either old URL.
@@ -137,8 +173,11 @@ export default {
       const action=request.method==="POST"?"create":request.method==="PATCH"?"update":"delete";
       record(env,"product-write",action,start,response.status)
     }
-    if(path==="/api/merchant/products"&&["POST","PATCH"].includes(request.method)
-       &&[200,201].includes(response.status)&&response.headers.get("Content-Type")?.includes("application/json")){
+    if(path==="/api/stores"&&request.method==="POST"&&response.status===201&&response.headers.get("Content-Type")?.includes("application/json")){
+      try{ctx.waitUntil(scheduleApplication(response.clone(),env))}catch{record(env,"notification","failed",start)}
+    }
+    if(path==="/api/merchant/products" && ((request.method==="POST"&&response.status===201)||(request.method==="PATCH"&&response.status===200))
+       &&response.headers.get("x-cc-photo-job")!=="skip"&&response.headers.get("Content-Type")?.includes("application/json")){
       try{ctx.waitUntil(schedulePhoto(response.clone(),env))}catch{record(env,"producer","task_failed",start)}
     }
     if(publicPage){

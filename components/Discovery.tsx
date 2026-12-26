@@ -27,6 +27,7 @@ import { mapCoordinates } from '@/lib/map-location';
 import { getCurrentCoordinates } from '@/lib/browser-location';
 import { Brand, DemoNotice, GoIcon, Hero, JourneyStrip, SiteFooter, VisitSection } from '@/components/home/HomeSections';
 import { SearchExampleInput } from '@/components/home/SearchExampleInput';
+import { flyToComparison, pulseHeart } from '@/components/home/product-motion';
 import './home/home.css';
 import './home/discovery-tools.css';
 
@@ -125,6 +126,12 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const order = showSearch ? selectedOrder : 'featured';
   const [allSizesRequested, setAllSizesRequested] = useState(false);
   const [selectedIds, setCompare] = useState<string[]>([]);
+  const compareSource = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const source = compareSource.current;
+    compareSource.current = null;
+    if (source) return flyToComparison(source);
+  }, [selectedIds]);
   const [selectionReady, setSelectionReady] = useState(false);
   const [comparisonNotice, setComparisonNotice] = useState('');
   const returnOffset = useRef<number | null>(null);
@@ -283,7 +290,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   // If both lanes fit in the first page, reuse that SSR page and its cursor.
   const useInitial = !hasActiveFilters && !allSizesRequested && Boolean(catalog?.discovery) &&
     (columns === 5 || catalog?.discovery?.after?.[0] !== 0);
-  const results = useDiscoveryPage(catalog, productFilterKey, useInitial, visibleProductLimit);
+  const results = useDiscoveryPage(catalog, productFilterKey, useInitial, visibleProductLimit, search.refresh);
   // Keep public SSR cards visible while loading a width-specific first page.
   // Never show them as a response to a search or an active filter.
   const page = results.data ?? (!hasActiveFilters && results.loading ? catalog : null);
@@ -373,7 +380,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const remember = useEffectEvent(() => {
     if (!catalog || nearbyLocation || returnOffset.current !== null) return;
     const ccDiscovery = { account: accountId, category, size, order, price: priceText, available: onlyAvailable,
-      attributes, limit: visibleProductLimit, offset: window.scrollY, term: query };
+      attributes, limit: visibleProductLimit, offset: window.scrollY, term: query, searchRequestId: search.requestId };
     try { history.replaceState({ ...history.state, ccDiscovery }, ''); } catch { /* private navigation */ }
   });
   useEffect(() => {
@@ -397,7 +404,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       setAttributes(saved.attributes);
       setPriceText(saved.price);
       setOnlyAvailable(saved.available);
-      search.restoreTerm(saved.term);
+      search.restoreTerm(saved.term, saved.searchRequestId);
     }
     setReturnLimit(saved.limit);
     returnOffset.current = saved.offset;
@@ -522,20 +529,18 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               <Menu size={21} aria-hidden="true" /><span>{t(locale, 'المزيد', 'More')}</span>
             </button>
           </nav>
-          {mobileMoreOpen && (
-            <nav id="cc-mobile-more" className="cc-mobile-more" aria-label={t(locale, 'المزيد من الروابط', 'More links')}>
-              {hasAccountSession
-                ? <a href={accountPath}>{t(locale, 'حسابي', 'My account')}</a>
-                : <>
-                    <a href={`/${locale}/login`}>{t(locale, 'تسجيل الدخول', 'Sign in')}</a>
-                    <a href={`/${locale}/register`}>{t(locale, 'إنشاء حساب', 'Create account')}</a>
-                  </>}
-              {accountId && wardrobeAccount === accountId && <a href={accountPath + '#wardrobe'}>{t(locale, 'دولابي', 'My wardrobe')}</a>}
-              <a href={`/${locale}/subscriptions`}>{t(locale, 'الاشتراكات', 'Subscriptions')}</a>
-              <a href={`/${locale}/join-store`}>{t(locale, 'لأصحاب المحلات', 'For store owners')}</a>
-              <a href={homePath(otherLocale)} lang={otherLocale} hrefLang={otherLocale}>{ar ? 'English' : 'العربية'}</a>
-            </nav>
-          )}
+          <nav id="cc-mobile-more" className="cc-mobile-more" hidden={!mobileMoreOpen} inert={!mobileMoreOpen} aria-label={t(locale, 'المزيد من الروابط', 'More links')}>
+            {hasAccountSession
+              ? <a href={accountPath}>{t(locale, 'حسابي', 'My account')}</a>
+              : <>
+                  <a href={`/${locale}/login`}>{t(locale, 'تسجيل الدخول', 'Sign in')}</a>
+                  <a href={`/${locale}/register`}>{t(locale, 'إنشاء حساب', 'Create account')}</a>
+                </>}
+            {accountId && wardrobeAccount === accountId && <a href={accountPath + '#wardrobe'}>{t(locale, 'دولابي', 'My wardrobe')}</a>}
+            <a href={`/${locale}/subscriptions`}>{t(locale, 'الاشتراكات', 'Subscriptions')}</a>
+            <a href={`/${locale}/join-store`}>{t(locale, 'لأصحاب المحلات', 'For store owners')}</a>
+            <a href={homePath(otherLocale)} lang={otherLocale} hrefLang={otherLocale}>{ar ? 'English' : 'العربية'}</a>
+          </nav>
         </div>
       </div>
       <Hero locale={locale} />
@@ -552,7 +557,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       </div>
 
       {showSearch && <form className="cc-mobile-search" role="search" onSubmit={(e) => { e.preventDefault(); void search.submit(); document.getElementById('discover')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}>
-        <button type="submit" className="cc-submit-search" disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
+        <button type="submit" className="cc-submit-search" aria-busy={search.busy} disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
         {searchField('cc-q-mobile')}
         <button type="button" aria-label={t(locale, 'التصفية', 'Filters')} disabled={!filtersReady} aria-expanded={mobileFiltersOpen} aria-controls="cc-filters" onClick={() => {
           const open = !mobileFiltersOpen;
@@ -576,7 +581,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type !== 'search') e.preventDefault();
         }} onSubmit={(e) => { e.preventDefault(); void search.submit(); }}>
           <div className="cc-search">
-            <button type="submit" className="cc-submit-search" disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
+            <button type="submit" className="cc-submit-search" aria-busy={search.busy} disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
             {searchField('cc-q')}
             {(query || search.draft) && (
               <button type="button" className="cc-icon-btn" onClick={search.clear} aria-label={t(locale, 'مسح البحث', 'Clear search')}><X size={16} aria-hidden="true" /></button>
@@ -691,7 +696,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         {(catalogLoading || (loadingMore && !visible.length)) && <CatalogPlaceholder />}
         {visible.length > 0 ? (
           <ul className="cc-grid">
-            {visibleProducts.map((p) => {
+            {visibleProducts.map((p, position) => {
               const s = storeById(p.storeId);
               const isSaved = savedIds.has(p.id);
               const isCompared = compare.includes(p.id);
@@ -700,10 +705,13 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               return (
                 <li key={p.id} className="cc-card">
                   <div className="cc-card-media">
-                    <ProductLink className="cc-product-image-link" href={`/${locale}/products/${p.id}`} aria-label={ar ? `تفاصيل ${name}` : `Details for ${name}`}><CatalogImage image={p.image} width={700} height={525} alt={name} /></ProductLink>
+                    <ProductLink className="cc-product-image-link" href={`/${locale}/products/${p.id}`} aria-label={ar ? `تفاصيل ${name}` : `Details for ${name}`}><CatalogImage nearViewport={position >= 6} image={p.image} width={700} height={525} alt={name} /></ProductLink>
                     {(p.discountPercent ?? 0) > 0 && <span className="cc-discount-ribbon" data-high-discount={(p.discountPercent ?? 0) > 30 || undefined}>{ar ? `خصم ${nf.format(p.discountPercent!)}٪` : `${p.discountPercent}% OFF`}</span>}
                     {p.offer ? <span className="cc-badge cc-badge-offer" data-high-discount={isDemo && p.offer > 30 || undefined}><Tag size={12} aria-hidden="true" />{isDemo ? (ar ? `خصم ${nf.format(p.offer)}٪` : `${p.offer}% off`) : t(locale, 'عرض من المحل', 'Store offer')}</span> : null}
-                    <button type="button" className={`cc-heart ${isSaved ? 'is-saved' : ''}`} aria-pressed={isSaved} disabled={saveToAccount && (accountFavorites.loading || accountFavorites.loadError || accountFavorites.pendingIds.has(p.id))} onClick={() => toggleSaved(p.id, isSaved)} aria-label={ar ? `${isSaved ? 'إزالة' : 'حفظ'} ${name} ${isSaved ? 'من المفضلة' : 'في المفضلة'}` : `${isSaved ? 'Remove' : 'Save'} ${name} ${isSaved ? 'from' : 'to'} favourites`}>
+                    <button type="button" className={`cc-heart ${isSaved ? 'is-saved' : ''}`} aria-pressed={isSaved} disabled={saveToAccount && (accountFavorites.loading || accountFavorites.loadError || accountFavorites.pendingIds.has(p.id))} onClick={(event) => {
+                      toggleSaved(p.id, isSaved);
+                      if (!isSaved) pulseHeart(event.currentTarget);
+                    }} aria-label={ar ? `${isSaved ? 'إزالة' : 'حفظ'} ${name} ${isSaved ? 'من المفضلة' : 'في المفضلة'}` : `${isSaved ? 'Remove' : 'Save'} ${name} ${isSaved ? 'from' : 'to'} favourites`}>
                       <Heart size={18} fill={isSaved ? 'currentColor' : 'none'} aria-hidden="true" />
                     </button>
                   </div>
@@ -730,7 +738,10 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                       <WhatsAppLink product={p} phone={s.phone} number={s.whatsapp} locale={locale} compact shortLabel={t(locale, 'راسل المحل', 'Message')} />
                     </div>
                     <div className="cc-card-actions">
-                      <button type="button" className={`cc-compare-btn ${isCompared ? 'is-active' : ''}`} aria-pressed={isCompared} disabled={full || !selectionReady} onClick={() => toggleCompare(p.id)} title={full ? t(locale, 'يمكن مقارنة ثلاث قطع كحد أقصى', 'You can compare up to three pieces') : undefined}>
+                      <button type="button" className={`cc-compare-btn ${isCompared ? 'is-active' : ''}`} aria-pressed={isCompared} disabled={full || !selectionReady} onClick={(event) => {
+                        if (!isCompared) compareSource.current = event.currentTarget;
+                        toggleCompare(p.id);
+                      }} title={full ? t(locale, 'يمكن مقارنة ثلاث قطع كحد أقصى', 'You can compare up to three pieces') : undefined}>
                         {isCompared ? <Check size={15} aria-hidden="true" /> : <CompareScale size={17} />}
                         {isCompared ? t(locale, 'ضمن المقارنة', 'Comparing') : t(locale, 'قارن', 'Compare')}
                         <span className="cc-sr"> {name}</span>
@@ -788,7 +799,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         <div className="cc-mobile-store-rail">
           {relatedStores.slice(0, 6).map((store) => (
             <a key={store.id} className="cc-mobile-store-card" href={`/${locale}/stores/${store.slug}`}>
-              <CatalogImage image={store.image} width={420} height={280} alt={ar ? store.ar : store.en} />
+              <CatalogImage nearViewport image={store.image} width={420} height={280} alt={ar ? store.ar : store.en} />
               <span>{ar ? store.ar : store.en}</span>
               <small><MapPin size={12} aria-hidden="true" />{areaName(store.areaId)}</small>
             </a>
@@ -810,7 +821,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
             const address = ar ? s.addressAr : s.addressEn;
             return (
               <li key={s.id} className="cc-store-card">
-                <CatalogImage image={s.image} width={700} height={525} alt={ar ? s.ar : s.en} />
+                <CatalogImage nearViewport image={s.image} width={700} height={525} alt={ar ? s.ar : s.en} />
                 <div>
                   <p className="cc-card-cat">{areaName(s.areaId)}</p>
                   <h3><a href={`/${locale}/stores/${s.slug}`}>{ar ? s.ar : s.en}</a></h3>

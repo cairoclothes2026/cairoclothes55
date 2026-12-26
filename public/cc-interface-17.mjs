@@ -4,7 +4,7 @@ const phone = matchMedia('(max-width: 600px)');
 let nav, auth, price;
 const loadNav = () => {
   if (phone.matches && !nav) {
-    nav = import('/cc-nav-17.mjs?v=5').then(module => module.initNav())
+    nav = import('/cc-nav-17.mjs?v=6').then(module => module.initNav())
       .catch(() => {nav = null});
   }
 };
@@ -17,35 +17,6 @@ function hydrateTools() {
     price = import('/cc-price-19.mjs').then(module => module.initPrice())
       .catch(() => {price = null});
   }
-}
-// The home menu unmounts immediately, unlike the native popover on other pages.
-// Animate an inert copy only for the exit, never postpone link navigation or focus.
-function trackMore() {
-  const nav = document.querySelector('.cc-home .cc-site-navigation');
-  if (!nav || !nav.querySelector('button[aria-controls="cc-mobile-more"]')) return;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const panel = '.cc-mobile-more:not([data-cc-exit])';
-  let exit = null;
-  const clear = () => { exit?.remove(); exit = null };
-  new MutationObserver(changes => {
-    if (phone.matches || reduce.matches || nav.querySelector(panel)) { clear(); return }
-    for (const change of changes) {
-      for (const node of change.removedNodes) {
-        if (node.nodeType !== 1 || !node.matches(panel) || !nav.isConnected) continue;
-        clear();
-        exit = node.cloneNode(true);
-        exit.removeAttribute('id');
-        exit.inert = true;
-        exit.setAttribute('aria-hidden','true');
-        exit.setAttribute('data-cc-exit','');
-        nav.append(exit);
-        const copy = exit;
-        const animation = copy.getAnimations?.().find(a => a.animationName === 'cc15-rise');
-        if (!animation) clear();
-        else animation.finished.catch(() => {}).then(() => { if (exit === copy) clear() });
-      }
-    }
-  }).observe(nav,{childList:true});
 }
 // Department pages submit plain GET forms. Leave incomplete or invalid pasted
 // numbers intact so the server can show its normal validation message.
@@ -68,7 +39,6 @@ function groupBudget(event) {
 }
 function start() {
   document.addEventListener('input', groupBudget);
-  trackMore();
   loadNav();
   phone.addEventListener('change',loadNav);
   hydrateTools();

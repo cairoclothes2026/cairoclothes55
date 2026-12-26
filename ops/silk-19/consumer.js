@@ -4,9 +4,9 @@ const finalAttempt = 1 + 3;
 
 async function checkRelease(env){
   // Only a private check-release message starts these anonymous, fixed-origin GETs.
-  const header="/cc-header-17.css?v=2",styles="/cc-interface-17.css?v=5",tools="/cc-interface-17.mjs?v=5";
+  const header="/cc-header-17.css?v=2",styles="/cc-interface-17.css?v=6",tools="/cc-interface-17.mjs?v=6";
   const hero="/cc-hero-17.mjs?v=3",scene="/cc-scene-17.mjs?v=3",strip="/cc-strip-17.css?v=4";
-  const nav="/cc-nav-17.mjs?v=5",price="/cc-price-19.mjs";
+  const nav="/cc-nav-17.mjs?v=6",price="/cc-price-19.mjs";
   const layout=[header,styles,tools,"cc-header-ink"];
   const home=[...layout,hero,strip,"cc-strip-window"];
   const checks=[
@@ -60,6 +60,22 @@ const consumer = {
    for(const msg of batch.messages){
      const start=Date.now();
      if(msg.body?.kind==="check-release"){await checkRelease(env);msg.ack();continue}
+     if(msg.body?.kind==="store-application"){
+       const {id,at}=msg.body;
+       if(!validId(id)||!Number.isSafeInteger(at)||at>start+60000||at<=start-86400000){msg.ack();continue}
+       try{
+         // Retries update one key only, without extending its original lifetime.
+         if(at+86400000>start+61000)
+           await env.PHOTO_ALERTS.put("z:application:"+id,"1",{expiration:Math.floor(at/1000)+86400,metadata:{at}});
+         record(env,"notification","delivered",start);
+         msg.ack();
+       }catch{
+         record(env,"notification",msg.attempts>=finalAttempt?"failed":"retry",start);
+         msg.retry({delaySeconds:Math.min(300,15*Math.pow(2,msg.attempts-1))});
+       }
+       continue;
+     }
+     if(msg.body?.kind){msg.ack();continue}
      const id=msg.body?.id;
      if(!validId(id)){record(env,"photos","discarded",start);msg.ack();continue}
      try{

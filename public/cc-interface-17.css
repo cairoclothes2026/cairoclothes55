@@ -421,90 +421,136 @@ html body label.cc-otp-valid::after {
   html body .cc-home .cc-mobile-more a { padding:10px 14px }
 }
 
-/* At 80% playback speed: 600, 420 and 390 intervals at 960 samples/s.
-   Timing curves are interpolated by the browser, never a high frequency timer.
-   The fallback cubic-beziers apply when linear() is unavailable. */
+/* A mounted but inert menu can reverse direction without cloning its links. */
+html body .cc-home .cc-mobile-more[hidden] { display:none }
+@media screen and (max-width:600px) {
+  html body .cc-home .cc-mobile-more { display:none }
+}
+.cc-compare-thumb {
+  position:fixed; z-index:60; width:48px; height:48px; border-radius:10px;
+  border:2px solid var(--paper); box-shadow:0 3px 10px rgb(37 36 34 / 20%); pointer-events:none;
+}
+
 @media (prefers-reduced-motion:no-preference) {
-  :root { --cc-sheet-ease:cubic-bezier(.22,.74,.22,1); --cc-drop-ease:var(--cc-sheet-ease); --cc-leave-ease:cubic-bezier(.5,0,.8,.6) }
-  @supports (animation-timing-function:linear(0,1)) {
-    :root {
-      --cc-sheet-ease:linear(0,0.0025871,0.0051815,0.0077833,0.0103923,0.0130085,0.0156317,0.0182618,0.0208988,0.0235425,0.0261929,0.0288499,0.0315134,0.0341833,0.0368595,0.039542,0.0422305,0.0449252,0.0476257,0.0503322,0.0530444,0.0557623,0.0584858,0.0612148,0.0639493,0.0666891,0.0694342,0.0721844,0.0749398,0.0777001,0.0804653,0.0832354,0.0860102,0.0887897,0.0915737,0.0943622,0.0971552,0.0999525,0.102754,0.1055596,0.1083694,0.1111831,0.1140008,0.1168222,0.1196475,0.1224763,0.1253088,0.1281448,0.1309842,0.1338269,0.1366729,0.1395221,0.1423744,0.1452297,0.148088,0.1509491,0.153813,0.1566796,0.1595489,0.1624207,0.165295,0.1681717,0.1710507,0.173932,0.1768154,0.1797009,0.1825884,0.1854779,0.1883693,0.1912624,0.1941573,0.1970538,0.1999519,0.2028514,0.2057524,0.2086548,0.2115584,0.2144632,0.2173692,0.2202762,0.2231842,0.2260931,0.2290029,0.2319134,0.2348246,0.2377365,0.2406489,0.2435618,0.2464752,0.2493888,0.2523028,0.255217,0.2581313,0.2610457,0.2639601,0.2668745,0.2697887,0.2727027,0.2756164,0.2785299,0.2814429,0.2843555,0.2872675,0.2901789,0.2930897,0.2959998,0.2989091,0.3018175,0.304725,0.3076315,0.3105369,0.3134413,0.3163444,0.3192464,0.322147,0.3250463,0.3279441,0.3308405,0.3337353,0.3366285,0.33952,0.3424098,0.3452978,0.3481839,0.3510682,0.3539504,0.3568306,0.3597087,0.3625847,0.3654585,0.36833,0.3711991,0.3740659,0.3769302,0.3797921,0.3826513,0.385508,0.388362,0.3912132,0.3940617,0.3969073,0.3997501,0.4025899,0.4054266,0.4082604,0.411091,0.4139184,0.4167426,0.4195635,0.4223811,0.4251953,0.4280061,0.4308134,0.4336171,0.4364173,0.4392138,0.4420066,0.4447956,0.4475809,0.4503623,0.4531398,0.4559133,0.4586828,0.4614483,0.4642097,0.466967,0.46972,0.4724688,0.4752133,0.4779535,0.4806892,0.4834206,0.4861474,0.4888697,0.4915874,0.4943005,0.4970089,0.4997127,0.5024116,0.5051057,0.507795,0.5104794,0.5131588,0.5158332,0.5185027,0.521167,0.5238262,0.5264803,0.5291291,0.5317727,0.534411,0.537044,0.5396716,0.5422937,0.5449104,0.5475217,0.5501273,0.5527274,0.5553219,0.5579107,0.5604938,0.5630712,0.5656428,0.5682086,0.5707685,0.5733225,0.5758706,0.5784127,0.5809488,0.5834788,0.5860028,0.5885207,0.5910324,0.5935379,0.5960371,0.5985301,0.6010168,0.6034972,0.6059712,0.6084388,0.6108999,0.6133546,0.6158028,0.6182444,0.6206795,0.6231079,0.6255297,0.6279448,0.6303533,0.632755,0.6351499,0.637538,0.6399193,0.6422937,0.6446612,0.6470219,0.6493755,0.6517222,0.6540618,0.6563945,0.65872,0.6610384,0.6633498,0.6656539,0.6679509,0.6702407,0.6725232,0.6747984,0.6770664,0.679327,0.6815803,0.6838263,0.6860648,0.6882959,0.6905195,0.6927357,0.6949444,0.6971456,0.6993392,0.7015252,0.7037036,0.7058745,0.7080376,0.7101932,0.712341,0.7144811,0.7166135,0.7187381,0.720855,0.7229641,0.7250653,0.7271587,0.7292443,0.731322,0.7333917,0.7354536,0.7375075,0.7395535,0.7415915,0.7436215,0.7456435,0.7476574,0.7496633,0.7516612,0.7536509,0.7556326,0.7576061,0.7595716,0.7615288,0.7634779,0.7654189,0.7673516,0.7692761,0.7711924,0.7731005,0.7750003,0.7768918,0.7787751,0.78065,0.7825167,0.784375,0.786225,0.7880667,0.7898999,0.7917249,0.7935414,0.7953496,0.7971493,0.7989406,0.8007236,0.802498,0.8042641,0.8060216,0.8077707,0.8095114,0.8112435,0.8129672,0.8146824,0.816389,0.8180872,0.8197768,0.8214579,0.8231304,0.8247944,0.8264499,0.8280968,0.8297352,0.8313649,0.8329861,0.8345988,0.8362028,0.8377983,0.8393851,0.8409634,0.8425331,0.8440941,0.8456466,0.8471904,0.8487257,0.8502523,0.8517703,0.8532797,0.8547805,0.8562726,0.8577561,0.859231,0.8606973,0.862155,0.863604,0.8650444,0.8664762,0.8678993,0.8693139,0.8707198,0.8721171,0.8735058,0.8748858,0.8762573,0.8776201,0.8789744,0.88032,0.881657,0.8829855,0.8843053,0.8856166,0.8869192,0.8882133,0.8894989,0.8907758,0.8920442,0.893304,0.8945553,0.8957981,0.8970323,0.8982579,0.8994751,0.9006837,0.9018839,0.9030755,0.9042586,0.9054333,0.9065994,0.9077572,0.9089064,0.9100472,0.9111796,0.9123036,0.9134191,0.9145262,0.915625,0.9167153,0.9177973,0.9188709,0.9199362,0.9209931,0.9220418,0.9230821,0.9241141,0.9251378,0.9261533,0.9271605,0.9281595,0.9291502,0.9301327,0.9311071,0.9320732,0.9330312,0.933981,0.9349228,0.9358563,0.9367818,0.9376992,0.9386086,0.9395098,0.9404031,0.9412883,0.9421656,0.9430349,0.9438962,0.9447495,0.945595,0.9464326,0.9472622,0.948084,0.948898,0.9497042,0.9505025,0.9512931,0.9520759,0.952851,0.9536184,0.9543781,0.9551301,0.9558745,0.9566112,0.9573404,0.958062,0.958776,0.9594825,0.9601816,0.9608731,0.9615572,0.9622338,0.9629031,0.963565,0.9642195,0.9648667,0.9655066,0.9661392,0.9667646,0.9673828,0.9679938,0.9685976,0.9691943,0.9697839,0.9703665,0.970942,0.9715104,0.9720719,0.9726264,0.973174,0.9737147,0.9742485,0.9747755,0.9752957,0.9758092,0.9763158,0.9768158,0.9773091,0.9777958,0.9782758,0.9787493,0.9792162,0.9796766,0.9801305,0.980578,0.9810191,0.9814538,0.9818822,0.9823042,0.98272,0.9831296,0.9835329,0.9839301,0.9843212,0.9847062,0.9850851,0.985458,0.985825,0.986186,0.9865411,0.9868903,0.9872338,0.9875714,0.9879033,0.9882295,0.98855,0.9888649,0.9891742,0.989478,0.9897762,0.990069,0.9903564,0.9906384,0.9909151,0.9911864,0.9914525,0.9917134,0.9919692,0.9922198,0.9924653,0.9927058,0.9929413,0.9931718,0.9933975,0.9936183,0.9938342,0.9940454,0.9942519,0.9944537,0.9946509,0.9948434,0.9950315,0.995215,0.9953941,0.9955688,0.9957392,0.9959053,0.9960671,0.9962247,0.9963781,0.9965275,0.9966727,0.996814,0.9969513,0.9970848,0.9972143,0.9973401,0.9974621,0.9975804,0.997695,0.997806,0.9979135,0.9980175,0.9981181,0.9982153,0.9983091,0.9983996,0.9984869,0.9985711,0.9986521,0.9987301,0.998805,0.998877,0.9989461,0.9990123,0.9990757,0.9991364,0.9991945,0.9992499,0.9993027,0.9993531,0.9994009,0.9994464,0.9994896,0.9995305,0.9995691,0.9996056,0.9996401,0.9996724,0.9997028,0.9997313,0.9997579,0.9997827,0.9998058,0.9998271,0.9998469,0.9998651,0.9998818,0.9998971,0.999911,0.9999237,0.999935,0.9999452,0.9999543,0.9999623,0.9999693,0.9999754,0.9999806,0.9999851,0.9999888,0.9999918,0.9999942,0.9999961,0.9999976,0.9999986,0.9999993,0.9999997,0.9999999,1,1);
-      --cc-drop-ease:linear(0,0.0036981,0.0074112,0.0111391,0.0148815,0.0186381,0.0224087,0.0261929,0.0299906,0.0338015,0.0376253,0.0414618,0.0453106,0.0491715,0.0530444,0.0569288,0.0608246,0.0647316,0.0686494,0.0725777,0.0765165,0.0804653,0.084424,0.0883923,0.09237,0.0963568,0.1003524,0.1043567,0.1083694,0.1123902,0.1164189,0.1204553,0.1244992,0.1285502,0.1326082,0.1366729,0.1407442,0.1448216,0.1489052,0.1529945,0.1570894,0.1611896,0.165295,0.1694053,0.1735202,0.1776396,0.1817632,0.1858909,0.1900223,0.1941573,0.1982956,0.2024371,0.2065815,0.2107287,0.2148783,0.2190302,0.2231842,0.2273401,0.2314976,0.2356565,0.2398167,0.243978,0.2481401,0.2523028,0.256466,0.2606294,0.2647928,0.2689561,0.273119,0.2772813,0.2814429,0.2856036,0.2897631,0.2939213,0.2980779,0.3022329,0.3063859,0.3105369,0.3146856,0.3188319,0.3229755,0.3271163,0.3312541,0.3353887,0.33952,0.3436477,0.3477717,0.3518919,0.3560079,0.3601197,0.3642271,0.36833,0.372428,0.3765212,0.3806093,0.3846921,0.3887695,0.3928413,0.3969073,0.4009675,0.4050216,0.4090694,0.4131109,0.4171458,0.421174,0.4251953,0.4292096,0.4332168,0.4372166,0.441209,0.4451937,0.4491707,0.4531398,0.4571007,0.4610535,0.4649979,0.4689339,0.4728611,0.4767797,0.4806892,0.4845898,0.4884811,0.4923631,0.4962356,0.5000985,0.5039517,0.507795,0.5116283,0.5154515,0.5192644,0.523067,0.526859,0.5306404,0.534411,0.5381707,0.5419195,0.5456571,0.5493834,0.5530984,0.5568019,0.5604938,0.564174,0.5678424,0.5714988,0.5751432,0.5787754,0.5823953,0.5860028,0.5895979,0.5931803,0.5967501,0.600307,0.603851,0.607382,0.6108999,0.6144046,0.617896,0.621374,0.6248385,0.6282893,0.6317265,0.6351499,0.6385594,0.6419549,0.6453364,0.6487037,0.6520568,0.6553956,0.65872,0.6620299,0.6653252,0.6686059,0.6718718,0.6751229,0.6783591,0.6815803,0.6847865,0.6879776,0.6911535,0.6943141,0.6974594,0.7005893,0.7037036,0.7068025,0.7098857,0.7129532,0.716005,0.719041,0.7220611,0.7250653,0.7280535,0.7310256,0.7339816,0.7369215,0.7398451,0.7427525,0.7456435,0.7485181,0.7513763,0.754218,0.7570431,0.7598517,0.7626436,0.7654189,0.7681774,0.7709192,0.7736441,0.7763522,0.7790434,0.7817177,0.784375,0.7870153,0.7896386,0.7922447,0.7948338,0.7974057,0.7999605,0.802498,0.8050183,0.8075214,0.8100071,0.8124756,0.8149267,0.8173604,0.8197768,0.8221757,0.8245573,0.8269213,0.8292679,0.8315971,0.8339087,0.8362028,0.8384794,0.8407385,0.84298,0.8452039,0.8474103,0.8495991,0.8517703,0.8539239,0.85606,0.8581784,0.8602793,0.8623625,0.8644281,0.8664762,0.8685066,0.8705195,0.8725147,0.8744924,0.8764525,0.878395,0.88032,0.8822274,0.8841173,0.8859896,0.8878445,0.8896818,0.8915017,0.893304,0.895089,0.8968565,0.8986066,0.9003393,0.9020546,0.9037526,0.9054333,0.9070966,0.9087428,0.9103716,0.9119833,0.9135778,0.9151551,0.9167153,0.9182584,0.9197845,0.9212936,0.9227857,0.9242608,0.9257191,0.9271605,0.9285851,0.9299929,0.9313839,0.9327583,0.9341161,0.9354572,0.9367818,0.9380899,0.9393816,0.9406568,0.9419158,0.9431584,0.9443848,0.945595,0.9467891,0.9479671,0.9491291,0.9502752,0.9514054,0.9525198,0.9536184,0.9547013,0.9557686,0.9568204,0.9578566,0.9588774,0.9598829,0.9608731,0.9618481,0.9628079,0.9637527,0.9646825,0.9655974,0.9664975,0.9673828,0.9682535,0.9691095,0.9699511,0.9707782,0.9715911,0.9723896,0.973174,0.9739443,0.9747007,0.9754431,0.9761718,0.9768867,0.977588,0.9782758,0.9789502,0.9796112,0.980259,0.9808937,0.9815154,0.9821241,0.98272,0.9833032,0.9838737,0.9844318,0.9849775,0.9855108,0.986032,0.9865411,0.9870382,0.9875235,0.9879971,0.988459,0.9889094,0.9893485,0.9897762,0.9901929,0.9905985,0.9909931,0.991377,0.9917503,0.992113,0.9924653,0.9928073,0.9931392,0.9934611,0.993773,0.9940752,0.9943678,0.9946509,0.9949246,0.9951891,0.9954445,0.995691,0.9959286,0.9961576,0.9963781,0.9965902,0.9967941,0.9969899,0.9971777,0.9973577,0.9975301,0.997695,0.9978525,0.9980029,0.9981462,0.9982826,0.9984123,0.9985354,0.9986521,0.9987625,0.9988669,0.9989653,0.9990579,0.9991449,0.9992264,0.9993027,0.9993739,0.9994401,0.9995015,0.9995583,0.9996107,0.9996588,0.9997028,0.9997429,0.9997793,0.999812,0.9998414,0.9998676,0.9998908,0.999911,0.9999287,0.9999438,0.9999567,0.9999674,0.9999762,0.9999833,0.9999888,0.9999929,0.9999959,0.9999979,0.9999991,0.9999997,1,1);
-      --cc-leave-ease:linear(0,0.0000131,0.0000525,0.0001179,0.0002093,0.0003266,0.0004697,0.0006385,0.0008329,0.0010528,0.0012981,0.0015686,0.0018644,0.0021852,0.002531,0.0029017,0.0032972,0.0037173,0.004162,0.0046312,0.0051248,0.0056427,0.0061847,0.0067508,0.0073409,0.0079549,0.0085926,0.009254,0.0099389,0.0106474,0.0113792,0.0121342,0.0129124,0.0137137,0.0145379,0.015385,0.0162549,0.0171474,0.0180625,0.019,0.0199599,0.020942,0.0219463,0.0229726,0.0240209,0.025091,0.0261829,0.0272964,0.0284315,0.029588,0.0307659,0.031965,0.0331852,0.0344265,0.0356887,0.0369717,0.0382755,0.0395999,0.0409449,0.0423102,0.0436959,0.0451019,0.046528,0.0479741,0.0494401,0.0509259,0.0524315,0.0539567,0.0555014,0.0570655,0.058649,0.0602517,0.0618735,0.0635143,0.065174,0.0668525,0.0685498,0.0702656,0.072,0.0737528,0.0755239,0.0773132,0.0791206,0.080946,0.0827893,0.0846504,0.0865292,0.0884256,0.0903395,0.0922708,0.0942194,0.0961852,0.0981681,0.100168,0.1021847,0.1042183,0.1062685,0.1083354,0.1104187,0.1125184,0.1146344,0.1167666,0.1189149,0.1210791,0.1232593,0.1254552,0.1276668,0.1298939,0.1321365,0.1343946,0.1366678,0.1389563,0.1412598,0.1435783,0.1459117,0.1482598,0.1506226,0.153,0.1553918,0.157798,0.1602185,0.1626531,0.1651018,0.1675644,0.1700409,0.1725311,0.175035,0.1775525,0.1800834,0.1826277,0.1851852,0.1877558,0.1903396,0.1929362,0.1955457,0.198168,0.2008028,0.2034503,0.2061102,0.2087824,0.2114668,0.2141634,0.216872,0.2195926,0.222325,0.2250691,0.2278249,0.2305922,0.2333709,0.2361609,0.2389622,0.2417746,0.2445981,0.2474324,0.2502776,0.2531335,0.256,0.258877,0.2617645,0.2646623,0.2675703,0.2704884,0.2734165,0.2763545,0.2793023,0.2822599,0.2852271,0.2882037,0.2911898,0.2941852,0.2971898,0.3002035,0.3032262,0.3062577,0.3092981,0.3123472,0.3154049,0.3184711,0.3215457,0.3246286,0.3277196,0.3308188,0.3339259,0.337041,0.3401638,0.3432943,0.3464324,0.349578,0.352731,0.3558912,0.3590586,0.3622332,0.3654147,0.368603,0.3717982,0.375,0.3782084,0.3814233,0.3846445,0.387872,0.3911057,0.3943455,0.3975912,0.4008428,0.4041001,0.4073632,0.4106317,0.4139058,0.4171852,0.4204698,0.4237597,0.4270546,0.4303544,0.4336591,0.4369685,0.4402826,0.4436013,0.4469244,0.4502518,0.4535835,0.4569194,0.4602593,0.4636031,0.4669508,0.4703022,0.4736573,0.4770159,0.4803779,0.4837433,0.4871119,0.4904837,0.4938584,0.4972362,0.5006167,0.504,0.5073859,0.5107744,0.5141652,0.5175584,0.5209538,0.5243514,0.527751,0.5311524,0.5345558,0.5379608,0.5413674,0.5447756,0.5481852,0.5515961,0.5550082,0.5584214,0.5618357,0.5652508,0.5686668,0.5720834,0.5755007,0.5789185,0.5823366,0.5857551,0.5891738,0.5925926,0.5960114,0.5994301,0.6028485,0.6062667,0.6096845,0.6131018,0.6165184,0.6199344,0.6233495,0.6267638,0.630177,0.6335891,0.637,0.6404096,0.6438177,0.6472244,0.6506294,0.6540327,0.6574342,0.6608338,0.6642313,0.6676268,0.67102,0.6744108,0.6777993,0.6811852,0.6845685,0.687949,0.6913267,0.6947015,0.6980733,0.7014419,0.7048073,0.7081693,0.7115279,0.714883,0.7182344,0.7215821,0.7249259,0.7282658,0.7316017,0.7349334,0.7382608,0.7415839,0.7449026,0.7482167,0.7515261,0.7548308,0.7581306,0.7614255,0.7647153,0.768,0.7712794,0.7745534,0.777822,0.781085,0.7843424,0.787594,0.7908397,0.7940795,0.7973132,0.8005407,0.8037619,0.8069768,0.8101852,0.813387,0.8165822,0.8197705,0.822952,0.8261265,0.829294,0.8324542,0.8356072,0.8387528,0.8418909,0.8450214,0.8481442,0.8512593,0.8543664,0.8574656,0.8605566,0.8636395,0.8667141,0.8697803,0.872838,0.8758871,0.8789274,0.881959,0.8849817,0.8879954,0.891,0.8939954,0.8969815,0.8999581,0.9029253,0.9058828,0.9088307,0.9117687,0.9146968,0.9176149,0.9205229,0.9234207,0.9263081,0.9291852,0.9320517,0.9349076,0.9377528,0.9405871,0.9434106,0.946223,0.9490242,0.9518143,0.954593,0.9573603,0.9601161,0.9628602,0.9655926,0.9683132,0.9710218,0.9737184,0.9764028,0.979075,0.9817349,0.9843823,0.9870172,0.9896395,0.992249,0.9948456,0.9974293,1);
-    }
+  :root {
+    --cc-sheet-ease:cubic-bezier(.22,.74,.22,1);
+    --cc-leave-ease:cubic-bezier(.4,0,.8,.5);
   }
-  @keyframes cc15-shade { from { opacity:0 } to { opacity:1 } }
-  @keyframes cc15-unshade { from { opacity:1 } to { opacity:0 } }
-  @keyframes cc15-row { from { opacity:0; translate:0 -13px } to { opacity:1; translate:0 0 } }
-  @keyframes cc15-sheet { from { opacity:0; translate:var(--cc-from,32px) -12px } to { opacity:1; translate:0 0 } }
-  html body .ccu-menu[open]::backdrop { animation:cc15-shade .4375s var(--cc-drop-ease) }
-  html body .ccu-menu[data-leaving]::backdrop { animation:cc15-unshade .40625s var(--cc-leave-ease) both }
+  @keyframes cc15-shade { from { opacity:0 } }
+  @keyframes cc15-row { from { opacity:.7; translate:0 -6px } }
+  @keyframes cc15-lift { from { opacity:.7; translate:0 6px } }
+  @keyframes cc15-sheet { from { opacity:.4; translate:var(--cc-from,-14px) -5px } }
+  @keyframes cc15-rise { from { opacity:0; translate:0 100% } }
+  html body .ccu-menu[open]::backdrop {
+    opacity:1; transition:opacity 220ms ease-out;
+  }
+  html body .ccu-menu[data-leaving]::backdrop { opacity:0 }
   html body .ccu-menu[data-leaving] { pointer-events:none }
-  @keyframes cc15-rise {
-    from { opacity:0; translate:0 100%; clip-path:inset(0 0 100% 0 round 12px) }
-    to { opacity:1; translate:0 0; clip-path:inset(0 round 12px) }
+  @starting-style {
+    html body .ccu-menu[open]::backdrop { opacity:0 }
   }
-  @keyframes cc15-lift { from { opacity:0; translate:0 13px } to { opacity:1; translate:0 0 } }
-  html body :is(.cc-mobile-more,#page-more:popover-open) {
-    animation:cc15-rise .625s var(--cc-sheet-ease) backwards;
+
+  /* The home dock and native popover both rise from the bottom. */
+  html body :is(.cc-mobile-more:not([hidden]),#page-more:popover-open) {
+    animation:cc15-rise 300ms var(--cc-sheet-ease) backwards;
   }
-  html body :is(.cc-mobile-more,#page-more:popover-open)[data-cc-exit] {
-    pointer-events:none;
-    animation:cc15-rise .40625s var(--cc-leave-ease) reverse both;
-  }
-  html body :is(.cc-mobile-more,#page-more:popover-open)[data-cc-exit]>a { animation:none }
+  html body #catalog-updates:popover-open { animation:cc15-sheet 300ms var(--cc-sheet-ease) backwards }
+  html body #catalog-updates:dir(rtl) { --cc-from:14px }
   @supports (transition-behavior:allow-discrete) {
-    /* Keep the native popover in the top layer only through its descent. */
-    @media screen and (min-width:601px), screen and (width > 600px) {
-      html body #page-more {
-        opacity:0; translate:0 100%; clip-path:inset(0 0 100% 0 round 12px);
-        background:var(--paper); color:var(--green); border:0; border-radius:14px; padding:8px;
-        transition-property:opacity,translate,clip-path,display,overlay;
-        transition-duration:.40625s;
-        transition-timing-function:var(--cc-leave-ease);
-        transition-behavior:allow-discrete;
-      }
+    html body :is(.cc-mobile-more,#page-more,#catalog-updates) {
+      opacity:0; translate:0 100%; pointer-events:none;
+      transition-property:opacity,translate,display,overlay;
+      transition-duration:220ms;
+      transition-timing-function:var(--cc-leave-ease);
+      transition-behavior:allow-discrete;
+    }
+    html body #catalog-updates { translate:var(--cc-from,-14px) -5px }
+    html body :is(.cc-mobile-more:not([hidden]),#page-more:popover-open,#catalog-updates:popover-open) {
+      opacity:1; translate:0 0; pointer-events:auto;
+      animation:none; transition-duration:300ms; transition-timing-function:var(--cc-sheet-ease);
+    }
+    @starting-style {
+      html body :is(.cc-mobile-more:not([hidden]),#page-more:popover-open) { opacity:0; translate:0 100% }
+      html body #catalog-updates:popover-open { opacity:0; translate:var(--cc-from,-14px) -5px }
+    }
+    @media screen and (width > 600px) {
+      html body #page-more { background:var(--paper); color:var(--green); border:0; border-radius:14px; padding:8px }
       html body #page-more a { min-block-size:42px }
-      html body #page-more:popover-open {
-        opacity:1; translate:0 0; clip-path:inset(0 round 12px);
-        animation:none; transition-duration:.625s; transition-timing-function:var(--cc-sheet-ease);
-      }
-      @starting-style {
-        html body #page-more:popover-open {
-          opacity:0; translate:0 100%; clip-path:inset(0 0 100% 0 round 12px);
-        }
-      }
     }
   }
-  html body :is(.ccu-menu[open] .ccu-groups>:is(details,a.ccu-language),.cc-mobile-more>a,#page-more:popover-open>a) {
-    animation:cc15-row .4375s var(--cc-drop-ease) calc(100ms + 40ms * var(--cc-row,0)) backwards;
+  html body :is(.ccu-menu[open] .ccu-groups>:is(details,a.ccu-language),.cc-mobile-more:not([hidden])>a,#page-more:popover-open>a,#catalog-updates:popover-open nav>a) {
+    animation:cc15-row 160ms var(--cc-sheet-ease) calc(20ms + 16ms * var(--cc-row,0)) backwards;
   }
-  html body :is(.cc-mobile-more>a,#page-more:popover-open>a) { animation-name:cc15-lift }
-  html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(2) { --cc-row:1 }
-  html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(3) { --cc-row:2 }
-  html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(4) { --cc-row:3 }
+  html body :is(.cc-mobile-more:not([hidden])>a,#page-more:popover-open>a) { animation-name:cc15-lift }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more,#catalog-updates nav)>:nth-child(2) { --cc-row:1 }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more,#catalog-updates nav)>:nth-child(3) { --cc-row:2 }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more,#catalog-updates nav)>:nth-child(4) { --cc-row:3 }
   html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(5) { --cc-row:4 }
   html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(6) { --cc-row:5 }
   html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(7) { --cc-row:6 }
-  html body .ccu-menu[open] .ccu-bottom { animation:cc15-row .4375s var(--cc-drop-ease) .3s backwards }
-  html body :is(.cc-filters.is-mobile-open,.cc-compare-panel,.cc-compare-bar,
-    .product-modal,.admin-deletion-dialog,.account-choice-followup,.ccu-hint,#catalog-updates:popover-open) {
-    --cc-from:-38px;
-    animation:cc15-sheet .625s var(--cc-sheet-ease) backwards;
+  html body .ccu-menu[open] .ccu-bottom { animation:cc15-row 160ms var(--cc-sheet-ease) 130ms backwards }
+
+  @media screen and (max-width:600px) {
+    html body .cc-home .cc-filters:dir(rtl) { --cc-from:14px }
+    html body .cc-home .cc-filters.is-mobile-open { animation:cc15-sheet 270ms var(--cc-sheet-ease) backwards }
+    @supports (transition-behavior:allow-discrete) {
+      html body .cc-home .cc-filters {
+        opacity:0; translate:var(--cc-from,-14px) -5px; pointer-events:none; interactivity:inert;
+        transition:opacity 250ms ease-out,translate 250ms var(--cc-leave-ease),display 250ms allow-discrete;
+      }
+      html body .cc-home .cc-filters.is-mobile-open {
+        opacity:1; translate:0 0; pointer-events:auto; interactivity:auto;
+        animation:none; transition-duration:270ms; transition-timing-function:var(--cc-sheet-ease);
+      }
+      @starting-style {
+        html body .cc-home .cc-filters.is-mobile-open { opacity:0; translate:var(--cc-from,-14px) -5px }
+      }
+    }
   }
-  html body :is(.cc-filters.is-mobile-open,.cc-compare-panel,.cc-compare-bar,
-    .product-modal,.admin-deletion-dialog,.account-choice-followup,.ccu-hint,#catalog-updates:popover-open):dir(rtl) { --cc-from:38px }
-  html body .modal-backdrop { animation:cc15-shade .4375s ease-out }
+  html body :is(.cc-compare-panel,.product-modal,.admin-deletion-dialog,.account-choice-followup,.ccu-hint) {
+    animation:cc15-sheet 270ms var(--cc-sheet-ease) backwards;
+  }
+  html body :is(.cc-compare-panel,.product-modal,.admin-deletion-dialog,.account-choice-followup,.ccu-hint):dir(rtl) { --cc-from:14px }
+  html body :is(.modal-backdrop,.cc-compare-bar) { animation:cc15-shade 180ms ease-out }
   html body :is(.ccu-groups,.cc-visit-faq,.admin-review-details,.customer-account-details,.merchant-products-page) details[open]>:not(summary),
   html body details:is(.admin-review-details,.customer-account-details)[open]>:not(summary) {
-    animation:cc15-row .4375s var(--cc-drop-ease) backwards;
+    animation:cc15-row 180ms var(--cc-sheet-ease) backwards;
   }
   @supports (interpolate-size:allow-keywords) and (transition-behavior:allow-discrete) {
     html body :is(.ccu-groups,.cc-visit-faq) details::details-content {
       interpolate-size:allow-keywords; block-size:0; overflow:clip;
-      transition:block-size .4375s var(--cc-drop-ease),content-visibility .4375s allow-discrete;
+      transition:block-size 240ms var(--cc-sheet-ease),content-visibility 240ms allow-discrete;
     }
     html body :is(.ccu-groups,.cc-visit-faq) details[open]::details-content { block-size:auto }
+  }
+
+  /* Keep the source card and all controls available throughout the entrance. */
+  @keyframes cc-card-enter { from { opacity:.88; translate:0 6px } }
+  :is(.cc-grid:not(.cc-loading-cards)>.cc-card,.cc-products-grid>.cc-product-card,.simple-product-grid>.simple-product) {
+    animation:cc-card-enter 210ms var(--cc-sheet-ease) backwards;
+  }
+  @supports (animation-timeline:view()) and (animation-range:entry 0% entry 24%) {
+    :is(.cc-grid:not(.cc-loading-cards)>.cc-card,.cc-products-grid>.cc-product-card,.simple-product-grid>.simple-product) {
+      animation-duration:auto; animation-timeline:view(); animation-range:entry 0% entry 24%;
+    }
+  }
+  html body :is(.cc-home button,.cc-home .cc-btn,.cc-whatsapp,.ccu-menu button,.ccu-trigger,.persistent-dock>button,.primary-btn,.outline-btn) {
+    transition:scale 150ms ease-out,transform 150ms ease-out;
+  }
+  html body :is(.cc-home button,.cc-home .cc-btn,.cc-whatsapp,.ccu-menu button,.ccu-trigger,.persistent-dock>button,.primary-btn,.outline-btn):active:not(:disabled,[aria-disabled="true"]) {
+    scale:.97; transition-duration:70ms;
+  }
+  :is(.onboarding-message.success,.admin-state.is-success,.cc-saved-controls .cc-saved-link,.cc-compare-btn.is-active svg) {
+    animation:cc15-lift 190ms var(--cc-sheet-ease);
+  }
+  :is(.onboarding-message.error,.admin-state.is-error,.cc-data-message.is-error,.cc-saved-controls [role="alert"],.cc-search-feedback:not(:empty),.cc-mobile-location-feedback,.cc-filters [role="status"]) {
+    animation:cc15-row 180ms var(--cc-sheet-ease);
+  }
+  @keyframes cc-search-busy { from { scale:0 1 } to { scale:1 1 } }
+  .cc-home .cc-submit-search[aria-busy="true"] { position:relative }
+  .cc-home .cc-submit-search[aria-busy="true"]::after {
+    content:""; position:absolute; inset:auto 12% 4px; height:2px; background:currentColor;
+    animation:cc-search-busy 700ms ease-in-out alternate infinite;
   }
 }
 

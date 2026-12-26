@@ -346,3 +346,5 @@ body:has(.persistent-brand) .brand-page:not(:has(.brand-signature-caption)) { vi
   font-weight: 800;
 }
 #page-more a[href$="/account"]:is(:hover, :active) { text-decoration: underline; }
+
+@media (scripting: none) { img[data-cc-waiting] { display: none !important; } }

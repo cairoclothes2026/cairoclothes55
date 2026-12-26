@@ -60,7 +60,7 @@ export function StoreDirectory({ locale, catalog, category, area: selectedArea, 
                   : (ar ? 'لا توجد محلات تعرض هذه الفئة حاليًا.' : 'No stores currently list this category.')}
         </p>}
         <div className="directory-grid cc-store-tiles">
-          {stores.map((store) => {
+          {stores.map((store, position) => {
             const area = areas.find((item) => item.id === store.areaId)?.[locale];
             const street = (ar ? store.addressAr : store.addressEn)?.trim() || store.addressAr?.trim() || store.addressEn?.trim();
             const address = [street, area && !street?.toLowerCase().includes(area.toLowerCase()) ? area : null]
@@ -68,7 +68,7 @@ export function StoreDirectory({ locale, catalog, category, area: selectedArea, 
             const description = ar ? store.descriptionAr : store.descriptionEn;
             return (
               <a key={store.id} href={`/${locale}/stores/${store.slug}`} className="directory-card">
-                <CatalogImage image={store.image} width={560} height={420} sizes="(max-width: 1280px) 31vw, 396px" alt="" />
+                <CatalogImage nearViewport={position >= 6} image={store.image} width={560} height={420} sizes="(max-width: 1280px) 31vw, 396px" alt="" />
                 <div>
                   <h2><bdi>{store[locale]}</bdi></h2>
                   {address && <p className="cc-directory-address">

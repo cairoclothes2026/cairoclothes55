@@ -36,9 +36,14 @@ export async function publicRead(
       },
     });
 
+    // Keep a separate cache key per filter. Only the revision source is shared.
+    const channel = scope.startsWith('paged:directory-v2:') ? 'directory'
+      : /^(product:|store:|catalog:areas$)/.test(scope) ? scope : null;
     return await readVersionedCatalog(scope, async () => {
-      const { data, error } = await supabase.rpc('catalog_cache_revision', {}, { get: true })
-        .abortSignal(AbortSignal.timeout(1800));
+      const revision = channel
+        ? supabase.rpc('cc_scope_revision', { p_scope: channel }, { get: true })
+        : supabase.rpc('catalog_cache_revision', {}, { get: true });
+      const { data, error } = await revision.abortSignal(AbortSignal.timeout(1800));
       return !error && typeof data === 'string' ? data : null;
     }, () => read(supabase), () => healthy, typeof caches === 'undefined' ? undefined : caches,
       process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') ?? '', job => {
