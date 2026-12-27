@@ -1,7 +1,7 @@
 'use client';
 
 import { authFailure } from '@/lib/auth-feedback';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Locale } from '@/lib/catalog';
 import { createSupabaseBrowserClient } from '@/lib/supabase';
 import { SOCIAL_AUTH_PROVIDERS, type AuthAccountType, type SocialAuthProvider } from '@/lib/auth-providers';
@@ -15,16 +15,21 @@ type Props = {
   redirectPath?: string;
   connectedProviders?: string[];
   legalConsentConfirmed?: boolean;
+  disabled?: boolean;
+  onPendingChange?: (pending: boolean) => void;
 };
 
-export function AuthProviderButtons({ locale, mode, accountType = 'customer', redirectPath, connectedProviders = [], legalConsentConfirmed = false }: Props) {
+export function AuthProviderButtons({ locale, mode, accountType = 'customer', redirectPath, connectedProviders = [], legalConsentConfirmed = false, disabled, onPendingChange }: Props) {
   const ar = locale === 'ar';
   const [busyProvider, setBusyProvider] = useState<SocialAuthProvider | null>(null);
   const [error, setError] = useState('');
+  const opening = useRef(false);
 
   async function start(provider: SocialAuthProvider) {
     const providerConfig = SOCIAL_AUTH_PROVIDERS.find((item) => item.id === provider);
-    if (!providerConfig || (mode === 'register' && !legalConsentConfirmed)) return;
+    if (opening.current || disabled || !providerConfig || (mode === 'register' && !legalConsentConfirmed)) return;
+    opening.current = true;
+    onPendingChange?.(true);
     setBusyProvider(provider);
     setError('');
     let intentId: string | undefined;
@@ -50,6 +55,8 @@ export function AuthProviderButtons({ locale, mode, accountType = 'customer', re
         : await supabase.auth.signInWithOAuth({ provider, options });
       if (authError) throw authError;
     } catch (reason) {
+      opening.current = false;
+      onPendingChange?.(false);
       clearRegistrationIntent(intentId);
       setBusyProvider(null);
       setError(authFailure(locale, reason, mode === 'link'
@@ -70,7 +77,7 @@ export function AuthProviderButtons({ locale, mode, accountType = 'customer', re
             <button
               key={provider.id}
               type="button"
-              disabled={Boolean(busyProvider) || connected || (mode === 'register' && !legalConsentConfirmed)}
+              disabled={disabled || Boolean(busyProvider) || connected || (mode === 'register' && !legalConsentConfirmed)}
               onClick={() => void start(provider.id)}
             >
               <b className={`social-mark ${provider.id}-mark`}>{provider.mark}</b>

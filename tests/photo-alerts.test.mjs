@@ -20,7 +20,7 @@ const hooks = registerHooks({
     return next(name === 'next/server' ? 'next/server.js' : name, context);
   },
 });
-const { GET } = await import('../app/api/admin/photo-alerts/route.ts');
+const { GET, POST } = await import('../app/api/admin/photo-alerts/route.ts');
 const { default: worker } = await import(wrapper);
 hooks.deregister();
 test.afterEach(() => { delete globalThis.alertTestDb; });
@@ -188,4 +188,46 @@ test('timing endpoint accepts only anonymous bounded durations and fixed labels'
     assert.equal((await send(input)).status,400);
   assert.equal((await send({})).status,204);
   assert.deepEqual(points,[{indexes:['INP'],blobs:['INP','mobile'],doubles:[176,0,0]}]);
+});
+
+test('a recheck requires an authenticated admin, trusted origin and exact current failure',async()=>{
+  let admin=false, recent=false;
+  const sent=[], failedAt=new Date().toISOString();
+  globalThis.alertTestDb={
+    auth:{getUser:async()=>({data:{user:{id:otherId}}})}, rpc:async()=>({data:admin}),
+  };
+  const run=(time=failedAt,origin='https://site.invalid')=>worker.fetch(new Request('https://site.invalid'+path,{
+    method:'POST',headers:{origin,[marker]:'recheck','content-type':'application/json'},
+    body:JSON.stringify({productId:id,failedAt:time}),
+  }),{handler:POST,PHOTO_JOBS:{send:body=>sent.push(body)},PHOTO_ALERTS:{
+    getWithMetadata:key=>{assert.equal(key,id);return {metadata:{failedAt}};},
+    get:()=>recent,put:(key,v,options)=>{assert.equal(options.expirationTtl,300);recent=true;},
+  }},{});
+  check(await run(),403);
+  admin=true;
+  check(await run(failedAt,'https://elsewhere.invalid'),403);
+  check(await run('bad'),400);
+  check(await run(new Date(Date.now()-60000).toISOString()),409);
+  assert.deepEqual(sent,[]);
+  check(await run(),202);
+  check(await run(),429);
+  assert.deepEqual(sent,[{id,gallery:true}]);
+});
+
+test('detached image cleanup failures are recorded separately and never replay deletes',async()=>{
+  const tasks=[], writes=[];
+  const res=await worker.fetch(request('/api/merchant/products','DELETE'),{
+    handler:()=>Response.json({deleted:true},{headers:{'x-cc-cleanup-failed':id}}),
+    PHOTO_ALERTS:{put:(...args)=>writes.push(args)},
+  },{waitUntil:t=>tasks.push(t)});
+  await Promise.all(tasks);
+  assert.deepEqual(await res.json(),{deleted:true});
+  assert.equal(res.headers.has('x-cc-cleanup-failed'),false);
+  assert.equal(writes[0][0],'cleanup:'+id);
+  assert.equal(writes[0][2].expirationTtl,604800);
+  const alert=await worker.fetch(request(),{
+    handler:()=>Response.json({},{headers:{[marker]:'allowed'}}),
+    PHOTO_ALERTS:{list:()=>({keys:[{name:writes[0][0],metadata:writes[0][2].metadata}]})},
+  });
+  assert.deepEqual((await alert.json()).alerts,[{productId:id,cleanup:true,...writes[0][2].metadata}]);
 });

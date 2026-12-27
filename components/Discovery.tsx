@@ -27,7 +27,7 @@ import { mapCoordinates } from '@/lib/map-location';
 import { getCurrentCoordinates } from '@/lib/browser-location';
 import { Brand, DemoNotice, GoIcon, Hero, JourneyStrip, SiteFooter, VisitSection } from '@/components/home/HomeSections';
 import { SearchExampleInput } from '@/components/home/SearchExampleInput';
-import { flyToComparison, pulseHeart } from '@/components/home/product-motion';
+import { flyToComparison, pulseComparisonCount, pulseHeart } from '@/components/home/product-motion';
 import './home/home.css';
 import './home/discovery-tools.css';
 
@@ -115,6 +115,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
 
   const [category, setCategory] = useState<Category | null>(null);
   const [priceText, setPriceText] = useState(String(MAX_PRICE));
+  const [budgetRejected, setBudgetRejected] = useState(false);
   const max = !showSearch || priceText === '' ? MAX_PRICE : Number(priceText);
   const [selectedAttributes, setAttributes] = useState(emptyAttributes);
   const attributes = showSearch ? selectedAttributes : emptyAttributes;
@@ -127,10 +128,17 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const [allSizesRequested, setAllSizesRequested] = useState(false);
   const [selectedIds, setCompare] = useState<string[]>([]);
   const compareSource = useRef<HTMLButtonElement | null>(null);
+  const compareCount = useRef<HTMLSpanElement>(null);
+  const compareToggle = useRef<HTMLButtonElement>(null);
+  const userToggled = useRef(false);
   useEffect(() => {
+    if (!userToggled.current) return;
+    userToggled.current = false;
     const source = compareSource.current;
     compareSource.current = null;
-    if (source) return flyToComparison(source);
+    const stopPulse = compareCount.current && pulseComparisonCount(compareCount.current);
+    const stopFlight = source && flyToComparison(source);
+    return () => { stopPulse?.(); stopFlight?.(); };
   }, [selectedIds]);
   const [selectionReady, setSelectionReady] = useState(false);
   const [comparisonNotice, setComparisonNotice] = useState('');
@@ -186,6 +194,13 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
     };
   }, [mobileMoreOpen]);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const filtersButton = useRef<HTMLButtonElement>(null);
+  const filtersPanel = useRef<HTMLFieldSetElement>(null);
+  function dismissFilters() {
+    setMobileFiltersOpen(false);
+    filtersButton.current?.focus({ preventScroll: true });
+    filtersButton.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }
   const hasAccountSession = Boolean(accountId);
   const accountPath = `/${locale}/account`;
   const favoritesPath = `/${locale}/favorites`;
@@ -425,13 +440,26 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
     return () => cancelAnimationFrame(frame);
   }, [loadingMore, productFilterKey, returnLimit]);
 
-  const resetFilters = () => { clearNearby(); setAttributes(emptyAttributes); setSize(''); setOrder('featured'); setAllSizesRequested(false); writeArea('all'); search.clear(); setCategory(null); setPriceText(String(MAX_PRICE)); setOnlyAvailable(false); };
+  const resetFilters = () => {
+    clearNearby();
+    setAttributes(emptyAttributes);
+    setSize('');
+    setOrder('featured');
+    setAllSizesRequested(false);
+    writeArea('all');
+    search.clear();
+    setCategory(null);
+    setPriceText(String(MAX_PRICE));
+    setBudgetRejected(false);
+    setOnlyAvailable(false);
+  };
   const toggleCategory = (id: Category) => setCategory((c) => (c === id ? null : id));
   function toggleSaved(id: string, isSaved: boolean) {
     if (saveToAccount) void accountFavorites.setSaved(id, !isSaved);
     else setGuestSaved((items) => isSaved ? items.filter((item) => item !== id) : [...items, id]);
   }
   const toggleCompare = (id: string) => {
+    userToggled.current = true;
     setComparisonNotice('');
     setCompare(ids => toggleId(ids, id));
     if (compare.includes(id) && compare.length <= 2) setCompareOpen(false);
@@ -465,7 +493,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   }
 
   return (
-    <main className="cc-home" dir={ar ? 'rtl' : 'ltr'} lang={locale}>
+    <main className="cc-home" dir={ar ? 'rtl' : 'ltr'} lang={locale} data-filtered={hasActiveFilters || undefined}>
       <a className="cc-skip" href="#discover">{t(locale, 'تخطَّ إلى الاكتشاف', 'Skip to discovery')}</a>
       <div className="cc-home-first-screen">
       <DemoNotice locale={locale} isDemo={isDemo} />
@@ -551,6 +579,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           <button key={id} type="button" aria-pressed={category === id} className={category === id ? 'is-active' : ''} onClick={() => { toggleCategory(id); document.getElementById('discover')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}>
             <span className="cc-category-panorama" data-section={id} aria-hidden="true" />
             <span>{CATEGORY_LABEL[id][locale]}</span>
+            {category === id && <Check className="cc-category-check" size={18} aria-hidden="true" />}
           </button>
         ))}
       </section>
@@ -559,12 +588,18 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       {showSearch && <form className="cc-mobile-search" role="search" onSubmit={(e) => { e.preventDefault(); void search.submit(); document.getElementById('discover')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}>
         <button type="submit" className="cc-submit-search" aria-busy={search.busy} disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
         {searchField('cc-q-mobile')}
-        <button type="button" aria-label={t(locale, 'التصفية', 'Filters')} disabled={!filtersReady} aria-expanded={mobileFiltersOpen} aria-controls="cc-filters" onClick={() => {
-          const open = !mobileFiltersOpen;
-          setMobileFiltersOpen(open);
-          if (open) requestAnimationFrame(() => document.getElementById('cc-filters')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' }));
+        <button ref={filtersButton} type="button" aria-label={mobileFiltersOpen ? t(locale, 'إغلاق التصفية', 'Close filters') : t(locale, 'التصفية', 'Filters')} disabled={!filtersReady} aria-expanded={mobileFiltersOpen} aria-controls="cc-filters" onClick={event => {
+          if (mobileFiltersOpen) { dismissFilters(); return; }
+          setMobileFiltersOpen(true);
+          const keyboard = event.detail === 0;
+          requestAnimationFrame(() => {
+            const panel = filtersPanel.current;
+            if (!panel?.classList.contains('is-mobile-open')) return;
+            if (keyboard) panel.focus({ preventScroll: true });
+            panel.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+          });
         }}>
-          <SlidersHorizontal size={19} aria-hidden="true" />
+          {mobileFiltersOpen ? <X size={19} aria-hidden="true" /> : <SlidersHorizontal size={19} aria-hidden="true" />}
         </button>
       </form>}
 
@@ -590,25 +625,31 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           <div className="cc-location-controls">
             {areaSelect('area-search', 'cc-area-search')}
           </div>
-          <fieldset disabled={!filtersReady} id="cc-filters" className={`cc-filters${mobileFiltersOpen ? ' is-mobile-open' : ''}`}>
+          <fieldset disabled={!filtersReady} id="cc-filters" className={`cc-filters${mobileFiltersOpen ? ' is-mobile-open' : ''}`}
+            ref={filtersPanel} tabIndex={-1} onKeyDown={e => {
+              if (e.key === 'Escape' && mobileFiltersOpen && filtersButton.current?.offsetWidth) dismissFilters();
+            }}>
             <legend><SlidersHorizontal size={15} aria-hidden="true" /> {t(locale, 'تصفية', 'Filters')}</legend>
             <div className="cc-price">
               <label htmlFor="cc-price-value">{t(locale, 'أقصى سعر (ج.م)', 'Max price (EGP)')}</label>
               <div className="cc-price-controls">
-                <input type="range" aria-label={t(locale, 'أقصى سعر بالجنيه', 'Maximum price in EGP')} min={0} max={MAX_PRICE} step={1} value={max} onChange={(e) => setPriceText(e.target.value)} />
+                <input type="range" aria-label={t(locale, 'أقصى سعر بالجنيه', 'Maximum price in EGP')} min={0} max={MAX_PRICE} step={1} value={max} onChange={(e) => { setPriceText(e.target.value); setBudgetRejected(false); }} />
                 <input id="cc-price-value" type="text" dir="ltr" inputMode="numeric" value={priceText === '' ? '' : nf.format(max)}
+                  aria-describedby={budgetRejected ? 'cc-budget-hint' : undefined}
                   onFocus={(e) => e.target.select()}
                   onChange={(e) => {
                     const field = e.currentTarget;
                     const edit = editBudget(field.value, field.selectionStart, (e.nativeEvent as InputEvent).inputType);
+                    setBudgetRejected(!edit);
                     if (!edit) return;
                     field.value = edit.display;
                     field.setSelectionRange(edit.caret, edit.caret);
                     setPriceText(edit.raw);
                   }}
-                  onBlur={() => { if (priceText === '') setPriceText(String(MAX_PRICE)); }} />
+                  onBlur={() => { setBudgetRejected(false); if (priceText === '') setPriceText(String(MAX_PRICE)); }} />
               </div>
             </div>
+            {budgetRejected && <p id="cc-budget-hint" role="status">{t(locale, 'اكتب مبلغًا صحيحًا مثل 1,250. لم نغيّر السعر المحدد.', 'Enter a whole amount such as 1,250. Your limit is unchanged.')}</p>}
             <div className="garment-fields">{attributeKeys.map(field => <GarmentSelect key={field} field={field} locale={locale} filter
               value={attributes[field]} onChange={value => setAttributes(current => ({ ...current, [field]: value }))} />)}</div>
             <div className="cc-filter-actions">
@@ -624,6 +665,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               </div>
             </div>
             {locationFeedback && <p role="status">{locationFeedback}</p>}
+            <button type="button" className="cc-filters-close" onClick={dismissFilters}>{t(locale, 'إغلاق التصفية', 'Close filters')}</button>
           </fieldset>
         </form>
         <div className="cc-search-feedback" role="status" aria-live="polite">
@@ -635,6 +677,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         <div className="cc-chips" role="group" aria-label={t(locale, 'الفئات', 'Categories')}>
           {CATEGORY_IDS.map((id) => (
             <button key={id} type="button" className={category === id ? 'is-active' : ''} aria-pressed={category === id} onClick={() => toggleCategory(id)}>
+              {category === id && <Check size={15} aria-hidden="true" />}
               {ar ? CATEGORY_LABEL[id].ar : CATEGORY_LABEL[id].en}
             </button>
           ))}
@@ -673,7 +716,9 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         </p>}
         {comparisonNotice && <p className="cc-data-message" role="status">{comparisonNotice}</p>}
         <p className="cc-count" role="status" aria-live="polite">
-          {!catalog ? null : loadingMore
+          {!catalog ? null : search.busy || (loadingMore && !visible.length)
+            ? t(locale, 'جارٍ البحث…', 'Searching…')
+            : loadingMore
             ? t(locale, 'جارٍ تحميل بقية النتائج…', 'Loading more results…')
             : hasMore && !results.data?.discovery ? t(locale, `تم تحميل ${nf.format(visible.length)} قطعة حتى الآن`, `${formatNumber(visible.length, locale)} pieces loaded so far`)
             : ar ? `${nf.format(total)} قطعة` : `${formatNumber(total, locale)} piece${total === 1 ? '' : 's'}`}
@@ -689,7 +734,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               <span role="alert">{t(locale, 'تعذر تحميل المفضلة.', 'Could not load your favourites.')}</span>
               <button className="cc-chip-clear" type="button" onClick={accountFavorites.retry}>{t(locale, 'إعادة المحاولة', 'Retry')}</button>
             </>}
-            {accountFavorites.writeError && <span role="alert">{t(locale, 'تعذر تحديث المفضلة. حاول مرة أخرى.', 'Could not update your favourites. Try again.')}</span>}
+            {accountFavorites.writeError && !visibleProducts.some(p => p.id === accountFavorites.failedId) && <span role="alert">{t(locale, 'تعذر تحديث المفضلة. حاول مرة أخرى.', 'Could not update your favourites. Try again.')}</span>}
           </div>
         )}
 
@@ -708,12 +753,13 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                     <ProductLink className="cc-product-image-link" href={`/${locale}/products/${p.id}`} aria-label={ar ? `تفاصيل ${name}` : `Details for ${name}`}><CatalogImage nearViewport={position >= 6} image={p.image} width={700} height={525} alt={name} /></ProductLink>
                     {(p.discountPercent ?? 0) > 0 && <span className="cc-discount-ribbon" data-high-discount={(p.discountPercent ?? 0) > 30 || undefined}>{ar ? `خصم ${nf.format(p.discountPercent!)}٪` : `${p.discountPercent}% OFF`}</span>}
                     {p.offer ? <span className="cc-badge cc-badge-offer" data-high-discount={isDemo && p.offer > 30 || undefined}><Tag size={12} aria-hidden="true" />{isDemo ? (ar ? `خصم ${nf.format(p.offer)}٪` : `${p.offer}% off`) : t(locale, 'عرض من المحل', 'Store offer')}</span> : null}
-                    <button type="button" className={`cc-heart ${isSaved ? 'is-saved' : ''}`} aria-pressed={isSaved} disabled={saveToAccount && (accountFavorites.loading || accountFavorites.loadError || accountFavorites.pendingIds.has(p.id))} onClick={(event) => {
+                    <button type="button" className={`cc-heart ${isSaved ? 'is-saved' : ''}`} aria-pressed={isSaved} aria-busy={accountFavorites.pendingIds.has(p.id)} disabled={saveToAccount && (accountFavorites.loading || accountFavorites.loadError || accountFavorites.pendingIds.has(p.id))} onClick={(event) => {
                       toggleSaved(p.id, isSaved);
                       if (!isSaved) pulseHeart(event.currentTarget);
                     }} aria-label={ar ? `${isSaved ? 'إزالة' : 'حفظ'} ${name} ${isSaved ? 'من المفضلة' : 'في المفضلة'}` : `${isSaved ? 'Remove' : 'Save'} ${name} ${isSaved ? 'from' : 'to'} favourites`}>
                       <Heart size={18} fill={isSaved ? 'currentColor' : 'none'} aria-hidden="true" />
                     </button>
+                    {accountFavorites.failedId === p.id && <span className="cc-heart-error" role="alert">{t(locale, 'تعذّر الحفظ. حاول مجددًا.', 'Update failed. Retry.')}</span>}
                   </div>
                   <div className="cc-card-body">
                     <p className="cc-card-cat">{ar ? CATEGORY_LABEL[p.category].ar : CATEGORY_LABEL[p.category].en}<span className="cc-phone-area" title={areaName(s.areaId)}><MapPin size={11} aria-hidden="true" /><span>{areaName(s.areaId)}</span></span></p>
@@ -868,7 +914,12 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       <SiteFooter locale={locale} isDemo={isDemo} />
 
       {compare.length > 0 && (
-        <aside className="cc-compare" aria-label={t(locale, 'مقارنة القطع', 'Compare pieces')}>
+        <aside className="cc-compare" aria-label={t(locale, 'مقارنة القطع', 'Compare pieces')} onKeyDown={event => {
+          if (compareOpen && event.key === 'Escape') {
+            setCompareOpen(false);
+            compareToggle.current?.focus({ preventScroll: true });
+          }
+        }}>
           {compareOpen && compare.length >= 2 && (
             <ComparisonPanel {...{ compare, productById, storeById, areaName, locale, isDemo }} categoryLabels={CATEGORY_LABEL} />
           )}
@@ -877,7 +928,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
             <p className="cc-compare-title">
               <CompareScale size={17} />
               <b>{t(locale, 'المقارنة', 'Compare')}</b>
-              <span className="cc-compare-count" aria-live="polite" aria-atomic="true">
+              <span ref={compareCount} className="cc-compare-count" aria-live="polite" aria-atomic="true">
                 {nf.format(compare.length)}{t(locale, ' من ', ' of ')}{nf.format(MAX_COMPARE)}
               </span>
             </p>
@@ -892,7 +943,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                 );
               })}
             </ul>
-            <button type="button" className="cc-btn cc-btn-primary cc-compare-go" disabled={compare.length < 2} aria-expanded={compareOpen} onClick={() => setCompareOpen((o) => !o)}>
+            <button ref={compareToggle} type="button" className="cc-btn cc-btn-primary cc-compare-go" disabled={compare.length < 2} aria-expanded={compareOpen} onClick={() => setCompareOpen((o) => !o)}>
               {compare.length < 2 ? t(locale, 'اختر قطعة أخرى', 'Pick one more') : compareOpen ? t(locale, 'إخفاء المقارنة', 'Hide comparison') : t(locale, 'اعرض المقارنة', 'Show comparison')}
             </button>
             <button type="button" className="cc-icon-btn" onClick={clearCompare} aria-label={t(locale, 'مسح المقارنة', 'Clear comparison')}><X size={18} aria-hidden="true" /></button>

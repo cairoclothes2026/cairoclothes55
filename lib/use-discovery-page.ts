@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CatalogData } from './catalog';
 import { sharePublicRead } from './catalog-pending';
 import { publicReader } from './catalog-client';
@@ -8,7 +8,7 @@ import { readDiscoveryPage, type DiscoveryFilters } from './catalog-reader';
 import { mapCoordinates } from './map-location';
 import { DEMO_STORE_IDS } from './demo-filter';
 
-type PageState = { key: string; refresh?: number; data: CatalogData | null; error?: boolean };
+type PageState = { data: CatalogData | null; error?: boolean };
 
 // Keep earlier pages for comparisons and the related-store shelf, deduplicating
 // records that moved between reads. A page never overwrites a different filter.
@@ -30,9 +30,12 @@ function appendPage(previous: CatalogData | null, page: CatalogData): CatalogDat
 export function useDiscoveryPage(
   initial: CatalogData | null, key: string, useInitial: boolean, limit: number, refresh?: number,
 ) {
-  const [loaded, setLoaded] = useState<PageState | null>(null);
+  // A → B → A may happen before B's debounce finishes. Never bring back a
+  // previous A result or a failed request just because its filters match.
+  const request = useMemo(() => ({ key, refresh }), [key, refresh]);
+  const [loaded, setLoaded] = useState<(PageState & { request: typeof request }) | null>(null);
   const enabled = initial?.source === 'database';
-  const state = loaded?.key === key && loaded.refresh === refresh ? loaded : null;
+  const state = loaded?.request === request ? loaded : null;
   const data = state?.data ?? (useInitial || !enabled ? initial : null);
   const error = Boolean(state?.error);
   const needsPage = enabled && !error && (!data || (Boolean(data.discovery?.after) && data.products.length < limit));
@@ -48,13 +51,13 @@ export function useDiscoveryPage(
         const after = data?.discovery?.after;
         const next = await sharePublicRead(`page:${JSON.stringify([key, after, refresh])}`, signal, shared =>
           readDiscoveryPage(publicReader(), filters, after, shared));
-        if (!signal.aborted) setLoaded({ key, refresh, data: appendPage(data, next) });
+        if (!signal.aborted) setLoaded({ request, data: appendPage(data, next) });
       } catch {
-        if (!signal.aborted) setLoaded({ key, refresh, data, error: true });
+        if (!signal.aborted) setLoaded({ request, data, error: true });
       }
     }, data ? 0 : 120);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [data, key, refresh, needsPage]);
+  }, [data, key, refresh, request, needsPage]);
 
   return { data, error, loading: needsPage, retry: () => setLoaded(current => current && { ...current, error: false }) };
 }
@@ -62,7 +65,7 @@ export function useDiscoveryPage(
 // A saved comparison may point well beyond the first page or current filter.
 export function useComparisonRecords(ids: string[]) {
   const key = ids.filter(id => /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id)).slice(0, 3).join(',');
-  const [state, setState] = useState<PageState | null>(null);
+  const [state, setState] = useState<(PageState & { key: string }) | null>(null);
   const [attempt, retry] = useState(0);
   useEffect(() => {
     if (!key) return;

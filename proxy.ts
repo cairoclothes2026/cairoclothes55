@@ -35,20 +35,9 @@ export function proxy(request: NextRequest) {
     return NextResponse.next({ headers: { ...privateHeaders, 'Referrer-Policy': 'no-referrer' } });
   }
 
-  if (!/^\/en(?:\/|$)/.test(destination.pathname) || !['GET', 'HEAD'].includes(request.method)) {
-    return NextResponse.next();
-  }
-
-  // The language switch and subsequent in-site links are same-origin navigations.
-  // Fall back to Referer only on browsers that omit Fetch Metadata.
-  const site = request.headers.get('sec-fetch-site');
-  const internal = site === 'same-origin' ||
-    (site === null && request.headers.get('referer')?.startsWith(destination.origin + '/'));
-  if (internal) return NextResponse.next({ headers: privateHeaders });
-
-  const path = destination.pathname.slice(3);
-  destination.pathname = path && path !== '/' ? '/ar' + path : '/';
-  return NextResponse.redirect(destination, { status: 307, headers: privateHeaders });
+  // An explicit English URL has the same meaning on a shared link and a reload.
+  if (/^\/en(?:\/|$)/.test(destination.pathname)) return NextResponse.next({ headers: privateHeaders });
+  return NextResponse.next();
 }
 
 export const config = {

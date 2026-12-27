@@ -1,5 +1,22 @@
 const reducedMotion = '(prefers-reduced-motion: reduce)';
 
+// Only animate changes made by a person, never restoration from sessionStorage.
+// Replacing a selection or changing the motion setting cancels this pulse.
+export function pulseComparisonCount(count: HTMLSpanElement) {
+  const reduce = window.matchMedia(reducedMotion);
+  if (reduce.matches || !count.animate) return;
+  const pulse = count.animate([
+    { transform: 'scale(1)' }, { transform: 'scale(1.09)', offset: .38 }, { transform: 'scale(1)' },
+  ], { duration: 200, easing: 'ease-out' });
+  const clear = () => {
+    reduce.removeEventListener('change', clear);
+    pulse.cancel();
+  };
+  reduce.addEventListener('change', clear);
+  pulse.onfinish = clear;
+  return clear;
+}
+
 export function pulseHeart(button: HTMLButtonElement) {
   if (window.matchMedia(reducedMotion).matches) return;
   const heart = button.querySelector('svg');

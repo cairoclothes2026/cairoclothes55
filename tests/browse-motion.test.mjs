@@ -174,3 +174,36 @@ test('heart and comparison motion skip restored state and respect reduced motion
   assert.match(home, /if \(!isSaved\) pulseHeart\(event\.currentTarget\)/);
   assert.match(home, /if \(!isCompared\) compareSource\.current = event\.currentTarget/);
 });
+
+test('comparison feedback is short, interruptible and stops when motion is disabled', async t => {
+  const { pulseComparisonCount } = await import('../components/home/product-motion.ts');
+  const setting = Object.assign(new EventTarget(), { matches: false });
+  globalThis.window = { matchMedia: () => setting };
+  t.after(() => { delete globalThis.window; });
+  let runs = 0, stops = 0;
+  const count = { animate(frames, options) {
+    assert.deepEqual(frames[0], frames.at(-1));
+    assert.ok(options.duration <= 250);
+    runs++;
+    return { cancel() { stops++; } };
+  }};
+  pulseComparisonCount(count)();
+  pulseComparisonCount(count);
+  setting.matches = true;
+  setting.dispatchEvent(new Event('change'));
+  assert.equal(stops, 2);
+  pulseComparisonCount(count);
+  assert.equal(runs, 2);
+});
+
+test('mobile filters can be closed by keyboard and selected categories have a visible check', () => {
+  const source = read('components/Discovery.tsx');
+  assert.match(source, /e\.key === 'Escape'.*dismissFilters\(\)/);
+  assert.match(source, /filtersButton\.current\?\.focus/);
+  assert.match(source, /className="cc-filters-close" onClick=\{dismissFilters\}/);
+  assert.equal(source.match(/category === id && <Check/g)?.length, 2);
+  assert.match(source, /aria-describedby=\{budgetRejected \? 'cc-budget-hint'/);
+  const css = read('components/home/home.css');
+  assert.match(css, /\.cc-home \.cc-grid \.cc-contact-row \.cc-whatsapp \{ min-height: 44px/);
+  assert.match(css, /\.cc-home \.cc-compare-btn,\s*\.cc-home \.cc-store-link \{ min-height: 44px/);
+});

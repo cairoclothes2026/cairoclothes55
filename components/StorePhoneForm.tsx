@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { reportFieldError, submitOnce } from '@/lib/form-submit';
 import { contactInputValue, sharedStoreContact, storeContactNumber } from '@/lib/whatsapp';
 import type { Locale } from '@/lib/catalog';
 
@@ -16,12 +17,13 @@ export function StorePhoneForm({ locale, store, onSave }: {
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
     if (saving) return;
     const value = phone.trim();
     const number = storeContactNumber(value);
     if (value && !number) {
-      setNotice({ kind: 'error', text: tx('أدخل رقم هاتف صحيحًا، مثل 01012345678.', 'Enter a valid phone number, for example 01012345678.') });
+      const text = tx('أدخل رقم هاتف صحيحًا، مثل 01012345678.', 'Enter a valid phone number, for example 01012345678.');
+      reportFieldError(event.currentTarget, '[type="tel"]', text);
+      setNotice({ kind: 'error', text });
       return;
     }
     setSaving(true);
@@ -47,7 +49,7 @@ export function StorePhoneForm({ locale, store, onSave }: {
   return (
     <section className="admin-panel merchant-location-panel">
       <div className="panel-heading"><div><h2>{label}</h2><p>{tx('اكتب الرقم المحلي بدءًا بالصفر. يُستخدم للاتصال بالمحل ومراسلته على واتساب. اتركه فارغًا لإزالته.', 'Enter the local number starting with 0. Shoppers can call or message this number on WhatsApp. Leave it empty to remove it.')}</p></div></div>
-      <form className="merchant-location-form" onSubmit={save}>
+      <form className="merchant-location-form" aria-busy={saving} onSubmit={event => submitOnce(event, save)}>
         <label htmlFor={`store-contact-${store.id}`}>{label}</label>
         <div className="store-contact-input" dir="ltr">
           {!/^(?:\+|00)/.test(phone.trim()) && <span aria-hidden="true">+2</span>}

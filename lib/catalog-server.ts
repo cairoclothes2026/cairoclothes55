@@ -1,11 +1,13 @@
 import { after } from 'next/server';
-import { readVersionedCatalog } from './catalog-cache';
+import { readVersionedCatalog, revisionCircuit } from './catalog-cache';
 import { cache } from 'react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { areas as demoAreas, products as demoProducts, stores as demoStores, type CatalogData } from '@/lib/catalog';
 import { logCatalogFailure, readAreaCatalog, readCatalog, readProduct, readStore } from './catalog-reader';
 
 const demoCatalog: CatalogData = { areas: demoAreas, stores: demoStores, products: demoProducts, source: 'demo' };
+const scopeProbe = revisionCircuit();
+const catalogProbe = revisionCircuit();
 
 /** Read the public RLS-protected catalog on the server so crawlers receive real page content in the first HTML response. */
 export async function publicRead(
@@ -39,13 +41,14 @@ export async function publicRead(
     // Keep a separate cache key per filter. Only the revision source is shared.
     const channel = scope.startsWith('paged:directory-v2:') ? 'directory'
       : /^(product:|store:|catalog:areas$)/.test(scope) ? scope : null;
-    return await readVersionedCatalog(scope, async () => {
+    const probe = channel ? scopeProbe : catalogProbe;
+    return await readVersionedCatalog(scope, () => probe(async () => {
       const revision = channel
         ? supabase.rpc('cc_scope_revision', { p_scope: channel }, { get: true })
         : supabase.rpc('catalog_cache_revision', {}, { get: true });
       const { data, error } = await revision.abortSignal(AbortSignal.timeout(1800));
       return !error && typeof data === 'string' ? data : null;
-    }, () => read(supabase), () => healthy, typeof caches === 'undefined' ? undefined : caches,
+    }), () => read(supabase), () => healthy, typeof caches === 'undefined' ? undefined : caches,
       process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') ?? '', job => {
         try { after(() => job); } catch { /* The already started job is best effort. */ }
       });

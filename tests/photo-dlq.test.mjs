@@ -75,3 +75,19 @@ test('private release probe uses current assets and a validated, published grid 
   assert.ok(!urls.includes('/must-never-fetch'));
   assert.ok(!JSON.stringify(points).includes(id));
 });
+
+test('recheck walks only gallery metadata and retries missing objects, not unpublished listings',async()=>{
+  const events=[], urls=[];
+  let missing=true;
+  const env={STOREFRONT:{fetch(req){
+    urls.push([req.method,req.url]);
+    if(req.method==='GET')return new Response('photo',{headers:{'content-type':'image/jpeg','x-cc-photo-count':'3'}});
+    return new Response(null,{status:404,headers:missing?{'x-cc-photo-state':'missing'}:{}});
+  }}};
+  const run=gallery=>worker.queue({messages:[{body:{id,gallery},attempts:1,
+    ack(){events.push('ack');},retry(){events.push('retry');}}]},env);
+  await run(false);await run(true);missing=false;await run(true);
+  assert.deepEqual(events,['ack','retry','ack']);
+  assert.deepEqual(urls.map(([method])=>method),['GET','GET','HEAD','GET','HEAD']);
+  assert.equal(urls[2][1],'https://cairoclothes.com/media/products/'+id+'?slot=1');
+});

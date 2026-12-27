@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { storeContactNumber } from '@/lib/whatsapp';
 import { parseMapLocation } from '@/lib/map-location';
 import { applicationIdPattern } from '@/lib/store-application-intent';
+import { notifyApplication } from '@/lib/store-notification';
 
 type StoreApplication = {
   request_id?: unknown;
@@ -138,6 +139,7 @@ export async function POST(request: NextRequest) {
         locationSaved = false;
       }
     }
+    if (!error && application.status === 'pending') notifyApplication(application.id, user);
     return NextResponse.json({ application, locationSaved }, { status: error ? 200 : 201 });
   } catch {
     return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });

@@ -167,11 +167,11 @@ async function removeDetachedImages(
       p_store_id: storeId, p_product_id: productId,
     });
     if (!error && Array.isArray(data)) {
-      if (!data.length) return;
+      if (!data.length) return true;
       const bucket = supabase.storage.from(productImageBucket);
       if (data.every(path => typeof path === 'string' && isOwnStoreImage(bucket.getPublicUrl(path).data.publicUrl, storeId))) {
         const removed = await bucket.remove(data);
-        if (!removed.error && removed.data?.length === data.length) return;
+        if (!removed.error && removed.data?.length === data.length) return true;
       }
     }
   } catch {
@@ -179,6 +179,7 @@ async function removeDetachedImages(
     // into an apparent failure or trigger a less restricted deletion.
   }
   console.warn('product_image_cleanup_incomplete', { productId });
+  return false;
 }
 
 // Multipart parsing buffers the body. Enforce the envelope limit even when
@@ -512,9 +513,14 @@ async function saveProduct(request: NextRequest, editing: boolean) {
         const claim = await access.supabase.rpc('request_failed_upload_cleanup', {
           p_store_id: access.store.id, p_path: uploadedPath,
         });
-        if (!claim.error && claim.data === true) await bucket.remove([uploadedPath]);
+        if (claim.error) console.warn('failed_upload_claim_unavailable');
+        if (!claim.error && claim.data === true) {
+          const removed = await bucket.remove([uploadedPath]);
+          if (removed.error || removed.data?.length !== 1) console.warn('failed_upload_cleanup_incomplete');
+        }
       } catch {
         // Preserve the original save failure; never try a broader deletion.
+        console.warn('failed_upload_cleanup_unavailable');
       }
     }
     if (creation && error) {
@@ -532,11 +538,12 @@ async function saveProduct(request: NextRequest, editing: boolean) {
     }
     if (!data) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
     if (concurrentReplay) return NextResponse.json({ product: data }, { headers: skipPhotoJob });
-    if (editing && Array.isArray(data.images) && previousImages.some(url => !data.images.includes(url))) {
-      await removeDetachedImages(access.supabase, access.store.id, data.id);
-    }
+    const cleanupFailed = editing && Array.isArray(data.images) && previousImages.some(url => !data.images.includes(url))
+      && !(await removeDetachedImages(access.supabase, access.store.id, data.id));
     refreshDiscovery();
-    return NextResponse.json({ product: data }, { status: editing ? 200 : 201, headers: unchangedPhoto ? skipPhotoJob : undefined });
+    return NextResponse.json({ product: data }, { status: editing ? 200 : 201, headers: {
+      ...(unchangedPhoto ? skipPhotoJob : {}), ...(cleanupFailed ? { 'x-cc-cleanup-failed': data.id } : {}),
+    } });
   } catch {
     return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
   }
@@ -580,9 +587,9 @@ export async function DELETE(request: NextRequest) {
         ? NextResponse.json({ error: 'product_changed' }, { status: 409 })
         : NextResponse.json({ error: 'product_not_found' }, { status: 404 });
     }
-    await removeDetachedImages(access.supabase, access.store.id, data.id);
+    const cleaned = await removeDetachedImages(access.supabase, access.store.id, data.id);
     refreshDiscovery();
-    return NextResponse.json({ deleted: true });
+    return NextResponse.json({ deleted: true }, { headers: cleaned ? {} : { 'x-cc-cleanup-failed': data.id } });
   } catch {
     return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
   }

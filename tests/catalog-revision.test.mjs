@@ -1,11 +1,30 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readVersionedCatalog } from '../lib/catalog-cache.ts';
+import { readVersionedCatalog, revisionCircuit } from '../lib/catalog-cache.ts';
 
 const origin = 'https://shop.example';
 const first = 'a'.repeat(32);
 const second = 'b'.repeat(32);
 const catalog = { source: 'database', products: [{ id: 'shirt', price: 820 }], stores: [], areas: [] };
+
+test('revision failures pause only the optional cache probe, then permit one recovery trial', async () => {
+  let now = 123, calls = 0;
+  const probe = revisionCircuit(() => now);
+  const fail = async () => { calls++; throw Error('offline'); };
+  for (let i=0;i<5;i++) assert.equal(await probe(fail),null);
+  assert.equal(calls,3);
+  const s = fixture();
+  await s.request();
+  s.data = { ...catalog, products: [{ id:'shirt',price:870,available:false }] };
+  s.revision = () => probe(fail);
+  assert.deepEqual(await s.request(),s.data);
+  assert.equal(calls,3);
+  now += 15000;
+  const trial = probe(async () => second);
+  assert.equal(await probe(fail),null);
+  assert.equal(await trial,second);
+  assert.equal(await probe(async () => first),first);
+});
 
 function fixture() {
   const entries = new Map();
@@ -87,6 +106,24 @@ test('a concurrent edit or a failed second revision check prevents a stale cache
     assert.equal(s.revisions, 2);
     assert.equal(s.writes, 0);
   }
+});
+
+test('simultaneous misses share a healthy public snapshot only for the exact same revision and filter',async()=>{
+  const s=fixture();
+  const [a,b]=await Promise.all([s.request(),s.request(),s.request('catalog:all')]);
+  assert.equal(s.reads,2);
+  assert.deepEqual(a,b);
+  assert.notEqual(a.products,b.products);
+  const failed=fixture();
+  failed.healthy=false;
+  await Promise.all([failed.request(),failed.request()]);
+  assert.equal(failed.reads,2);
+  assert.equal(failed.writes,0);
+  const broken=fixture();
+  let n=0;
+  broken.read=async()=>{ if(++n===1)throw Error('retry'); return catalog; };
+  const results=await Promise.allSettled([broken.request(),broken.request()]);
+  assert.deepEqual(results.map(r=>r.status),['rejected','fulfilled']);
 });
 
 test('cache outages do not fail database reads', async () => {

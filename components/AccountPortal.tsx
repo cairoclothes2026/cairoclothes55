@@ -1,5 +1,7 @@
 'use client';
 
+import { reportFieldError, submitOnce } from '@/lib/form-submit';
+
 import { AuthProviderButtons } from '@/components/AuthProviderButtons';
 import { authFailure, registrationEmailNotice } from '@/lib/auth-feedback';
 import { PageBrand } from '@/components/PageBrand';
@@ -27,6 +29,7 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [providerPending, setProviderPending] = useState(false);
   const [notice, setNotice] = useState<Notice>(callbackFailed ? {
     kind: 'error',
     text: ar ? 'تعذّر تأكيد رابط الدخول. ابدأ تسجيل الدخول من جديد.' : 'We could not confirm your link. Please sign in again.',
@@ -80,6 +83,7 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
   }, [accountType]);
 
   function chooseAccountType(type: AccountType | null) {
+    if (busy || providerPending) return;
     setAccountType(type);
     setLegalAccepted(false);
     setNotice(null);
@@ -98,8 +102,8 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
   }
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
+    if (busy || providerPending) return;
+    const form = event.currentTarget;
     setBusy(true);
     setNotice(null);
     try {
@@ -107,6 +111,9 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
       if (error) throw error;
       await continueByAccountType();
     } catch (error) {
+      if ((error as { code?: string })?.code === 'invalid_credentials') {
+        form.querySelector<HTMLInputElement>('#account-password-3')?.focus();
+      }
       setNotice({ kind: 'error', text: authFailure(locale, error, error instanceof Error && ['account_setup_required', 'legal_status_unavailable'].includes(error.message)
         ? tx('تعذر تحميل حسابك. حاول مرة أخرى.', 'Could not load your account. Please try again.')
         : tx('البريد الإلكتروني أو كلمة المرور غير صحيحة.', 'Email address or password is incorrect.')) });
@@ -116,23 +123,25 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
   }
 
   async function registerByEmail(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
+    if (busy || providerPending) return;
     if (!legalAccepted) {
       setNotice({ kind: 'error', text: tx('وافق على الشروط واطّلع على إشعار الخصوصية للمتابعة.', 'Agree to the terms and acknowledge the privacy notice to continue.') });
       return;
     }
     if (password.length < 8 || password !== confirmPassword) {
-      setNotice({ kind: 'error', text: password.length < 8
+      const text = password.length < 8
         ? tx('كلمة المرور يجب أن تكون 8 أحرف على الأقل.', 'Password must be at least 8 characters.')
-        : tx('كلمتا المرور غير متطابقتين.', 'Passwords do not match.') });
+        : tx('كلمتا المرور غير متطابقتين.', 'Passwords do not match.');
+      reportFieldError(event.currentTarget, password.length < 8 ? '#account-password-1' : '#account-password-2', text);
+      setNotice({ kind: 'error', text });
       return;
     }
     setBusy(true);
     setNotice(null);
-    const intentId = await saveRegistrationIntent({ accountType: 'customer', locale, email });
-    const next = registrationContinuationPath(locale, 'customer', intentId);
+    let intentId: string | undefined;
     try {
+      intentId = await saveRegistrationIntent({ accountType: 'customer', locale, email });
+      const next = registrationContinuationPath(locale, 'customer', intentId);
       const { data, error } = await createSupabaseBrowserClient().auth.signUp({
         email: email.trim(),
         password,
@@ -180,21 +189,21 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
           </ol>
           <p>{tx('سجّل بالبريد أو بحساب اجتماعي، ثم أضف بيانات محلك وأرسلها للمراجعة.', 'Register with email or a social account, then enter your store details and submit them for review.')}</p>
           <LegalConsentControl locale={locale} accountType="merchant" checked={legalAccepted} onChange={setLegalAccepted} />
-          <AuthProviderButtons locale={locale} mode="register" accountType="merchant" legalConsentConfirmed={legalAccepted} />
+          <AuthProviderButtons locale={locale} mode="register" accountType="merchant" legalConsentConfirmed={legalAccepted} onPendingChange={setProviderPending} />
           <div className="account-divider"><span>{tx('أو بالبريد الإلكتروني', 'OR WITH EMAIL')}</span></div>
           <form className="onboarding-form" action={`/${locale}/join-store`} method="get">
-            <button className="primary-btn" type="submit" disabled={!legalAccepted}>{tx('المتابعة بالبريد الإلكتروني', 'Continue with email')} ↗</button>
+            <button className="primary-btn" type="submit" disabled={!legalAccepted || providerPending}>{tx('المتابعة بالبريد الإلكتروني', 'Continue with email')} ↗</button>
           </form>
-          <button className="onboarding-text-button" type="button" onClick={() => chooseAccountType(null)}>{tx('العودة لاختيار نوع الحساب', 'Back to account type')}</button>
+          <button className="onboarding-text-button" type="button" disabled={providerPending} onClick={() => chooseAccountType(null)}>{tx('العودة لاختيار نوع الحساب', 'Back to account type')}</button>
         </div>}
         {(!registering || accountType === 'customer') && <>
-          {registering && <button type="button" className="onboarding-text-button account-back-button" onClick={() => chooseAccountType(null)}>{tx('تغيير نوع الحساب', 'Change account type')}</button>}
+          {registering && <button type="button" disabled={busy || providerPending} className="onboarding-text-button account-back-button" onClick={() => chooseAccountType(null)}>{tx('تغيير نوع الحساب', 'Change account type')}</button>}
           <p>{registering ? tx('تابع باستخدام Google أو Facebook، أو سجّل ببريدك الإلكتروني واختر كلمة مرور لحسابك.', 'Continue with Google or Facebook, or register with your email and choose a password.') : tx('سجّل دخولك بالطريقة المرتبطة بحسابك. سنحوّلك تلقائيًا إلى مساحة المحل أو صفحة اكتشاف الملابس.', 'Sign in using the method connected to your account. We will direct you to your store space or clothing discovery.')}</p>
           {registering && <LegalConsentControl locale={locale} accountType="customer" checked={legalAccepted} onChange={setLegalAccepted} />}
-          <AuthProviderButtons locale={locale} mode={registering ? 'register' : 'login'} accountType="customer" legalConsentConfirmed={legalAccepted} />
+          <AuthProviderButtons locale={locale} mode={registering ? 'register' : 'login'} accountType="customer" legalConsentConfirmed={legalAccepted} disabled={busy} onPendingChange={setProviderPending} />
           <div className="account-divider"><span>{tx('أو', 'OR')}</span></div>
-          {registering ? <form method="post" className="onboarding-form" onSubmit={registerByEmail}>
-            <label>{tx('الاسم الشخصي', 'Your name')}<input required name="name" autoComplete="name" maxLength={120} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
+          {registering ? <form method="post" className="onboarding-form" aria-busy={busy} onSubmit={event => submitOnce(event, registerByEmail)}>
+            <label>{tx('الاسم الشخصي', 'Your name')}<input required pattern=".*\S.*" name="name" autoComplete="name" maxLength={120} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
             <label>{tx('البريد الإلكتروني', 'Email address')}<input required name="email" type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
             <div className="onboarding-field">
               <label htmlFor="account-password-1">{tx('كلمة المرور (8 أحرف على الأقل)', 'Password (at least 8 characters)')}</label>
@@ -211,8 +220,8 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
               </span>
             </div>
             {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
-            <button className="primary-btn sign-in-submit" type="submit" disabled={busy || !legalAccepted}>{busy ? tx('جارٍ إنشاء الحساب…', 'Creating account…') : tx('إنشاء حساب متسوّق', 'Create shopper account')}</button>
-          </form> : <form method="post" className="onboarding-form" onSubmit={signIn}>
+            <button className="primary-btn sign-in-submit" type="submit" disabled={busy || providerPending || !legalAccepted}>{busy ? tx('جارٍ إنشاء الحساب…', 'Creating account…') : tx('إنشاء حساب متسوّق', 'Create shopper account')}</button>
+          </form> : <form method="post" className="onboarding-form" aria-busy={busy} onSubmit={event => submitOnce(event, signIn)}>
             <label>{tx('البريد الإلكتروني', 'Email address')}<input required name="email" type="email" autoComplete="username" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
             <div className="onboarding-field">
               <label htmlFor="account-password-3">{tx('كلمة المرور', 'Password')}</label>
@@ -223,7 +232,7 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
             </div>
             <a className="onboarding-text-button" href={`/${locale}/forgot-password`}>{tx('نسيت كلمة المرور؟', 'Forgot password?')}</a>
             {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
-            <button className="primary-btn sign-in-submit" type="submit" disabled={busy}>{busy ? tx('جارٍ تسجيل الدخول…', 'Signing in…') : tx('تسجيل الدخول', 'Sign in')}</button>
+            <button className="primary-btn sign-in-submit" type="submit" disabled={busy || providerPending}>{busy ? tx('جارٍ تسجيل الدخول…', 'Signing in…') : tx('تسجيل الدخول', 'Sign in')}</button>
           </form>}
           {!registering && <p className="account-register-prompt">{locale === 'ar' ? 'ليس لديك حساب؟' : <>New to <span className="cc-wordmark">CAIRO CLOTHES</span>?</>} <a href={`/${locale}/register`}>{tx('حساب جديد', 'Create account')}</a></p>}
         </>}

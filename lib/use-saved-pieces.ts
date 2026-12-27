@@ -29,7 +29,7 @@ export function useSavedPieces(profileId: string | null, idsOnly = false) {
   const [attempt, setAttempt] = useState(0);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [pending, setPending] = useState<Change[]>([]);
-  const [failedWrite, setFailedWrite] = useState<Owner | null>(null);
+  const [failedWrite, setFailedWrite] = useState<Change | null>(null);
   const [writes] = useState(createSaveQueue);
   // Include the request's identity so A → B → A cannot revive an older A snapshot.
   const owner = useMemo(() => ({ profileId, attempt, idsOnly }), [profileId, attempt, idsOnly]);
@@ -89,7 +89,7 @@ export function useSavedPieces(profileId: string | null, idsOnly = false) {
       await task;
       setSnapshot(value => value?.owner === owner ? { ...value, pieces: apply(value.pieces, change) } : value);
     } catch {
-      setFailedWrite(owner);
+      setFailedWrite(change);
     } finally {
       setPending(items => items.filter(item => item !== change));
     }
@@ -103,7 +103,8 @@ export function useSavedPieces(profileId: string | null, idsOnly = false) {
     pieces,
     loading: Boolean(profileId && !current),
     loadError: current?.failed ?? false,
-    writeError: failedWrite === owner,
+    writeError: failedWrite?.owner === owner,
+    failedId: failedWrite?.owner === owner ? failedWrite.productId : undefined,
     pendingIds: new Set(active.map(change => change.productId)),
     retry: () => setAttempt(value => value + 1),
     setSaved,

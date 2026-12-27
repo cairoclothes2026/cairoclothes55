@@ -394,6 +394,11 @@ try {
   const { exerciseScopes } = await import('./catalog-scopes.mjs');
   await exerciseScopes({ db, query, storeId });
   console.log('PASS catalog revision isolation');
+  if (process.argv.includes('--restore')) {
+    step = 'offline database and media restore';
+    const { restoreDrill } = await import('./restore-drill.mjs');
+    await restoreDrill({db,PGlite,pgcrypto,photoPrefix});
+  }
 } catch (error) {
   console.error(step, error.code, error.message, error.actual, error.expected);
   process.exitCode=1;

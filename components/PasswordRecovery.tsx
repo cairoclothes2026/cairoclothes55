@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { authFailure } from '@/lib/auth-feedback';
+import { reportFieldError, submitOnce } from '@/lib/form-submit';
 import { completeRecovery } from '@/lib/recovery-session';
 import { PageBrand } from './PageBrand';
 import type { Locale } from '@/lib/catalog';
@@ -22,7 +23,6 @@ export function PasswordRecovery({ locale, mode, formId }: {
   const [status, setStatus] = useState<'ready' | 'invalid' | 'logout_required' | 'done'>('ready');
   const [error, setError] = useState('');
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
     if (busy || status !== 'ready') return;
     const fields = new FormData(event.currentTarget);
     setError('');
@@ -38,7 +38,9 @@ export function PasswordRecovery({ locale, mode, formId }: {
       } else if (mode === 'reset') {
         const password = String(fields.get('password'));
         if (password !== fields.get('confirm')) {
-          setError(t('كلمتا المرور غير متطابقتين.', 'Passwords do not match.'));
+          const text = t('كلمتا المرور غير متطابقتين.', 'Passwords do not match.');
+          reportFieldError(event.currentTarget, '[name="confirm"]', text);
+          setError(text);
           return;
         }
         setStatus(await completeRecovery(auth, formId, password));
@@ -69,7 +71,7 @@ export function PasswordRecovery({ locale, mode, formId }: {
       : mode === 'limited' ? <p role="alert">{t('طلبات كثيرة. انتظر قليلًا ثم اطلب رابط استعادة جديدًا.', 'Too many requests. Wait a little before requesting another reset link.')} {newLink}</p>
       : status === 'logout_required' ? <p role="alert">{t('تم تغيير كلمة المرور، لكن تعذّر إنهاء الجلسة. سجّل الخروج من حسابك، خاصةً على جهاز مشترك.', 'Your password was changed, but sign-out failed. Sign out from your account, especially on a shared device.')} <a href={`/${locale}/account`}>{t('حسابي', 'My account')}</a></p>
       : status === 'done' ? <p role="status">{mode === 'request' ? t('إذا كان البريد مسجلًا، سيصلك رابط لإعادة تعيين كلمة المرور. افتحه في المتصفح الذي طلبت منه الرابط.', 'If the address is registered, a reset link will arrive by email. Open it in the browser where you requested it.') : t('تم تغيير كلمة المرور. يمكنك تسجيل الدخول الآن.', 'Password changed. You can now sign in.')}</p>
-      : <form method="post" className="onboarding-form" onSubmit={submit}>
+      : <form method="post" className="onboarding-form" aria-busy={busy} onSubmit={event => submitOnce(event, submit)}>
         {mode === 'request' ? <label>{t('البريد الإلكتروني','Email')}<input disabled={!ready} required maxLength={254} type="email" name="email" autoComplete="email" /></label>
         : <><p>{t('استخدم ٨ أحرف على الأقل.', 'Use at least 8 characters.')}</p><label>{t('كلمة المرور الجديدة','New password')}<input disabled={!ready} required minLength={8} type="password" name="password" autoComplete="new-password" /></label>
           <label>{t('تأكيد كلمة المرور','Confirm password')}<input disabled={!ready} required minLength={8} type="password" name="confirm" autoComplete="new-password" /></label></>}

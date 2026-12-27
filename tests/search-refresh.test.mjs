@@ -10,8 +10,9 @@ const fixture = 'data:text/javascript,' + encodeURIComponent(`
   export const createSupabaseBrowserClient = () => api;
   export const readSearchSettings = async () => ({ hide_guest_search: api.hidden });
   export const publicReader = () => api;
-  export const readDiscoveryPage = async (db, filters, after) => {
+  export const readDiscoveryPage = async (db, filters, after, signal) => {
     db.reads.push({ filters, after });
+    if (db.onRead) return db.onRead(filters, signal);
     return { products: [{ id: db.reads.length }], stores: [] };
   };
 `);
@@ -41,18 +42,20 @@ async function mount(t, owner) {
   const initial = { source: 'database', products: [], stores: [] };
   const current = {
     render: account => act(async () => root.render(createElement(Probe, { account }))),
+    filter: size => act(async () => root.render(createElement(Probe, { account: owner, size }))),
     submit: async term => {
       await act(() => current.search.setDraft(term));
       await act(() => current.search.submit());
     },
   };
-  function Probe({ account }) {
+  function Probe({ account, size }) {
     const search = useWeeklySearch(account, true);
     current.search = search;
-    current.page = useDiscoveryPage(initial, JSON.stringify({ query: search.term }), !search.term, 20, search.refresh);
+    current.page = useDiscoveryPage(initial, JSON.stringify({ query: search.term, size }), !search.term && !size, 20, search.refresh);
     return null;
   }
   api.reads = [];
+  api.onRead = null;
   api.hidden = false;
   api.requests = [];
   const ledger = new Set();
@@ -127,4 +130,37 @@ test('guest refresh rechecks visibility every time', async t => {
   assert.equal(view.search.message, 'login');
   assert.equal(view.search.term, '');
   assert.deepEqual(api.requests, []);
+});
+
+test('switching size twice during debounce does not resurrect prior results for that size', async t => {
+  const view = await mount(t, null);
+  await view.filter('L');
+  await act(() => new Promise(resolve => setTimeout(resolve, 170)));
+  assert.equal(view.page.data.products[0].id, 1);
+  await view.filter('S');
+  await view.filter('L');
+  assert.equal(view.page.loading, true);
+  assert.equal(view.page.data, null);
+  await act(() => new Promise(resolve => setTimeout(resolve, 170)));
+  assert.equal(view.page.data.products[0].id, 2);
+  assert.deepEqual(api.reads.map(r => r.filters.size), ['L', 'L']);
+});
+
+test('a slow response for an abandoned filter cannot replace the selected size', async t => {
+  const view = await mount(t, null);
+  const slow = Promise.withResolvers();
+  let slowSignal;
+  api.onRead = ({ size }, signal) => {
+    if (size === 'S') { slowSignal = signal; return slow.promise; }
+    return { products: [{ id: size }], stores: [] };
+  };
+  await view.filter('S');
+  await act(() => new Promise(resolve => setTimeout(resolve, 170)));
+  assert.equal(slowSignal.aborted, false);
+  await view.filter('XL');
+  assert.equal(slowSignal.aborted, true);
+  await act(() => new Promise(resolve => setTimeout(resolve, 170)));
+  assert.equal(view.page.data.products[0].id, 'XL');
+  await act(async () => { slow.resolve({ products: [{ id: 'S' }], stores: [] }); });
+  assert.equal(view.page.data.products[0].id, 'XL');
 });

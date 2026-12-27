@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { submitOnce } from '@/lib/form-submit';
 import { areas, type Locale } from '@/lib/catalog';
 
 type StoreAddresses = { area_id: string; address_ar: string; address_en: string };
@@ -15,7 +16,6 @@ export function StoreAddressForm({ locale, store, onSave }: {
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
     if (saving) return;
     const fields = new FormData(event.currentTarget);
     const addressAr = String(fields.get('address_ar') ?? '').trim();
@@ -58,7 +58,7 @@ export function StoreAddressForm({ locale, store, onSave }: {
           <p>{tx('عدّل العنوان المكتوب في صفحة المحل. اترك إحدى الخانتين فارغة للاحتفاظ بعنوانها الحالي.', 'Edit the address shown on the store page. Leave either field blank to keep its current address.')}</p>
         </div>
       </div>
-      <form className="merchant-location-form" key={JSON.stringify([store.area_id, store.address_ar, store.address_en])} onSubmit={save}>
+      <form className="merchant-location-form" aria-busy={saving} key={JSON.stringify([store.area_id, store.address_ar, store.address_en])} onSubmit={event => submitOnce(event, save)}>
         <label htmlFor="store-area">{tx('منطقة المحل', 'Store area')}</label>
         <select id="store-area" name="area_id" defaultValue={store.area_id} disabled={saving}>
           {areas.map(area => <option key={area.id} value={area.id}>{tx(area.ar, area.en)}</option>)}

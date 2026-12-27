@@ -23,13 +23,43 @@ function translate(locale: Locale, arabic: string, english: string) {
   return locale === 'ar' ? arabic : english;
 }
 
-type PhotoAlert = { productId: string; failedAt: string };
+type PhotoAlert = { productId: string; failedAt: string; cleanup?: boolean };
 
 function isPhotoAlert(value: unknown): value is PhotoAlert {
   if (!value || typeof value !== 'object') return false;
   const { productId, failedAt } = value as Partial<PhotoAlert>;
   return typeof productId === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(productId)
     && typeof failedAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(failedAt) && Number.isFinite(Date.parse(failedAt));
+}
+
+function RecheckPhotos({ productId, failedAt, locale }: PhotoAlert & { locale: Locale }) {
+  const [state, setState] = useState<'ready' | 'busy' | 'queued' | 'later' | 'changed' | 'error'>('ready');
+  const tx = (ar: string, en: string) => translate(locale, ar, en);
+  async function recheck() {
+    if (state !== 'ready' && state !== 'error') return;
+    setState('busy');
+    try {
+      const response = await fetch('/api/admin/photo-alerts', {
+        method: 'POST', mode: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, failedAt }), signal: AbortSignal.timeout(12000),
+      });
+      if (response.status === 202 && (await response.json()).queued === true) setState('queued');
+      else setState(response.status === 429 ? 'later' : response.status === 409 ? 'changed' : 'error');
+    } catch {
+      setState('error');
+    }
+  }
+  return <div>
+    <button type="button" className="button-secondary" onClick={recheck} disabled={state !== 'ready' && state !== 'error'}>
+      {state === 'busy' ? tx('جارٍ الإرسال…', 'Submitting…') : tx('إعادة فحص الصور', 'Recheck photos')}
+    </button>
+    <span role="status">
+      {state === 'queued' && tx(' أُرسل طلب الفحص. يظل سجل الفشل ظاهرًا لمدة ٧ أيام.', ' Check queued. Failure history remains for 7 days.')}
+      {state === 'later' && tx(' حدّث الصفحة بعد ٥ دقائق لإعادة الفحص.', ' Refresh after 5 minutes to check again.')}
+      {state === 'changed' && tx(' تغيّر السجل. حدّث الصفحة.', ' Alert changed. Refresh this page.')}
+      {state === 'error' && tx(' تعذّر تأكيد الإرسال. حاول مجددًا.', ' Could not confirm submission. Try again.')}
+    </span>
+  </div>;
 }
 
 function AdminPhotoAlerts({ locale }: { locale: Locale }) {
@@ -71,8 +101,10 @@ function AdminPhotoAlerts({ locale }: { locale: Locale }) {
       <summary><strong>{tx('تعذّرت معالجة صور منتجات', 'Product photo processing failed')} ({alerts.length})</strong></summary>
       <p>{tx('معرّف المنتج ووقت الفشل بتوقيت القاهرة', 'Product ID and failure time in Cairo')}</p>
       <ul>
-        {alerts.map(({ productId, failedAt }, index) => <li key={productId + failedAt + index}>
+        {alerts.map(({ productId, failedAt, cleanup }, index) => <li key={productId + failedAt + index}>
           <bdi dir="ltr">{productId}</bdi> · <time dateTime={failedAt}>{date.format(new Date(failedAt))}</time>
+          {cleanup ? <p>{tx('تعذّر تنظيف الصور. راجع المراجع المشتركة قبل أي حذف.', 'Cleanup failed. Review shared images before deletion.')}</p>
+            : <RecheckPhotos productId={productId} failedAt={failedAt} locale={locale} />}
         </li>)}
       </ul>
     </details>

@@ -2,6 +2,44 @@ import type { CatalogData } from './catalog';
 
 type Revision = () => Promise<string | null>;
 
+// Only gate the optional freshness probe. During an outage every caller
+// still reads the current public rows. No stale catalog or user data is kept.
+export function revisionCircuit(now = Date.now) {
+  let failures = 0, retryAt = 0, generation = 0, probing = false;
+  return async (read: Revision) => {
+    if (probing || now() < retryAt) return null;
+    const token = generation;
+    if (retryAt) probing = true;
+    let value: string | null;
+    try { value = await read(); } catch { value = null; }
+    if (generation !== token) return null;
+    probing = false;
+    if (value && /^[a-f0-9]{32}$/.test(value)) {
+      failures = retryAt = 0;
+      return value;
+    }
+    if (++failures >= 3) {
+      generation++;
+      retryAt = now() + 15000;
+    }
+    return null;
+  };
+}
+
+// Share only serialized public data, and only after each request has checked
+// its own revision. Never share a Response, request context, stream or client.
+const fills = new WeakMap<CacheStorage, Map<string, Promise<string | null>>>();
+
+async function joinFill(pending: Promise<string | null>) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([pending, new Promise<null>(resolve => {
+      timer = setTimeout(() => resolve(null), 250);
+    })]);
+  } catch { return null; }
+  finally { clearTimeout(timer); }
+}
+
 // Only public, anonymous Supabase reads use this cache. Never reuse data if
 // the live revision is unavailable, or a read fell back to a partial result.
 export async function readVersionedCatalog(
@@ -24,18 +62,41 @@ export async function readVersionedCatalog(
         && Array.isArray(data.stores) && Array.isArray(data.areas)) return data;
     }
   } catch { return read(); }
-  const result = await read();
-  const areaList = scope === 'catalog:areas' && result.areas.length > 0;
-  if (!healthy() || result.source !== 'database' || result.products.length > 500 || result.stores.length > 500 ||
-    (!result.products.length && !areaList && !(scope.startsWith('paged:') && result.stores.length) && !/^(catalog:(all|discovery)|category:(men|women|kids))$/.test(scope))) return result;
-  const json = JSON.stringify(result);
-  if (new TextEncoder().encode(json).byteLength <= 524288) {
-    defer((async () => {
-      if (await revision() !== version) return;
-      await cache.put(url, new Response(json, { headers: {
-        'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=900', 'X-CC-Revision': version,
-      } }));
-    })().catch(() => { /* Cache writes do not affect availability. */ }));
+  let active = fills.get(storage);
+  if (!active) { active = new Map(); fills.set(storage,active); }
+  const current = active.get(url);
+  if (current) {
+    const json = await joinFill(current);
+    if (json) return JSON.parse(json) as CatalogData;
+    return read();
   }
-  return result;
+  if (active.size >= 64) return read();
+  let resolveFill!: (json: string | null) => void;
+  const pending = new Promise<string | null>(resolve => { resolveFill = resolve; });
+  active.set(url,pending);
+  try {
+    const result = await read();
+    const json = publicSnapshot(result,scope,healthy());
+    resolveFill(json);
+    if (json) {
+      defer((async () => {
+        if (await revision() !== version) return;
+        await cache.put(url, new Response(json, { headers: {
+          'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=900', 'X-CC-Revision': version,
+        } }));
+      })().catch(() => { /* Cache writes do not affect availability. */ }));
+    }
+    return result;
+  } finally {
+    resolveFill(null);
+    active.delete(url);
+  }
+}
+
+function publicSnapshot(result: CatalogData, scope: string, healthy: boolean) {
+  const areaList = scope === 'catalog:areas' && result.areas.length > 0;
+  if (!healthy || result.source !== 'database' || result.products.length > 500 || result.stores.length > 500 ||
+    (!result.products.length && !areaList && !(scope.startsWith('paged:') && result.stores.length) && !/^(catalog:(all|discovery)|category:(men|women|kids))$/.test(scope))) return null;
+  const json = JSON.stringify(result);
+  return new TextEncoder().encode(json).byteLength <= 524288 ? json : null;
 }

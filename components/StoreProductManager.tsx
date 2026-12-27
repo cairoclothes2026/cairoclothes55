@@ -1,6 +1,8 @@
 'use client';
 
 import { EmailPreference } from './EmailPreference';
+import { reportFieldError, submitOnce } from '@/lib/form-submit';
+import { parseMapLocation } from '@/lib/map-location';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Eye, EyeOff, ImagePlus, LogOut, Minus, Package, Pencil, Plus, RefreshCw, Settings, Store, Trash2 } from 'lucide-react';
 import type { Locale } from '@/lib/catalog';
@@ -248,9 +250,11 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   }, [access, selectedStoreId, stores, locale, productRefresh]);
 
   async function updateAccountPassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+    if (passwordBusy) return;
     if (newPassword.length < 8 || newPassword !== confirmPassword) {
-      setNotice({ kind: 'error', text: newPassword.length < 8 ? tx('كلمة المرور يجب أن تكون 8 أحرف على الأقل.', 'Password must be at least 8 characters.') : tx('كلمتا المرور غير متطابقتين.', 'Passwords do not match.') });
+      const text = newPassword.length < 8 ? tx('كلمة المرور يجب أن تكون 8 أحرف على الأقل.', 'Password must be at least 8 characters.') : tx('كلمتا المرور غير متطابقتين.', 'Passwords do not match.');
+      reportFieldError(event.currentTarget, newPassword.length < 8 ? '#store-password-1' : '#store-password-2', text);
+      setNotice({ kind: 'error', text });
       return;
     }
     setPasswordBusy(true);
@@ -281,8 +285,13 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   }
 
   async function saveStoreLocation(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedStoreId) return;
+    if (!selectedStoreId || detectingLocation || savingLocation) return;
+    if (parseMapLocation(locationDraft) === false) {
+      const text = tx('أدخل رابط مشاركة من خرائط Google أو اترك الخانة فارغة.', 'Enter a Google Maps share link or leave this field empty.');
+      reportFieldError(event.currentTarget, '#store-location-url', text);
+      setNotice({ kind: 'error', text });
+      return;
+    }
     setSavingLocation(true);
     setNotice(null);
     try {
@@ -340,8 +349,8 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   }
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
     if (!selectedStoreId || busy || paused || editing?.stale) return;
+    const submittedForm = event.currentTarget;
     if (!editingId && imageLimitReached) {
       setNotice({ kind: 'error', text: imageLimitMessage });
       return;
@@ -438,7 +447,8 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
             ? tx('تعذر رفع الصورة. حاول مرة أخرى، وإذا استمر الخطأ تواصل مع دعم الموقع.', 'Could not upload the image. Try again or contact site support.')
             : code === 'authentication_required' || code === 'store_access_denied'
               ? tx('جلسة الدخول الحالية لا تملك صلاحية تعديل هذا المحل. سجّل الدخول بحساب مالك المحل أو مديره.', 'Sign in with the store owner or manager account to edit this store.')
-              : tx('تعذر حفظ المنتج. تحقق من البيانات واتصال قاعدة البيانات.', 'Could not save the product. Check the details and database connection.');
+              : tx('تعذّر تأكيد الحفظ. بياناتك ما زالت في النموذج. تحقق من الاتصال وأعد المحاولة.', 'We could not confirm the save. Your edits are still in this form. Check your connection and try again.');
+      if (code === 'invalid_image') reportFieldError(submittedForm, '[type="file"]', message);
       setNotice({ kind: 'error', text: message });
     } finally {
       setBusy(false);
@@ -588,7 +598,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
               <strong><bdi>{ar ? selectedStore.name_ar || selectedStore.name_en : selectedStore.name_en || selectedStore.name_ar}</bdi></strong>
               <p>{tx('لتعديل الاسم أو الوصف تواصل مع الإدارة', 'To change the store name or description, contact the administrator')} (<a href="mailto:cairoclothes2026@gmail.com" dir="ltr">cairoclothes2026@gmail.com</a>).</p>
             </div>}
-            {selectedStore && <section className="admin-panel merchant-location-panel"><div className="panel-heading"><div><h2>LOCATION · {tx('موقع المحل', 'Store location')}</h2><p>{tx('أضف رابط Google Maps ليصل الزوار إلى موقعك مباشرة.', 'Add your Google Maps link so visitors can open your location directly.')}</p></div></div><form className="merchant-location-form" onSubmit={saveStoreLocation}><label htmlFor="store-location-url">{tx('رابط الموقع', 'Location link')}</label><input id="store-location-url" type="url" inputMode="url" placeholder="https://maps.google.com/..." maxLength={1000} value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} /><small>{tx('يمكنك تحديد الموقع من الجهاز بعد الوقوف داخل المحل، أو لصق رابط المشاركة من Google Maps. اترك الحقل فارغًا لإزالة الموقع.', 'Detect your device location while at the store, or paste a Google Maps share link. Leave it empty to remove the location.')}</small><button className="outline-btn" type="button" disabled={detectingLocation || savingLocation} onClick={() => void detectStoreLocation()}>{detectingLocation ? tx('جارٍ تحديد الموقع…', 'Finding location…') : tx('تحديد موقعي تلقائيًا', 'Detect my location')}</button><button className="primary-btn" type="submit" disabled={savingLocation || detectingLocation}>{savingLocation ? tx('جارٍ الحفظ…', 'Saving…') : tx('حفظ الموقع', 'Save location')}</button></form></section>}
+            {selectedStore && <section className="admin-panel merchant-location-panel"><div className="panel-heading"><div><h2>LOCATION · {tx('موقع المحل', 'Store location')}</h2><p>{tx('أضف رابط Google Maps ليصل الزوار إلى موقعك مباشرة.', 'Add your Google Maps link so visitors can open your location directly.')}</p></div></div><form className="merchant-location-form" aria-busy={savingLocation} onSubmit={event => submitOnce(event, saveStoreLocation)}><label htmlFor="store-location-url">{tx('رابط الموقع', 'Location link')}</label><input id="store-location-url" disabled={savingLocation || detectingLocation} type="url" inputMode="url" placeholder="https://maps.google.com/..." maxLength={1000} value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} /><small>{tx('يمكنك تحديد الموقع من الجهاز بعد الوقوف داخل المحل، أو لصق رابط المشاركة من Google Maps. اترك الحقل فارغًا لإزالة الموقع.', 'Detect your device location while at the store, or paste a Google Maps share link. Leave it empty to remove the location.')}</small><button className="outline-btn" type="button" disabled={detectingLocation || savingLocation} onClick={() => void detectStoreLocation()}>{detectingLocation ? tx('جارٍ تحديد الموقع…', 'Finding location…') : tx('تحديد موقعي تلقائيًا', 'Detect my location')}</button><button className="primary-btn" type="submit" disabled={savingLocation || detectingLocation}>{savingLocation ? tx('جارٍ الحفظ…', 'Saving…') : tx('حفظ الموقع', 'Save location')}</button></form></section>}
             {selectedStore && <StoreAddressForm
               key={selectedStore.id}
               locale={locale}
@@ -638,11 +648,11 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         </div>
       </section>
 
-      {accountSettingsOpen && <div className="modal-backdrop" onClick={() => { if (!passwordBusy) setAccountSettingsOpen(false); }}><form className="product-modal merchant-product-form account-password-form" onSubmit={updateAccountPassword} onClick={(event) => event.stopPropagation()}><button type="button" className="modal-close" aria-label={tx('إغلاق', 'Close')} onClick={() => setAccountSettingsOpen(false)}>×</button><div className="eyebrow dark"><span/> {tx('إعدادات الحساب', 'ACCOUNT SETTINGS')}</div><h2>{tx('إعدادات تسجيل الدخول', 'Sign-in settings')}</h2><EmailPreference locale={locale}/><div className="account-link-settings"><h3>{tx('ربط حساب اجتماعي', 'Connect a social account')}</h3><p>{tx('استخدم أحد الحسابات الاجتماعية المرتبطة لتسجيل الدخول إلى مساحة المحل.', 'Use a connected social account to sign in to your store space.')}</p><AuthProviderButtons locale={locale} mode="link" redirectPath={`/${locale}/store-dashboard`} connectedProviders={connectedProviders}/></div><p>{tx('أضف كلمة مرور من 8 أحرف على الأقل لتسجيل الدخول بالبريد وكلمة المرور.', 'Set a password of at least 8 characters to sign in with your email and password.')}</p><label>{tx('كلمة المرور الجديدة', 'New password')}<span className="auth-password-field"><input required type={showNewPassword ? 'text' : 'password'} minLength={8} autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)}/><button type="button" className="auth-password-toggle" onClick={() => setShowNewPassword((value) => !value)} aria-label={showNewPassword ? tx('إخفاء كلمة المرور', 'Hide password') : tx('إظهار كلمة المرور', 'Show password')}>{showNewPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span></label><label>{tx('تأكيد كلمة المرور', 'Confirm password')}<span className="auth-password-field"><input required type={showConfirmPassword ? 'text' : 'password'} minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)}/><button type="button" className="auth-password-toggle" onClick={() => setShowConfirmPassword((value) => !value)} aria-label={showConfirmPassword ? tx('إخفاء كلمة المرور', 'Hide password') : tx('إظهار كلمة المرور', 'Show password')}>{showConfirmPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span></label>{notice && <div className={`onboarding-message ${notice.kind}`} role="alert">{notice.text}</div>}<button className="primary-btn" type="submit" disabled={passwordBusy}>{passwordBusy ? tx('جارٍ الحفظ…', 'Saving…') : tx('حفظ كلمة المرور', 'Save password')}</button>
+      {accountSettingsOpen && <div className="modal-backdrop" onClick={() => { if (!passwordBusy) setAccountSettingsOpen(false); }}><form className="product-modal merchant-product-form account-password-form" aria-busy={passwordBusy} onSubmit={event => submitOnce(event, updateAccountPassword)} onClick={(event) => event.stopPropagation()}><button type="button" className="modal-close" aria-label={tx('إغلاق', 'Close')} disabled={passwordBusy} onClick={() => setAccountSettingsOpen(false)}>×</button><div className="eyebrow dark"><span/> {tx('إعدادات الحساب', 'ACCOUNT SETTINGS')}</div><h2>{tx('إعدادات تسجيل الدخول', 'Sign-in settings')}</h2><EmailPreference locale={locale}/><div className="account-link-settings"><h3>{tx('ربط حساب اجتماعي', 'Connect a social account')}</h3><p>{tx('استخدم أحد الحسابات الاجتماعية المرتبطة لتسجيل الدخول إلى مساحة المحل.', 'Use a connected social account to sign in to your store space.')}</p><AuthProviderButtons locale={locale} mode="link" redirectPath={`/${locale}/store-dashboard`} connectedProviders={connectedProviders}/></div><p>{tx('أضف كلمة مرور من 8 أحرف على الأقل لتسجيل الدخول بالبريد وكلمة المرور.', 'Set a password of at least 8 characters to sign in with your email and password.')}</p><label>{tx('كلمة المرور الجديدة', 'New password')}<span className="auth-password-field"><input id="store-password-1" disabled={passwordBusy} required type={showNewPassword ? 'text' : 'password'} minLength={8} autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)}/><button type="button" className="auth-password-toggle" onClick={() => setShowNewPassword((value) => !value)} aria-label={showNewPassword ? tx('إخفاء كلمة المرور', 'Hide password') : tx('إظهار كلمة المرور', 'Show password')}>{showNewPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span></label><label>{tx('تأكيد كلمة المرور', 'Confirm password')}<span className="auth-password-field"><input id="store-password-2" disabled={passwordBusy} required type={showConfirmPassword ? 'text' : 'password'} minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)}/><button type="button" className="auth-password-toggle" onClick={() => setShowConfirmPassword((value) => !value)} aria-label={showConfirmPassword ? tx('إخفاء كلمة المرور', 'Hide password') : tx('إظهار كلمة المرور', 'Show password')}>{showConfirmPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span></label>{notice && <div className={`onboarding-message ${notice.kind}`} role="alert">{notice.text}</div>}<button className="primary-btn" type="submit" disabled={passwordBusy}>{passwordBusy ? tx('جارٍ الحفظ…', 'Saving…') : tx('حفظ كلمة المرور', 'Save password')}</button>
         <AccountDeletion locale={locale} accountType="merchant" />
       </form></div>}
-      {showForm && <div className="modal-backdrop" onClick={() => { if (!busy) setShowForm(false); }}><form className="product-modal merchant-product-form" onSubmit={saveProduct} onClick={(event) => event.stopPropagation()}>
-        <button type="button" className="modal-close" aria-label={tx('إغلاق', 'Close')} onClick={() => setShowForm(false)}>×</button>
+      {showForm && <div className="modal-backdrop" onClick={() => { if (!busy) setShowForm(false); }}><form className="product-modal merchant-product-form" aria-busy={busy} onSubmit={event => submitOnce(event, saveProduct)} onClick={(event) => event.stopPropagation()}>
+        <button type="button" className="modal-close" aria-label={tx('إغلاق', 'Close')} disabled={busy} onClick={() => setShowForm(false)}>×</button>
         <div className="eyebrow dark"><span/> {tx('إدارة قائمة المحل', 'MANAGE STORE LISTINGS')}</div>
         <h2>{editingId ? tx('تعديل المنتج', 'Edit product') : tx('إضافة منتج جديد', 'Add a new product')}</h2>
         <label>{tx('صورة المنتج', 'Product image')}
@@ -650,8 +660,8 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
           {imageFile ? <small>{imageFile.name}</small> : draft.image_url && <small>{tx('اختر صورة جديدة لاستبدال الصورة الحالية.', 'Choose a new image to replace the current one.')}</small>}
           <small>{imageRequirements}</small>
         </label>
-        <label>{tx('اسم المنتج بالعربية', 'Product name in Arabic')}<input required maxLength={120} value={draft.name_ar} onChange={(event) => setDraft({ ...draft, name_ar: event.target.value })}/></label>
-        <label>{tx('اسم المنتج بالإنجليزية', 'Product name in English')}<input required maxLength={120} value={draft.name_en} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })}/></label>
+        <label>{tx('اسم المنتج بالعربية', 'Product name in Arabic')}<input required pattern=".*\S.*" maxLength={120} value={draft.name_ar} onChange={(event) => setDraft({ ...draft, name_ar: event.target.value })}/></label>
+        <label>{tx('اسم المنتج بالإنجليزية', 'Product name in English')}<input required pattern=".*\S.*" maxLength={120} value={draft.name_en} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })}/></label>
         <div className="modal-fields"><label>{tx('السعر الأصلي بالجنيه', 'Original price in EGP')}<input type="number" min="0" max="10000000" step="0.01" required value={draft.price_egp} onChange={(event) => setDraft({ ...draft, price_egp: event.target.value })}/></label><label>{tx('نسبة الخصم ٪ (اختياري)', 'Discount percent (optional)')}<input type="number" min="0" max="100" step="0.01" value={draft.discount_percent} onChange={(event) => setDraft({ ...draft, discount_percent: event.target.value })}/><small>{tx('يُقرّب سعر البيع بعد الخصم إلى أقرب 10 جنيهات. أقل سعر موجب 10 جنيهات.', 'Sale prices are rounded to the nearest 10 EGP after discount. The minimum positive price is 10 EGP.')}</small></label></div>
         <label>{tx('الفئة', 'Category')}<select value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value as Draft['category'] })}><option value="men">{tx('رجال', 'Men')}</option><option value="women">{tx('نساء', 'Women')}</option><option value="kids">{tx('أطفال', 'Kids')}</option></select></label>
         <fieldset className="merchant-size-picker">

@@ -182,6 +182,30 @@ test('missing revision or inaccessible Cache API bypasses caching without skippi
   assert.equal(s.keys.length, 0);
 });
 
+test('missing storage and unpublished products are distinct, gallery checks accept bounded positions only',async t=>{
+  const s=setup(t);
+  const gallery=image.replace('003.png','004.png');
+  s.rows[0].images.push(gallery);
+  const primary=await request(null,'GET',true);
+  assert.equal(primary.headers.get('X-CC-Photo-Count'),'2');
+  const head=slot=>worker.fetch(new Request(site+'/media/products/'+id+'?slot='+slot,{method:'HEAD'}),{},{});
+  assert.equal((await head(1)).status,200);
+  assert.equal(s.storage.at(-1).url,gallery);
+  for(const slot of ['-1','20','1e1','https://site.invalid','2']){
+    assert.equal((await head(slot)).status,404);
+  }
+  assert.equal(s.storage.length,2);
+  s.stored=()=>new Response(null,{status:404});
+  const missing=await head(1);
+  assert.equal(missing.status,404);
+  assert.equal(missing.headers.get('X-CC-Photo-State'),'missing');
+  s.rows=[];
+  const hidden=await head(1);
+  assert.equal(hidden.status,404);
+  assert.equal(hidden.headers.has('X-CC-Photo-State'),false);
+  assert.equal(s.storage.length,3);
+});
+
 // Deterministic simulated browser clock. Actual grid, media, SDK and cache
 // handlers run on every network miss. Only Storage and REST are fixtures.
 test('grid request budget for repeat views and revalidation after unpublishing', async t => {

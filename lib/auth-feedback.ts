@@ -1,5 +1,32 @@
 import type { Locale } from './catalog';
 
+export function normalizeEmailCode(value: string) {
+  return value
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - '٠'.charCodeAt(0)))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - '۰'.charCodeAt(0)))
+    .replace(/\D/g, '')
+    .slice(0, 10);
+}
+
+// The visual OTP slots are optional. Protect send/verify even when the
+// enhancement fails to load or two clicks arrive before the next render.
+export function createEmailCodeGuard() {
+  let pending = false;
+  let resendAfter = 0;
+  return {
+    begin(action: 'send' | 'verify') {
+      if (pending) return 'busy';
+      if (action === 'send' && Date.now() < resendAfter) return 'wait';
+      pending = true;
+      return 'ready';
+    },
+    finish(sent = false) {
+      if (sent) resendAfter = Date.now() + 60_000;
+      pending = false;
+    },
+  };
+}
+
 export function isAuthRateLimit(reason: unknown) {
   if (!reason || typeof reason !== 'object') return false;
   const { code, status } = reason as { code?: unknown; status?: unknown };
@@ -14,6 +41,11 @@ export function authFailure(locale: Locale, reason: unknown, fallback: string) {
       : 'Too many requests. Wait a little, then try again.';
   }
   if (reason && typeof reason === 'object') {
+    if ('code' in reason && reason.code === 'otp_expired') {
+      return locale === 'ar'
+        ? 'الرمز غير صالح أو انتهت صلاحيته. اطلب رمزًا جديدًا واستخدم آخر رسالة وصلتك.'
+        : 'This code is invalid or expired. Request a new one and use the latest email.';
+    }
     const { status, name } = reason as { status?: number; name?: string };
     if (status === 0 || (typeof status === 'number' && status >= 500) || name === 'AuthRetryableFetchError') {
       return locale === 'ar'

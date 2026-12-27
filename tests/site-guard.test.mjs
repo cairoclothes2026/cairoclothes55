@@ -5,6 +5,28 @@ const site='https://shop.invalid';
 const req=(path,method='GET',headers={})=>new Request(site+path,{method,headers});
 const write={origin:site,'content-type':'application/json'};
 const product='/api/merchant/products';
+test('optional bursts are bounded independently and never prevent saving',async()=>{
+  let now=Date.now();
+  const events=[];
+  const worker=wrapSite({fetch:async()=>new Response(null,{status:204})},()=>now);
+  const submit=path=>worker.fetch(req(path,'POST',write),{CC_PERF:{writeDataPoint:event=>events.push(event)}});
+  for(let i=0;i<60;i++)assert.equal((await submit('/api/product-click')).status,204);
+  const capped=await submit('/api/product-click?private=hidden');
+  assert.equal(capped.status,429);
+  assert.equal(capped.headers.get('retry-after'),'1');
+  assert.equal((await submit('/api/ui-timing')).status,204);
+  assert.equal((await submit(product)).status,204);
+  assert.deepEqual(events[0].blobs,['api-failure','product-click']);
+  assert.ok(!JSON.stringify(events).includes('hidden'));
+  now+=1000;
+  assert.equal((await submit('/api/product-click')).status,204);
+});
+test('a missing diagnostics backend cannot change an application failure',async()=>{
+  const worker=wrapSite({fetch:async()=>{throw Error('internal');}});
+  const response=await worker.fetch(req('/api/stores','POST',write),{CC_PERF:{writeDataPoint(){throw Error();}}});
+  assert.equal(response.status,503);
+  assert.deepEqual(await response.json(),{error:'service_unavailable'});
+});
 test('Retired credits and private exports cannot be served as public assets',()=>{
   for(const path of ['/garment-credits.txt','/backup/','/backups/test','/old/example.sql.gz','/example.BAK','/archive/example.dump']){
     for(const method of ['GET','HEAD']){

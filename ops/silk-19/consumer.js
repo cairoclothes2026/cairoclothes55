@@ -55,6 +55,28 @@ async function checkRelease(env){
     }catch{record(env,"probe-"+kind,"failed",start)}
   }
 }
+// Storage 404 for an existing public listing may be temporary after upload.
+// A product hidden since it was saved must not be retried or raise an alert.
+async function inspectMedia(env,id,slot=0){
+  const start=Date.now();
+  const path="/media/products/"+id+(slot?"?slot="+slot:"");
+  const r=await env.STOREFRONT.fetch(new Request("https://cairoclothes.com"+path,{
+    method:slot?"HEAD":"GET",redirect:"manual",headers:{Accept:"image/webp,image/jpeg,image/png"},
+    signal:AbortSignal.timeout(15000)
+  }));
+  if(r.status===404){
+    await r.body?.cancel();
+    const missing=r.headers.get("X-CC-Photo-State")==="missing";
+    record(env,"photos",missing?"missing":"unpublished",start,404);
+    if(missing)throw Error("missing photo");
+    return null;
+  }
+  if(r.status!==200||!/^image\/(?:webp|jpeg|png)(?:;|$)/i.test(r.headers.get("Content-Type")||"")){
+    await r.body?.cancel();throw Error("media unavailable");
+  }
+  return r;
+}
+
 const consumer = {
  async queue(batch,env){
    for(const msg of batch.messages){
@@ -81,19 +103,23 @@ const consumer = {
      try{
        // A fixed, anonymous media endpoint rechecks product and store publication.
        // No signed URL, cookies, account data or image bytes travel in the queue.
-       const r=await env.STOREFRONT.fetch(new Request("https://cairoclothes.com/media/products/"+id,{
-         redirect:"manual",headers:{Accept:"image/webp,image/jpeg,image/png"},signal:AbortSignal.timeout(15000)
-       }));
-       if(r.status===404){
-         await r.body?.cancel();record(env,"photos","unpublished",start,404);msg.ack();continue
-       }
-       if(r.status!==200||!/^image\/(?:webp|jpeg|png)(?:;|$)/i.test(r.headers.get("Content-Type")||"")){
-         await r.body?.cancel();throw Error("media unavailable")
-       }
+       const r=await inspectMedia(env,id);
+       if(!r){msg.ack();continue;}
        // Drain the response to allow the validated edge write to finish.
        let size=0;
        if(r.body){for await(const part of r.body){size+=part.byteLength;if(size>5242880)throw Error("limit")}}
        if(!size)throw Error("empty");
+       // A manual recheck can also verify gallery metadata without downloading
+       // every photo. Automatic jobs keep their original one-request budget.
+       const count=Number(r.headers.get("X-CC-Photo-Count"));
+       if(msg.body.gallery===true && Number.isInteger(count) && count>1 && count<=20){
+         for(let slot=1;slot<count;slot++){
+           const extra=await inspectMedia(env,id,slot);
+           if(!extra)break;
+           await extra.body?.cancel();
+         }
+         record(env,"photos","gallery_checked",start);
+       }
        const state=(r.headers.get("server-timing")||"").match(/desc="(miss|hit|bypass)"/)?.[1]||"ready";
        record(env,"photos",state,start,r.status,size);msg.ack()
      }catch{

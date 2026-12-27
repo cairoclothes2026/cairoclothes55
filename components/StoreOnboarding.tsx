@@ -1,6 +1,8 @@
 'use client';
 
 import { storeContactNumber } from '@/lib/whatsapp';
+import { parseMapLocation } from '@/lib/map-location';
+import { reportFieldError, submitOnce } from '@/lib/form-submit';
 import { storeApplicationIntent } from '@/lib/store-application-intent';
 import { PageBrand } from '@/components/PageBrand';
 
@@ -35,6 +37,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
   const [locationUrl, setLocationUrl] = useState('');
   const [detectingLocation, setDetectingLocation] = useState(false);
   const [sendingLink, setSendingLink] = useState(false);
+  const [providerPending, setProviderPending] = useState(false);
   const [savingApplication, setSavingApplication] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [legalAccepted, setLegalAccepted] = useState(false);
@@ -105,20 +108,23 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
   }, [configured, locale]);
 
   async function createPasswordAccount(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+    if (sendingLink || providerPending) return;
     if (!legalAccepted) {
       setNotice({ kind: 'error', text: tx('وافق على الشروط واطّلع على إشعار الخصوصية للمتابعة.', 'Agree to the terms and acknowledge the privacy notice to continue.') });
       return;
     }
     if (password !== confirmPassword) {
-      setNotice({ kind: 'error', text: tx('كلمتا المرور غير متطابقتين.', 'Passwords do not match.') });
+      const text = tx('كلمتا المرور غير متطابقتين.', 'Passwords do not match.');
+      reportFieldError(event.currentTarget, '#merchant-password-2', text);
+      setNotice({ kind: 'error', text });
       return;
     }
     setSendingLink(true);
     setNotice(null);
-    const intentId = await saveRegistrationIntent({ accountType: 'merchant', locale, email });
-    const next = registrationContinuationPath(locale, 'merchant', intentId);
+    let intentId: string | undefined;
     try {
+      intentId = await saveRegistrationIntent({ accountType: 'merchant', locale, email });
+      const next = registrationContinuationPath(locale, 'merchant', intentId);
       const callback = new URL('/auth/callback', window.location.origin);
       callback.searchParams.set('next', next);
       const supabase = createSupabaseBrowserClient();
@@ -158,17 +164,24 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
   }
 
   async function submitApplication(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!user || !applicationConsent || savingApplication) return;
-    setSavingApplication(true);
-    setNotice(null);
-    const formData = new FormData(event.currentTarget);
+    if (!user || !applicationConsent || savingApplication || detectingLocation) return;
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     const phone = storeContactNumber(String(formData.get('phone') ?? ''));
     if (!phone) {
-      setSavingApplication(false);
-      setNotice({ kind: 'error', text: tx('أدخل رقم هاتف صحيحًا، مثل 01012345678.', 'Enter a valid phone number, for example 01012345678.') });
+      const text = tx('أدخل رقم هاتف صحيحًا، مثل 01012345678.', 'Enter a valid phone number, for example 01012345678.');
+      reportFieldError(form, '[name="phone"]', text);
+      setNotice({ kind: 'error', text });
       return;
     }
+    if (parseMapLocation(locationUrl) === false) {
+      const text = tx('أدخل رابط مشاركة من خرائط Google أو اترك الخانة فارغة.', 'Enter a Google Maps share link or leave this field empty.');
+      reportFieldError(form, '[name="location_url"]', text);
+      setNotice({ kind: 'error', text });
+      return;
+    }
+    setSavingApplication(true);
+    setNotice(null);
     const payload = {
       contact_name: String(formData.get('contact_name') ?? ''),
       name_ar: String(formData.get('name_ar') ?? ''),
@@ -202,7 +215,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
       setSavedApplication({ ...result.application, locationSaved: result.locationSaved });
       setNotice({ kind: result.locationSaved === false ? 'error' : 'success', text: result.locationSaved === false
         ? tx('تم حفظ الطلب، لكن لم يُحفظ رابط الموقع. يمكنك إضافته من لوحة المحل بعد ذلك.', 'Your application was saved, but the location link was not. You can add it later from the store dashboard.')
-        : tx('تم حفظ طلبك بنجاح.', 'Your application was saved.') });
+        : tx('احتفظ برقم الطلب لمتابعة حالته.', 'Keep your reference to track the application.') });
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
       const text = code === 'account_type_conflict'
@@ -212,8 +225,9 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
         : code === 'refresh_required'
           ? tx('حدّث الصفحة ثم أعد إرسال طلب المحل.', 'Refresh the page and submit your application again.')
         : code === 'invalid_area'
-          ? tx('المنطقة المختارة غير متاحة. حدّث الصفحة واختر منطقة أخرى.', 'That area is unavailable. Refresh the page and choose another area.')
-          : tx('تعذر حفظ الطلب الآن. تحقق من اتصالك وحاول مرة أخرى.', 'We could not save the application. Check your connection and try again.');
+          ? tx('المنطقة المختارة غير متاحة. اختر منطقة أخرى.', 'That area is unavailable. Choose another area.')
+          : tx('لم نتمكن من تأكيد إرسال الطلب. بياناتك ما زالت هنا. تحقّق من الاتصال وأعد المحاولة.', 'We could not confirm submission. Your entries are still here. Check your connection and try again.');
+      if (code === 'invalid_area') reportFieldError(form, '[name="area_id"]', text);
       setNotice({ kind: 'error', text });
     } finally {
       setSavingApplication(false);
@@ -230,7 +244,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
     <main className="onboarding-page" dir={ar ? 'rtl' : 'ltr'}>
       <header className="onboarding-header">
         <PageBrand locale={locale} />
-        {user ? <button className="outline-btn account-sign-out" type="button" onClick={signOut}>{tx('تسجيل الخروج', 'Sign out')}</button> : <a href={`/${locale}/stores`}>{tx('تصفح دليل المحلات', 'Browse the store directory')} ↗</a>}
+        {user ? <button className="outline-btn account-sign-out" type="button" disabled={savingApplication} onClick={signOut}>{tx('تسجيل الخروج', 'Sign out')}</button> : <a href={`/${locale}/stores`}>{tx('تصفح دليل المحلات', 'Browse the store directory')} ↗</a>}
       </header>
       <section className="onboarding-card cc-join-card">
         <div className="eyebrow dark"><span/> {tx('انضم إلى دليل القاهرة', 'JOIN THE CAIRO DIRECTORY')}</div>
@@ -249,7 +263,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
         ) : authLoading ? (
           <p role="status">{tx('جارٍ التحقق من تسجيل الدخول…', 'Checking your sign-in…')}</p>
         ) : savedApplication ? (
-          <div className="onboarding-confirmation">
+          <div className="onboarding-confirmation" role="status">
             <b>{savedApplication.status === 'pending'
               ? tx('وصل طلبك وهو قيد المراجعة.', 'Your application is in the review queue.')
               : tx('وصل طلبك. راجع حالته في لوحة المحل.', 'We received your application. Check its status in the store dashboard.')}</b>
@@ -265,10 +279,10 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
         ) : !user ? (
           <>
             <LegalConsentControl locale={locale} accountType="merchant" checked={legalAccepted} onChange={setLegalAccepted} />
-            <AuthProviderButtons locale={locale} mode="register" accountType="merchant" legalConsentConfirmed={legalAccepted} />
+            <AuthProviderButtons locale={locale} mode="register" accountType="merchant" legalConsentConfirmed={legalAccepted} disabled={sendingLink} onPendingChange={setProviderPending} />
             <div className="account-divider"><span>{tx('أو بالبريد الإلكتروني', 'OR WITH EMAIL')}</span></div>
-            <form className="onboarding-form" onSubmit={createPasswordAccount}>
-              <label>{tx('اسم مسؤول المحل', 'Store contact name')}<input required name="contact_name" autoComplete="name" value={contactName} onChange={(event) => setContactName(event.target.value)} maxLength={120} /></label>
+            <form method="post" className="onboarding-form" aria-busy={sendingLink} onSubmit={event => submitOnce(event, createPasswordAccount)}>
+              <label>{tx('اسم مسؤول المحل', 'Store contact name')}<input required pattern=".*\S.*" name="contact_name" autoComplete="name" value={contactName} onChange={(event) => setContactName(event.target.value)} maxLength={120} /></label>
               <label>{tx('البريد الإلكتروني', 'Email address')}<input required name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} /></label>
               <div className="onboarding-field">
                 <label htmlFor="merchant-password-1">{tx('كلمة المرور (8 أحرف على الأقل)', 'Password (at least 8 characters)')}</label>
@@ -285,28 +299,28 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
                 </span>
               </div>
               {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
-              <button className="primary-btn" type="submit" disabled={sendingLink || !legalAccepted}>{sendingLink ? tx('جارٍ إنشاء الحساب وإرسال التأكيد…', 'Creating your account and sending confirmation…') : tx('إنشاء حساب المحل وإرسال رابط التأكيد', 'Create store account and send confirmation link')} ↗</button>
+              <button className="primary-btn" type="submit" disabled={sendingLink || providerPending || !legalAccepted}>{sendingLink ? tx('جارٍ إنشاء الحساب وإرسال التأكيد…', 'Creating your account and sending confirmation…') : tx('إنشاء حساب المحل وإرسال رابط التأكيد', 'Create store account and send confirmation link')} ↗</button>
               <small>{tx('أنشئ كلمة مرور من 8 أحرف على الأقل. بعد تأكيد البريد، ستعود إلى هذه الصفحة لإكمال طلب المحل.', 'Create a password of at least 8 characters. After confirming your email, you will return here to finish the store application.')}</small>
             </form>
           </>
         ) : accountType === 'customer' ? (
-          <div className="onboarding-message error" role="alert">{tx('هذا الحساب من نوع متسوق، ولا يمكن تحويله إلى حساب محل. سجّل الخروج ثم اختر «حساب محل» من صفحة إنشاء الحساب.', 'This is a shopper account and cannot be changed to a store account. Sign out, then choose “Store account” on the registration page.')} <button className="outline-btn account-sign-out" type="button" onClick={signOut}>{tx('تسجيل الخروج', 'Sign out')}</button></div>
+          <div className="onboarding-message error" role="alert">{tx('هذا الحساب من نوع متسوق، ولا يمكن تحويله إلى حساب محل. سجّل الخروج ثم اختر «حساب محل» من صفحة إنشاء الحساب.', 'This is a shopper account and cannot be changed to a store account. Sign out, then choose “Store account” on the registration page.')} <button className="outline-btn account-sign-out" type="button" disabled={savingApplication} onClick={signOut}>{tx('تسجيل الخروج', 'Sign out')}</button></div>
         ) : accountType !== 'merchant' ? (
           <div className="onboarding-message error" role="alert">{tx('تعذر تحديد نوع الحساب. تأكد من تشغيل تحديث قاعدة البيانات ثم أعد تسجيل الدخول.', 'Could not identify the account type. Apply the database update, then sign in again.')}</div>
         ) : (
           <>
             <p>{tx('حساب التاجر جاهز. املأ بيانات المحل واضغط «إرسال طلب الانضمام للمراجعة» ليظهر طلبك لدى مدير الموقع.', 'Your store account is ready. Enter your store details and submit the application so the site administrator can review it.')}</p>
-            <form className="onboarding-form" onSubmit={submitApplication}>
-              <label>{tx('اسم مسؤول المحل', 'Store contact name')}<input required name="contact_name" defaultValue={contactName || String(user.user_metadata.full_name ?? '')} maxLength={120} /></label>
-              <label>{tx('اسم المحل بالعربية', 'Store name in Arabic')}<input required name="name_ar" placeholder={tx('مثال: ستايل هاوس', 'e.g. Style House')} maxLength={120} /></label>
-              <label>{tx('اسم المحل بالإنجليزية', 'Store name in English')}<input required name="name_en" placeholder="Style House" maxLength={120} /></label>
+            <form method="post" className="onboarding-form" aria-busy={savingApplication} onSubmit={event => submitOnce(event, submitApplication)}>
+              <label>{tx('اسم مسؤول المحل', 'Store contact name')}<input required pattern=".*\S.*" name="contact_name" defaultValue={contactName || String(user.user_metadata.full_name ?? '')} maxLength={120} /></label>
+              <label>{tx('اسم المحل بالعربية', 'Store name in Arabic')}<input required pattern=".*\S.*" name="name_ar" placeholder={tx('مثال: ستايل هاوس', 'e.g. Style House')} maxLength={120} /></label>
+              <label>{tx('اسم المحل بالإنجليزية', 'Store name in English')}<input required pattern=".*\S.*" name="name_en" placeholder="Style House" maxLength={120} /></label>
               <div className="onboarding-fields">
                 <label>{tx('المنطقة', 'Area')}<select required name="area_id" defaultValue=""><option value="" disabled>{tx('اختر المنطقة', 'Choose an area')}</option>{areas.map((area) => <option key={area.id} value={area.id}>{ar ? area.ar : area.en}</option>)}</select></label>
                 <label>{tx('رقم الهاتف وواتساب المحل', 'Store phone and WhatsApp number')}<span className="store-contact-input" dir="ltr"><span aria-hidden="true">+2</span><input required dir="ltr" name="phone" type="tel" autoComplete="tel-national" placeholder="01012345678" maxLength={30} /></span></label>
               </div>
-              <label>{tx('العنوان بالعربية', 'Address in Arabic')}<input required name="address_ar" maxLength={240} /></label>
-              <label>{tx('العنوان بالإنجليزية', 'Address in English')}<input required name="address_en" maxLength={240} /></label>
-              <label>{tx('الموقع LOCATION — رابط Google Maps (اختياري)', 'LOCATION — Google Maps link (optional)')}<input name="location_url" type="url" inputMode="url" placeholder="https://maps.google.com/..." maxLength={1000} value={locationUrl} onChange={(event) => setLocationUrl(event.target.value)} /><small>{tx('يمكنك تحديد موقع الجهاز بعد الوقوف داخل المحل، أو لصق رابط خرائط Google.', 'Use location detection while at the store, or paste a Google Maps link.')}</small><button className="outline-btn" type="button" onClick={() => void detectStoreLocation()} disabled={detectingLocation}>{detectingLocation ? tx('جارٍ تحديد الموقع…', 'Finding location…') : tx('تحديد موقعي تلقائيًا', 'Detect my location')}</button></label>
+              <label>{tx('العنوان بالعربية', 'Address in Arabic')}<input required pattern=".*\S.*" name="address_ar" maxLength={240} /></label>
+              <label>{tx('العنوان بالإنجليزية', 'Address in English')}<input required pattern=".*\S.*" name="address_en" maxLength={240} /></label>
+              <label>{tx('الموقع LOCATION — رابط Google Maps (اختياري)', 'LOCATION — Google Maps link (optional)')}<input name="location_url" readOnly={detectingLocation || savingApplication} type="url" inputMode="url" placeholder="https://maps.google.com/..." maxLength={1000} value={locationUrl} onChange={(event) => setLocationUrl(event.target.value)} /><small>{tx('يمكنك تحديد موقع الجهاز بعد الوقوف داخل المحل، أو لصق رابط خرائط Google.', 'Use location detection while at the store, or paste a Google Maps link.')}</small><button className="outline-btn" type="button" onClick={() => void detectStoreLocation()} disabled={detectingLocation || savingApplication}>{detectingLocation ? tx('جارٍ تحديد الموقع…', 'Finding location…') : tx('تحديد موقعي تلقائيًا', 'Detect my location')}</button></label>
               <label>{tx('وصف مختصر للمحل بالعربية (اختياري)', 'Short store description in Arabic (optional)')}<textarea name="description_ar" maxLength={500} rows={3} /></label>
               <label>{tx('وصف مختصر للمحل بالإنجليزية (اختياري)', 'Short store description in English (optional)')}<textarea name="description_en" maxLength={500} rows={3} /></label>
               <label className={`onboarding-consent ${styles.notice} ${styles.application}`}>
@@ -314,7 +328,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
                 {tx('أؤكد أنني مخوّل بإرسال بيانات هذا المحل، وأوافق على استخدامها لمراجعة طلب الانضمام.', 'I am authorized to submit these store details and agree they may be used to review this application.')}
               </label>
               {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
-              <button className="primary-btn" type="submit" disabled={savingApplication || !applicationConsent}>{savingApplication ? tx('جارٍ حفظ الطلب…', 'Saving application…') : tx('إرسال طلب الانضمام للمراجعة', 'Submit application for review')} ↗</button>
+              <button className="primary-btn" type="submit" disabled={savingApplication || detectingLocation || !applicationConsent}>{savingApplication ? tx('جارٍ إرسال الطلب للمراجعة…', 'Submitting application for review…') : tx('إرسال طلب الانضمام للمراجعة', 'Submit application for review')} ↗</button>
               <small>{tx('لن يظهر المحل للعامة حتى تتم مراجعته واعتماده.', 'The store will not be visible publicly until it has been reviewed and approved.')}</small>
             </form>
             <EmailPreference locale={locale}/><div className="account-link-settings"><h2>{tx('ربط حساب اجتماعي', 'Connect a social account')}</h2><p>{tx('استخدم حسابًا مرتبطًا لتسجيل الدخول مستقبلًا إلى مساحة المحل.', 'Use a connected account to sign in to your store space next time.')}</p><AuthProviderButtons locale={locale} mode="link" redirectPath={`/${locale}/join-store`} connectedProviders={(user.identities ?? []).map((identity) => identity.provider)}/></div>

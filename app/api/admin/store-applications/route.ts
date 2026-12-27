@@ -1,4 +1,5 @@
 import { hasAdminSession } from '@/lib/admin-session';
+import { notifyDecision } from '@/lib/store-notification';
 import { NextResponse, type NextRequest } from 'next/server';
 import { permanentlyDeleteArchivedAccount } from '@/lib/admin-account-deletion';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
@@ -109,6 +110,7 @@ export async function POST(request: NextRequest) {
         }
         return NextResponse.json({ error: 'archive_failed' }, { status: 400 });
       }
+      notifyDecision(access.supabase, data);
       return NextResponse.json({ archived: data });
     }
 
@@ -146,6 +148,7 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ error: 'review_failed' }, { status: 400 });
     }
+    notifyDecision(access.supabase, data);
     return NextResponse.json({ review: data });
   } catch {
     return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });

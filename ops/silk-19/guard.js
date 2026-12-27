@@ -129,17 +129,50 @@ export async function guardResponse(request, response) {
   return new Response(body, { status:response.status, statusText:redact ? '' : response.statusText, headers });
 }
 
-export function wrapSite(site) {
+// Isolate-local backpressure only for nonessential traffic. Do not keep IPs
+// or request objects, or ever suppress a save when diagnostics are busy.
+function optionalBudget(limit) {
+  let until = 0, count = 0;
+  return now => {
+    if (now >= until) { until = now + 1000; count = 0; }
+    return ++count <= limit;
+  };
+}
+
+function reportFailure(env, path, code, started) {
+  const group = /^\/api\/(account|admin|merchant|stores|online-stores|product-click)(?:\/|$)/.exec(path);
+  if (!group || (code < 500 && code !== 429)) return;
+  try {
+    env?.CC_PERF?.writeDataPoint({indexes:['api-failure'],blobs:['api-failure',group[1]],
+      doubles:[Math.max(0,Date.now()-started),code,0]});
+  } catch { /* Observability must not affect the response. */ }
+}
+
+export function wrapSite(site, clock = Date.now) {
+  const timing = optionalBudget(100);
+  const clicks = optionalBudget(60);
+  const diagnostics = optionalBudget(10);
   return {
     ...site,
     async fetch(request,env,ctx) {
+      const {pathname} = new URL(request.url);
+      const start = clock();
+      let response;
       try {
-        const response = guardRequest(request) ?? await site.fetch(request,env,ctx);
-        return await guardResponse(request,response);
+        const denied = guardRequest(request);
+        if (denied) return await guardResponse(request,denied);
+        const budget = pathname === '/api/ui-timing' ? timing : pathname === '/api/product-click' ? clicks : null;
+        response = request.method === 'POST' && budget && !budget(start)
+          ? new Response(null,{status:429,headers:{'Retry-After':'1'}})
+          : await site.fetch(request,env,ctx);
+        response = await guardResponse(request,response);
       } catch {
-        const generic = new Response(null,{status:503});
-        return guardResponse(request,generic);
+        response = await guardResponse(request,new Response(null,{status:503}));
       }
+      if ((response.status >= 500 || response.status === 429) && diagnostics(start)) {
+        reportFailure(env,pathname,response.status,start);
+      }
+      return response;
     }
   };
 }

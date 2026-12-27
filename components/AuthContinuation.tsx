@@ -1,6 +1,7 @@
 'use client';
 
-import { authFailure } from '@/lib/auth-feedback';
+import { authFailure, createEmailCodeGuard, normalizeEmailCode } from '@/lib/auth-feedback';
+import { submitOnce } from '@/lib/form-submit';
 import { PageBrand } from '@/components/PageBrand';
 import { LegalConsentControl } from '@/components/LegalConsentControl';
 
@@ -9,14 +10,6 @@ import type { SocialAuthProvider } from '@/lib/auth-providers';
 import type { Locale } from '@/lib/catalog';
 import { createSupabaseBrowserClient } from '@/lib/supabase';
 import { clearRegistrationIntent, legalRegistrationStatus, readRegistrationIntent, recordLegalAcceptance, registrationContinuationPath, type LegalAccountType } from '@/lib/legal-registration';
-
-function normalizeEmailCode(value: string) {
-  return value
-    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - '٠'.charCodeAt(0)))
-    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - '۰'.charCodeAt(0)))
-    .replace(/\D/g, '')
-    .slice(0, 10);
-}
 
 export function AuthContinuation({ locale, emailOtpProvider, requestedAccountType, callbackFailed, intentId }: {
   locale: Locale;
@@ -30,6 +23,9 @@ export function AuthContinuation({ locale, emailOtpProvider, requestedAccountTyp
   const [code, setCode] = useState('');
   const [sending, setSending] = useState(Boolean(emailOtpProvider) && !callbackFailed);
   const [verifying, setVerifying] = useState(false);
+  const [verified, setVerified] = useState(false);
+  const [codeGuard] = useState(createEmailCodeGuard);
+  const codeField = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState('');
   const [noticeKind, setNoticeKind] = useState<'success' | 'error'>('success');
   const [legalStep, setLegalStep] = useState<{ canChooseType: boolean } | null>(null);
@@ -84,8 +80,16 @@ export function AuthContinuation({ locale, emailOtpProvider, requestedAccountTyp
   }, [intentId, locale, requestedAccountType]);
 
   const sendEmailCode = useCallback(async (address: string) => {
+    const attempt = codeGuard.begin('send');
+    if (attempt === 'busy') return;
+    if (attempt === 'wait') {
+      setNoticeKind('error');
+      setNotice(tx('انتظر دقيقة من آخر إرسال ثم اطلب رمزًا جديدًا.', 'Wait one minute from the last email before requesting another code.'));
+      return;
+    }
     setSending(true);
     setNotice('');
+    let sent = false;
     try {
       // The email template is shared with other passwordless flows and may also offer a link.
       const destination = new URL(`/${locale}/auth/continue`, window.location.origin);
@@ -98,6 +102,7 @@ export function AuthContinuation({ locale, emailOtpProvider, requestedAccountTyp
         options: { shouldCreateUser: false, emailRedirectTo: callback.toString() },
       });
       if (error) throw error;
+      sent = true;
       setCode('');
       setNoticeKind('success');
       setNotice(tx(`تحقق من ${address} وأدخل الرمز هنا. إذا لم تجد الرسالة، افحص البريد غير المرغوب فيه.`, `Check ${address} and enter the code here. If you do not see the email, check your spam folder.`));
@@ -105,9 +110,10 @@ export function AuthContinuation({ locale, emailOtpProvider, requestedAccountTyp
       setNoticeKind('error');
       setNotice(authFailure(locale, error, tx('تعذّر إرسال رمز البريد. أعد المحاولة أو تواصل مع الدعم إذا استمرت المشكلة.', 'We could not send your email code. Try again or contact site support if the problem persists.')));
     } finally {
+      codeGuard.finish(sent);
       setSending(false);
     }
-  }, [intentId, locale, requestedAccountType, tx]);
+  }, [codeGuard, intentId, locale, requestedAccountType, tx]);
 
   useEffect(() => {
     if (callbackFailed) return;
@@ -171,16 +177,25 @@ export function AuthContinuation({ locale, emailOtpProvider, requestedAccountTyp
 
   async function verifyEmailCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!email || verified || sending || verifying || code.length < 6 || codeGuard.begin('verify') !== 'ready') return;
     setVerifying(true);
     setNotice('');
+    let accepted = false;
     try {
       const { data: { user }, error } = await createSupabaseBrowserClient().auth.verifyOtp({ email, token: code, type: 'email' });
       if (error) throw error;
       if (!user) throw new Error('invalid_email_code');
+      accepted = true;
+      setVerified(true);
+      setCode('');
       window.dispatchEvent(new Event('cc:otp-verified'));
       window.history.replaceState(window.history.state, '', registrationContinuationPath(locale, requestedAccountType, intentId));
       await continueToAccount();
     } catch (error) {
+      if (!accepted) {
+        codeField.current?.focus();
+        codeField.current?.select();
+      }
       setNoticeKind('error');
       setNotice(authFailure(locale, error, error instanceof Error && error.message === 'account_type_conflict'
         ? conflictMessage
@@ -188,14 +203,16 @@ export function AuthContinuation({ locale, emailOtpProvider, requestedAccountTyp
           ? tx('تم التحقق من البريد. أعد تحميل الصفحة لإكمال الموافقة.', 'Your email was verified. Reload to finish accepting the terms.')
         : error instanceof Error && error.message === 'account_type_unavailable'
           ? tx('تعذر التحقق من نوع الحساب. حاول تسجيل الدخول مجددًا.', 'Could not verify the account type. Try signing in again.')
-          : tx('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزًا جديدًا.', 'The code is incorrect or expired. Request a new one.')));
+          : accepted
+            ? tx('تعذّرت متابعة التسجيل. حاول مرة أخرى.', 'Registration could not continue. Try again.')
+            : tx('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزًا جديدًا.', 'The code is incorrect or expired. Request a new one.')));
     } finally {
+      codeGuard.finish();
       setVerifying(false);
     }
   }
 
-  async function acceptTerms(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function acceptTerms() {
     if (!legalAccepted || verifying) return;
     setVerifying(true);
     setNotice('');
@@ -210,16 +227,18 @@ export function AuthContinuation({ locale, emailOtpProvider, requestedAccountTyp
   }
 
   async function leaveRegistration() {
+    if (verifying) return;
     setVerifying(true);
-    const { error } = await createSupabaseBrowserClient().auth.signOut({ scope: 'local' });
-    if (!error) {
+    try {
+      const { error } = await createSupabaseBrowserClient().auth.signOut({ scope: 'local' });
+      if (error) throw error;
       clearRegistrationIntent(intentId);
       window.location.replace(`/${locale}`);
-      return;
+    } catch (error) {
+      setVerifying(false);
+      setNoticeKind('error');
+      setNotice(authFailure(locale, error, tx('تعذر تسجيل الخروج. أعد المحاولة.', 'Could not sign out. Please retry.')));
     }
-    setVerifying(false);
-    setNoticeKind('error');
-    setNotice(tx('تعذر تسجيل الخروج. أعد المحاولة.', 'Could not sign out. Please retry.'));
   }
 
   return (
@@ -233,7 +252,7 @@ export function AuthContinuation({ locale, emailOtpProvider, requestedAccountTyp
           <a className="primary-btn" href={`/${locale}/${requestedAccountType ? 'register' : 'login'}`}>{tx('إعادة المحاولة', 'Try again')}</a>
         </> : legalStep ? <>
           <h1>{tx('أكمل إنشاء حسابك', 'Finish creating your account')}</h1>
-          <form className="onboarding-form" onSubmit={acceptTerms}>
+          <form className="onboarding-form" aria-busy={verifying} onSubmit={event => submitOnce(event, acceptTerms)}>
             {legalStep.canChooseType && <label>
               {tx('نوع الحساب', 'Account type')}
               <select value={legalAccountType} onChange={(event) => {
@@ -246,15 +265,21 @@ export function AuthContinuation({ locale, emailOtpProvider, requestedAccountTyp
             </label>}
             <LegalConsentControl locale={locale} accountType={legalAccountType} checked={legalAccepted} onChange={setLegalAccepted} />
             {notice && <div className="onboarding-message error" role="alert">{notice}</div>}
-            <button className="primary-btn" type="submit" disabled={!legalAccepted || verifying}>{tx('إكمال التسجيل', 'Complete registration')}</button>
+            <button className="primary-btn" type="submit" disabled={!legalAccepted || verifying}>{verifying ? tx('جارٍ المتابعة…', 'Continuing…') : tx('إكمال التسجيل', 'Complete registration')}</button>
             <button className="outline-btn account-sign-out" type="button" disabled={verifying} onClick={() => void leaveRegistration()}>{tx('الخروج من التسجيل', 'Leave registration')}</button>
           </form>
+        </> : verified ? <>
+          <h1>{tx('تم تأكيد البريد الإلكتروني', 'Email verified')}</h1>
+          {notice ? <>
+            <div className="onboarding-message error" role="alert">{notice}</div>
+            <a className="outline-btn" href={registrationContinuationPath(locale, requestedAccountType, intentId)}>{tx('متابعة التسجيل', 'Continue registration')}</a>
+          </> : <p role="status">{tx('جارٍ متابعة التسجيل…', 'Continuing registration…')}</p>}
         </> : emailOtpProvider ? <>
           <h1>{tx('أدخل رمز البريد الإلكتروني', 'Enter your email code')}</h1>
           <p>{tx('أدخل الرمز المرسل إلى البريد المرتبط بحساب تسجيل الدخول.', 'Enter the code sent to the email linked to your sign-in account.')}</p>
           {notice && <div className={`onboarding-message ${noticeKind}`} role={noticeKind === 'error' ? 'alert' : 'status'}>{notice}</div>}
-          <form className="onboarding-form" onSubmit={verifyEmailCode}>
-            <label>{tx('رمز التحقق', 'Verification code')}<input required inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={10} dir="ltr" value={code} onChange={(event) => setCode(normalizeEmailCode(event.target.value))} /></label>
+          <form className="onboarding-form" aria-busy={sending || verifying} onSubmit={verifyEmailCode}>
+            <label>{tx('رمز التحقق', 'Verification code')}<input ref={codeField} required readOnly={sending || verifying} inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={10} pattern="[0-9]{6,10}" dir="ltr" value={code} onChange={(event) => setCode(normalizeEmailCode(event.target.value))} /></label>
             <button className="primary-btn sign-in-submit" type="submit" disabled={verifying || sending || !email}>{verifying ? tx('جارٍ التحقق…', 'Verifying…') : tx('تأكيد البريد والمتابعة', 'Verify email and continue')}</button>
             <button className="onboarding-text-button" type="button" disabled={sending || verifying || !email} onClick={() => void sendEmailCode(email)}>{sending ? tx('جارٍ إرسال الرمز…', 'Sending code…') : tx('إعادة إرسال الرمز', 'Resend code')}</button>
           </form>
