@@ -44,8 +44,10 @@ export function ShopperAdminPanel({ locale }: { locale: Locale }) {
       setRevision((value) => value + 1);
       const success = restore ? tx('تمت استعادة الحساب.', 'Account restored.') : tx('نُقل الحساب إلى المحذوفات.', 'Account moved to deleted accounts.');
       setNotice({ error: false, text: success });
-    } catch {
-      setNotice({ error: true, text: tx('تعذر تحديث الحساب. حدّث القائمة وحاول مجددًا.', 'Could not update the account. Refresh the list and try again.') });
+    } catch (error) {
+      setNotice({ error: true, text: error instanceof Error && error.message === 'retry_later'
+        ? tx('طلبات كثيرة. انتظر دقيقة ثم حاول مجددًا.', 'Too many requests. Try again in a minute.')
+        : tx('تعذر تحديث الحساب. حدّث القائمة وحاول مجددًا.', 'Could not update the account. Refresh the list and try again.') });
     } finally {
       setBusy('');
     }

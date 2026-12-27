@@ -18,7 +18,11 @@ export function ReportListing({ kind, id, name, path, locale }: Props) {
   const [shareStatus, setShareStatus] = useState('');
   const [copyUrl, setCopyUrl] = useState('');
   const [signedIn, setSignedIn] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [ratingBusy, setRatingBusy] = useState(false);
+  const [reportBusy, setReportBusy] = useState(false);
+  const ratingPending = useRef(false);
+  const reportPending = useRef(false);
+  const lastRating = useRef(-Infinity);
   const requestId = useRef('');
   const ar = locale === 'ar';
 
@@ -44,26 +48,46 @@ export function ReportListing({ kind, id, name, path, locale }: Props) {
     return () => { active = false; subscription.unsubscribe(); };
   }, [kind, id, ar]);
 
-  async function rate(stars: number) {
-    setBusy(true);
+  async function rate(stars: number, clickedAt: number) {
+    if (!signedIn || ratingPending.current) return;
+    if (rating?.mine === stars) {
+      setRatingStatus(t('هذا تقييمك الحالي.', 'This is your current rating.'));
+      return;
+    }
+    if (clickedAt < lastRating.current + 1500) {
+      setRatingStatus(t('انتظر لحظة قبل تغيير تقييمك.', 'Wait a moment before changing your rating.'));
+      return;
+    }
+    ratingPending.current = true;
+    setRatingBusy(true);
     try {
-      const {data, error} = await createSupabaseBrowserClient().rpc('rate_listing', {p_kind: kind, p_target: id, p_stars: stars});
+      const {data, error, status} = await createSupabaseBrowserClient().rpc('rate_listing', {p_kind: kind, p_target: id, p_stars: stars});
+      if (status === 429) {
+        setRatingStatus(t('طلبات كثيرة. انتظر قليلًا قبل المحاولة.', 'Too many requests. Wait before retrying.'));
+        return;
+      }
       if (error) throw error;
+      lastRating.current = clickedAt;
       setRating(data);
       setRatingStatus(t('تم حفظ تقييمك.', 'Your rating was saved.'));
     } catch { setRatingStatus(t('تعذر حفظ التقييم. حاول مرة أخرى.', 'Could not save your rating. Try again.')); }
-    finally { setBusy(false); }
+    finally { ratingPending.current = false; setRatingBusy(false); }
   }
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!message.trim() || busy) return;
+    if (!signedIn || !message.trim() || reportPending.current) return;
     requestId.current ||= crypto.randomUUID();
-    setBusy(true);
+    reportPending.current = true;
+    setReportBusy(true);
     try {
-      const {error} = await createSupabaseBrowserClient().rpc('submit_listing_report', {
+      const {error, status} = await createSupabaseBrowserClient().rpc('submit_listing_report', {
         p_kind: kind, p_target: id, p_message: message.trim(), p_request: requestId.current,
       });
+      if (status === 429 || error?.message === 'report_rate_limit') {
+        setReportStatus(t('بلغت حد البلاغات. انتظر قبل إعادة الإرسال. نص البلاغ ما زال هنا.', 'Report limit reached. Wait before retrying. Your text is still here.'));
+        return;
+      }
       if (error) throw error;
       setReportStatus(t('تم إرسال البلاغ إلى الإدارة.', 'Your report was sent to the site administrators.'));
       setReportOpen(false);
@@ -71,7 +95,7 @@ export function ReportListing({ kind, id, name, path, locale }: Props) {
       requestId.current = '';
     } catch {
       setReportStatus(t('تعذر إرسال البلاغ. حاول مرة أخرى لاحقًا.', 'Could not send the report. Try again later.'));
-    } finally { setBusy(false); }
+    } finally { reportPending.current = false; setReportBusy(false); }
   }
 
   async function share() {
@@ -94,8 +118,8 @@ export function ReportListing({ kind, id, name, path, locale }: Props) {
       ? new Intl.NumberFormat(locale, {maximumFractionDigits: 1}).format(rating.average!) + ' / 5 · ' + t('عدد التقييمات','Ratings') + ' ' + rating.count
       : t('· لا توجد تقييمات بعد','· No ratings yet'))}</strong>
     <div className="listing-stars" role="group" aria-label={t('تقييمك من خمس نجوم','Your rating out of five')}>
-      {[1,2,3,4,5].map(n => <button key={n} type="button" aria-pressed={rating?.mine === n} disabled={!signedIn || busy}
-        aria-label={t('تقييم ' + n + ' من 5','Rate ' + n + ' out of 5')} onClick={() => void rate(n)}>
+      {[1,2,3,4,5].map(n => <button key={n} type="button" aria-pressed={rating?.mine === n} disabled={!signedIn || ratingBusy}
+        aria-label={t('تقييم ' + n + ' من 5','Rate ' + n + ' out of 5')} onClick={event => void rate(n, event.timeStamp)}>
         <Star size={21} fill={n <= (rating?.mine ?? rating?.average ?? 0) ? 'currentColor' : 'none'} />
       </button>)}
     </div>
@@ -108,8 +132,8 @@ export function ReportListing({ kind, id, name, path, locale }: Props) {
     {shareStatus && <small role="status">{shareStatus}</small>}
     {copyUrl && <label>{t('انسخ رابط المشاركة','Copy the share link')}<input readOnly dir="ltr" value={copyUrl} onFocus={e => e.target.select()}/></label>}
     {reportOpen && (signedIn ? <form className="onboarding-form" onSubmit={send}>
-      <label>{t('نص البلاغ','Report details')}<textarea required rows={3} maxLength={4000} value={message} onChange={e => { setMessage(e.target.value); requestId.current = ''; }} disabled={busy}/></label>
-      <button className="primary-btn" disabled={busy || !message.trim()}>{t('إرسال للإدارة','Send to administrators')}</button>
+      <label>{t('نص البلاغ','Report details')}<textarea required rows={3} maxLength={4000} value={message} onChange={e => { setMessage(e.target.value); requestId.current = ''; }} disabled={reportBusy}/></label>
+      <button className="primary-btn" disabled={reportBusy || !message.trim()}>{t('إرسال للإدارة','Send to administrators')}</button>
     </form> : <a href={'/' + locale + '/login'}>{t('سجّل الدخول لإرسال البلاغ', 'Sign in to submit a report')}</a>)}
     {reportStatus && <p role="status">{reportStatus}</p>}
   </section>;

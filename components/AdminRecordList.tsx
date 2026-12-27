@@ -155,6 +155,7 @@ export async function updateAdminRecord(endpoint: string, payload: Record<string
     body: JSON.stringify(payload),
   });
   const body = await response.json().catch(() => null) as AdminActionResponse | null;
+  if (response.status === 429) throw new Error('retry_later');
   if (!response.ok || !body) throw new Error(body?.error ?? 'action_failed');
   return body;
 }
@@ -174,6 +175,10 @@ export async function permanentlyDeleteSelected(
       if (result.deleted !== true) throw new Error('permanent_delete_failed');
       deleted += 1;
     } catch (error) {
+      if (error instanceof Error && error.message === 'retry_later') {
+        const text = permanentAccountDeletionError(error, locale);
+        return { text: (locale === 'ar' ? `تم حذف ${deleted} من ${records.length}. ` : `Deleted ${deleted} of ${records.length}. `) + text, error: true };
+      }
       failures.push(error);
     }
   }
@@ -195,6 +200,8 @@ export async function permanentlyDeleteSelected(
 export function permanentAccountDeletionError(error: unknown, locale: Locale) {
   const ar = locale === 'ar';
   switch (error instanceof Error ? error.message : '') {
+    case 'retry_later':
+      return ar ? 'طلبات كثيرة. انتظر دقيقة وحدّث القائمة قبل المحاولة مجددًا.' : 'Too many requests. Wait a minute and refresh the list before retrying.';
     case 'protected_account':
       return ar ? 'هذا الحساب محمي من الحذف النهائي.' : 'This account is protected from permanent deletion.';
     case 'permanent_delete_retry':

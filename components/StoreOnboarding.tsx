@@ -1,6 +1,7 @@
 'use client';
 
 import { storeContactNumber } from '@/lib/whatsapp';
+import { useAuthCooldown } from '@/lib/use-auth-cooldown';
 import { parseMapLocation } from '@/lib/map-location';
 import { reportFieldError, storeFormIssue, submitOnce } from '@/lib/form-submit';
 import { storeApplicationIntent } from '@/lib/store-application-intent';
@@ -20,7 +21,7 @@ import { clearRegistrationIntent, legalRegistrationStatus, registrationContinuat
 import styles from './Consent.module.css';
 
 type Notice = { kind: 'info' | 'error' | 'success'; text: string } | null;
-type SavedApplication = { slug: string; status: string; locationSaved?: boolean };
+type SavedApplication = { slug: string; status: string; locationSaved?: boolean; pinReady?: boolean | null };
 
 export function StoreOnboarding({ locale }: { locale: Locale }) {
   const ar = locale === 'ar';
@@ -37,6 +38,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
   const [locationUrl, setLocationUrl] = useState('');
   const [detectingLocation, setDetectingLocation] = useState(false);
   const [sendingLink, setSendingLink] = useState(false);
+  const cooldown = useAuthCooldown(locale);
   const [providerPending, setProviderPending] = useState(false);
   const [savingApplication, setSavingApplication] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -108,7 +110,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
   }, [configured, locale]);
 
   async function createPasswordAccount(event: React.FormEvent<HTMLFormElement>) {
-    if (sendingLink || providerPending) return;
+    if (sendingLink || providerPending || cooldown.waiting) return;
     if (!legalAccepted) {
       setNotice({ kind: 'error', text: tx('وافق على الشروط واطّلع على إشعار الخصوصية للمتابعة.', 'Agree to the terms and acknowledge the privacy notice to continue.') });
       return;
@@ -140,9 +142,11 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
       } else if (data.session) {
         window.location.assign(next);
       } else {
+        cooldown.onEmailSent();
         setNotice({ kind: 'success', text: tx(`أرسلنا رابط تأكيد إلى ${email.trim()}. افتحه في نفس المتصفح لإكمال الطلب.`, `We sent a confirmation link to ${email.trim()}. Open it in this browser to continue.`) });
       }
     } catch (error) {
+      cooldown.onFailure(error);
       clearRegistrationIntent(intentId);
       const authError = error as { code?: string; status?: number; message?: string };
       const code = authError.code ?? '';
@@ -208,7 +212,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
         setNotice({ kind: 'error', text: issue });
         return;
       }
-      const result = await response.json() as { error?: string; application?: SavedApplication; locationSaved?: boolean };
+      const result = await response.json() as { error?: string; application?: SavedApplication; locationSaved?: boolean; pinReady?: boolean | null };
       if (!response.ok || !result.application?.slug) {
         if (response.status === 401) throw new Error('authentication_required');
         if (result.error === 'refresh_required') throw new Error('refresh_required');
@@ -217,7 +221,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
         throw new Error('application_not_saved');
       }
       intent.complete();
-      setSavedApplication({ ...result.application, locationSaved: result.locationSaved });
+      setSavedApplication({ ...result.application, locationSaved: result.locationSaved, pinReady: result.pinReady });
       setNotice({ kind: result.locationSaved === false ? 'error' : 'success', text: result.locationSaved === false
         ? tx('تم حفظ الطلب، لكن لم يُحفظ رابط الموقع. يمكنك إضافته من لوحة المحل بعد ذلك.', 'Your application was saved, but the location link was not. You can add it later from the store dashboard.')
         : tx('احتفظ برقم الطلب لمتابعة حالته.', 'Keep your reference to track the application.') });
@@ -277,6 +281,9 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
                 ? <>سنراجع بيانات المحل قبل ظهوره في دليل <span className="cc-wordmark">CAIRO CLOTHES</span>. </>
                 : <>We will review the store details before it appears in the <span className="cc-wordmark">CAIRO CLOTHES</span> directory. </>)}
               {tx('رقم الطلب', 'Application reference')} <code dir="ltr">{savedApplication.slug}</code>
+              {savedApplication.pinReady != null && <span role="status"><br />{savedApplication.pinReady
+                ? tx('تم تحديد إحداثيات المحل للبحث القريب بعد الاعتماد.', 'Store coordinates are ready for nearby search after approval.')
+                : tx('حفظنا الرابط لكن تعذّر تحديد الإحداثيات. حدّد موقعك من داخل المحل في لوحة الإدارة للظهور في البحث القريب.', 'Link saved without coordinates. Detect your location at the store in the dashboard to appear in nearby searches.')}</span>}
             </span>
             {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
             <a className="primary-btn" href={`/${locale}/store-dashboard`}>{tx('تابع حالة الطلب في لوحة المحل', 'Track your application in the store dashboard')}</a>
@@ -304,7 +311,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
                 </span>
               </div>
               {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
-              <button className="primary-btn" type="submit" disabled={sendingLink || providerPending || !legalAccepted}>{sendingLink ? tx('جارٍ إنشاء الحساب وإرسال التأكيد…', 'Creating your account and sending confirmation…') : tx('إنشاء حساب المحل وإرسال رابط التأكيد', 'Create store account and send confirmation link')} ↗</button>
+              <button className="primary-btn" type="submit" disabled={sendingLink || providerPending || !legalAccepted || cooldown.waiting}>{cooldown.waiting ? cooldown.label : sendingLink ? tx('جارٍ إنشاء الحساب وإرسال التأكيد…', 'Creating your account and sending confirmation…') : tx('إنشاء حساب المحل وإرسال رابط التأكيد', 'Create store account and send confirmation link')} ↗</button>
               <small>{tx('أنشئ كلمة مرور من 8 أحرف على الأقل. بعد تأكيد البريد، ستعود إلى هذه الصفحة لإكمال طلب المحل.', 'Create a password of at least 8 characters. After confirming your email, you will return here to finish the store application.')}</small>
             </form>
           </>

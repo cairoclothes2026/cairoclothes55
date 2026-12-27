@@ -1,17 +1,14 @@
 import { createClient } from '@supabase/supabase-js';
 import { filterDemoProducts } from '@/lib/demo-filter';
-import { matchesImageContent } from '@/lib/image-content';
-import { productImageMaxBytes } from '@/lib/product-image';
+import { cachedPhoto, downloadPhoto, photoCache } from '@/lib/photo-bytes';
 import { isProductImageId, storageImageUrl } from '@/lib/product-image-path';
-import { SITE_ORIGIN } from '@/lib/site-seo';
 
 type Context = { params: Promise<{ id: string }> };
 type Photo = { id: string; store_id: string; images: string[]; updated_at: string };
-type PhotoCache = { cache: Cache; key: string };
 
 const cache = 'private, no-store';
 const fail = (status: number, missing = false) => new Response(null, { status, headers: {
-  'Cache-Control': cache, ...(missing ? { 'X-CC-Photo-State': 'missing' } : {}),
+  'Cache-Control': cache, ...(status === 503 ? { 'Retry-After': '2' } : {}), ...(missing ? { 'X-CC-Photo-State': 'missing' } : {}),
 } });
 
 // Anonymous RLS only, even for signed-in managers. One narrow query avoids
@@ -38,81 +35,6 @@ async function publishedPhoto(id: string, slot: number) {
   return image ? { id, storeId: data.store_id, image, updatedAt: data.updated_at, count } : fail(404, true);
 }
 
-// Cache validated bytes only. Every request must first resolve the current
-// store, image URL and revision through the anonymous publication check.
-async function photoCache(photo: { id: string; storeId: string; image: string; updatedAt: string }): Promise<PhotoCache | undefined> {
-  if (!photo.updatedAt || !SITE_ORIGIN?.startsWith('https://') || typeof caches === 'undefined') return;
-  try {
-    const input = JSON.stringify([photo.storeId, photo.id, photo.image, photo.updatedAt]);
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-    const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-    return { cache: await caches.open('cc-published-photos-v1'), key: `${SITE_ORIGIN}/_edge/photos/${hash}` };
-  } catch {
-    return undefined;
-  }
-}
-
-function photoType(res: Response) {
-  const mime = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
-  const length = res.headers.get('content-length');
-  if (res.status !== 200 || !/^image\/(jpeg|png|webp)$/.test(mime)
-    || (length !== null && (!/^\d+$/.test(length) || Number(length) < 1 || Number(length) > productImageMaxBytes))) return;
-  return mime;
-}
-
-async function readPhoto(res: Response, type: string) {
-  if (!res.body) return null;
-  const reader = res.body.getReader();
-  const parts: BlobPart[] = [];
-  let size = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > productImageMaxBytes) {
-      // A cloned cache stream can wait for its other branch on cancellation.
-      void reader.cancel().catch(() => {});
-      return null;
-    }
-    parts.push(value.slice());
-  }
-  const length = res.headers.get('content-length');
-  if (length !== null && size !== Number(length)) return null;
-  const photo = new Blob(parts, { type });
-  return await matchesImageContent(photo) ? photo : null;
-}
-
-async function cachedPhoto({ cache, key }: PhotoCache) {
-  try {
-    const res = await cache.match(key);
-    if (!res) return;
-    const type = photoType(res);
-    if (!type || res.headers.get('X-CC-Photo-Key') !== key) {
-      void res.body?.cancel().catch(() => {});
-      return;
-    }
-    const photo = await readPhoto(res, type);
-    const tag = res.headers.get('X-CC-Grid-Tag');
-    // Entries predating the grid validator may have no tag.
-    const etag = tag && /^W\/"cc-grid-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"$/.test(tag) ? tag : null;
-    if (photo) return { photo, etag };
-  } catch {
-    // A cache error must go back through storage validation.
-    return undefined;
-  }
-}
-
-async function cachePhoto({ cache, key }: PhotoCache, photo: Blob, tag: string) {
-  try {
-    await cache.put(key, new Response(photo, { headers: {
-      'Content-Type': photo.type, 'Cache-Control': 'public, max-age=3600',
-      'X-CC-Photo-Key': key, 'X-CC-Grid-Tag': tag,
-    } }));
-  } catch {
-    // A failed cache write does not invalidate the already verified bytes.
-  }
-}
-
 async function serve(ctx: Context, method: 'GET' | 'HEAD', slot = 0) {
   const start = Date.now();
   const { id } = await ctx.params;
@@ -133,23 +55,9 @@ async function serve(ctx: Context, method: 'GET' | 'HEAD', slot = 0) {
     const entry = await photoCache(published);
     const hit = entry && await cachedPhoto(entry);
     if (hit) return respond(hit.photo.type, 'hit', hit.photo, hit.etag);
-    // Public storage responds with X-Robots-Tag: none. Serve only validated
-    // bytes under our own URL, with no upstream cookies or forwarded headers.
-    const res = await fetch(published.image, {
-      method, credentials: 'omit', redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(8_000),
-    });
-    const mime = photoType(res);
-    if (!mime) {
-      await res.body?.cancel();
-      return res.status === 404 ? fail(404, true) : fail(502);
-    }
-    const state = entry ? 'miss' : 'bypass';
-    if (method === 'HEAD') return respond(mime, state, null);
-    const photo = await readPhoto(res, mime);
-    if (!photo) return fail(502);
-    const tag = entry ? `W/"cc-grid-${crypto.randomUUID()}"` : null;
-    if (entry && tag) await cachePhoto(entry, photo, tag);
-    return respond(mime, state, photo, tag);
+    const result = await downloadPhoto(published.image, method, entry);
+    if ('error' in result) return fail(result.error, result.error === 404);
+    return respond(result.type, entry ? 'miss' : 'bypass', result.photo, result.tag);
   } catch {
     return fail(502);
   }

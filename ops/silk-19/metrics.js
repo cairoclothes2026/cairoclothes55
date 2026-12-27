@@ -1,7 +1,16 @@
-export function record(env,kind,status,start,code=0,bytes=0){
+export function record(env,kind,status,start,code=0,bytes=0,bucket){
   try{
-    env.CC_PERF?.writeDataPoint({indexes:[kind],blobs:[kind,status],doubles:[Math.max(0,Date.now()-start),code,bytes]})
+    env.CC_PERF?.writeDataPoint({indexes:[kind],blobs:bucket?[kind,status,bucket]:[kind,status],doubles:[Math.max(0,Date.now()-start),code,bytes]})
   }catch{}
+}
+
+// This measures deliveries we can observe, not unseen backlog at the provider.
+export function recordDelivery(env,msg,start){
+  const queued=msg.timestamp instanceof Date?msg.timestamp.getTime():msg.body?.at;
+  if(!Number.isSafeInteger(queued)||queued<start-86400000||queued>start+60000)return;
+  const work=msg.body?.kind==="store-application"?"notification":"photo";
+  const attempts=Number.isSafeInteger(msg.attempts)&&msg.attempts>0?Math.min(100,msg.attempts):1;
+  record(env,"queue-age",work,queued,attempts);
 }
 export function validId(id){
   return typeof id==="string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)
@@ -48,6 +57,7 @@ export async function sendNotice(env,kind,id,revision,verifiedOwner){
       });
       await result.body?.cancel();
       if(result.ok)return "accepted";
+      if(result.status===429)return "limited";
       if(result.status<500)return "rejected";
     }catch{ /* A timeout may follow acceptance. Reuse the same key. */ }
     if(!attempt)await new Promise(resolve=>setTimeout(resolve,350));

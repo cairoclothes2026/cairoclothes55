@@ -4,6 +4,7 @@ import { reportFieldError, submitOnce } from '@/lib/form-submit';
 
 import { AuthProviderButtons } from '@/components/AuthProviderButtons';
 import { authFailure, registrationEmailNotice } from '@/lib/auth-feedback';
+import { useAuthCooldown } from '@/lib/use-auth-cooldown';
 import { PageBrand } from '@/components/PageBrand';
 import { LegalConsentControl } from '@/components/LegalConsentControl';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -29,6 +30,7 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const cooldown = useAuthCooldown(locale);
   const [providerPending, setProviderPending] = useState(false);
   const [notice, setNotice] = useState<Notice>(callbackFailed ? {
     kind: 'error',
@@ -102,7 +104,7 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
   }
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
-    if (busy || providerPending) return;
+    if (busy || providerPending || cooldown.waiting) return;
     const form = event.currentTarget;
     setBusy(true);
     setNotice(null);
@@ -111,6 +113,7 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
       if (error) throw error;
       await continueByAccountType();
     } catch (error) {
+      cooldown.onFailure(error);
       if ((error as { code?: string })?.code === 'invalid_credentials') {
         form.querySelector<HTMLInputElement>('#account-password-3')?.focus();
       }
@@ -123,7 +126,7 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
   }
 
   async function registerByEmail(event: FormEvent<HTMLFormElement>) {
-    if (busy || providerPending) return;
+    if (busy || providerPending || cooldown.waiting) return;
     if (!legalAccepted) {
       setNotice({ kind: 'error', text: tx('وافق على الشروط واطّلع على إشعار الخصوصية للمتابعة.', 'Agree to the terms and acknowledge the privacy notice to continue.') });
       return;
@@ -155,9 +158,11 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
         window.location.assign(next);
       } else {
         if (error || data.user?.identities?.length === 0) clearRegistrationIntent(intentId);
+        cooldown.onEmailSent();
         setNotice({ kind: 'success', text: registrationEmailNotice(locale) });
       }
     } catch (error) {
+      cooldown.onFailure(error);
       clearRegistrationIntent(intentId);
       setNotice({ kind: 'error', text: authFailure(locale, error,
         tx('تعذّر إنشاء الحساب. تحقّق من البريد وكلمة المرور ثم حاول مرة أخرى.', 'Could not create the account. Check the email and password, then try again.')) });
@@ -220,7 +225,7 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
               </span>
             </div>
             {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
-            <button className="primary-btn sign-in-submit" type="submit" disabled={busy || providerPending || !legalAccepted}>{busy ? tx('جارٍ إنشاء الحساب…', 'Creating account…') : tx('إنشاء حساب متسوّق', 'Create shopper account')}</button>
+            <button className="primary-btn sign-in-submit" type="submit" disabled={busy || providerPending || !legalAccepted || cooldown.waiting}>{cooldown.waiting ? cooldown.label : busy ? tx('جارٍ إنشاء الحساب…', 'Creating account…') : tx('إنشاء حساب متسوّق', 'Create shopper account')}</button>
           </form> : <form method="post" className="onboarding-form" aria-busy={busy} onSubmit={event => submitOnce(event, signIn)}>
             <label>{tx('البريد الإلكتروني', 'Email address')}<input required name="email" type="email" autoComplete="username" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
             <div className="onboarding-field">
@@ -232,7 +237,7 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
             </div>
             <a className="onboarding-text-button" href={`/${locale}/forgot-password`}>{tx('نسيت كلمة المرور؟', 'Forgot password?')}</a>
             {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
-            <button className="primary-btn sign-in-submit" type="submit" disabled={busy || providerPending}>{busy ? tx('جارٍ تسجيل الدخول…', 'Signing in…') : tx('تسجيل الدخول', 'Sign in')}</button>
+            <button className="primary-btn sign-in-submit" type="submit" disabled={busy || providerPending || cooldown.waiting}>{cooldown.waiting ? cooldown.label : busy ? tx('جارٍ تسجيل الدخول…', 'Signing in…') : tx('تسجيل الدخول', 'Sign in')}</button>
           </form>}
           {!registering && <p className="account-register-prompt">{locale === 'ar' ? 'ليس لديك حساب؟' : <>New to <span className="cc-wordmark">CAIRO CLOTHES</span>?</>} <a href={`/${locale}/register`}>{tx('حساب جديد', 'Create account')}</a></p>}
         </>}

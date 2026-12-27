@@ -157,6 +157,45 @@ test('a normal photo submission and a replacement each reserve exactly one uploa
   }
 });
 
+test('a full replacement reserve gets a distinct conflict without deleting files on storage errors', async t => {
+  const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDDsAAAAASUVORK5CYII=', 'base64');
+  for (const stored of [21,22]) {
+    const calls = fixture(t, {wait:0});
+    const db = globalThis.merchantTestDb;
+    const originalRpc = db.rpc;
+    db.rpc = (name, params) => name === 'owner_photo_summary'
+      ? {data:{stored, unlinked:stored - 20, review:0}} : originalRpc(name, params);
+    db.storage.from = () => ({ upload: async () => ({error:{status:403}}) });
+    const result = await save({upload:true,bytes});
+    assert.equal(result.status,stored === 22 ? 409 : 502);
+    assert.equal((await result.json()).error,stored === 22 ? 'store_storage_full' : 'image_upload_failed');
+    assert.deepEqual(calls,[['reserve_merchant_product_write',{p_store_id:shop, p_upload:true}]]);
+  }
+});
+
+test('admission rejects a third multipart request before reading its body and releases capacity on parse failure', async t => {
+  fixture(t);
+  const url = new URL('https://shop.invalid/api/merchant/products');
+  const bodies = [];
+  const submit = () => {
+    const request = new Request(url, {
+      method:'PATCH', headers:{origin:url.origin, 'Content-Type':'multipart/form-data; boundary=test'},
+      body:new ReadableStream({start(controller){bodies.push(controller);}}), duplex:'half',
+    });
+    return [request, PATCH(Object.assign(request, {nextUrl:url}))];
+  };
+  const first = submit(), second = submit(), [untouched, third] = submit();
+  const denied = await third;
+  assert.equal(denied.status,429);
+  assert.equal(denied.headers.get('Retry-After'),'3');
+  assert.equal(untouched.bodyUsed,false);
+  for (const body of bodies) body.close();
+  assert.equal((await first[1]).status,400);
+  assert.equal((await second[1]).status,400);
+  const next = await save({upload:true});
+  assert.equal(next.headers.get('Retry-After'),'17');
+});
+
 test('cleanup uses a specific server claim only after a definite product rejection', async t => {
   const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDDsAAAAASUVORK5CYII=', 'base64');
   for (const [status, cleanup] of [[409,true],[409,false],[409,new Error('unavailable')],[408,true],[503,true],[0,true]]) {

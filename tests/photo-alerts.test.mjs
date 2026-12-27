@@ -13,6 +13,7 @@ const hooks = registerHooks({
       'export const createSupabaseServerClient = () => globalThis.alertTestDb'
     );
     if (name === '@/lib/admin-session') return next(new URL('../lib/admin-session.ts', import.meta.url).href, context);
+    if (name === '@/lib/store-request') return next(new URL('../lib/store-request.ts', import.meta.url).href, context);
     if (context.parentURL === wrapper && name === './silk-assets.js') return fixture('export default {}');
     if (context.parentURL === wrapper && name === './index.js') return fixture(
       'export default {fetch: (request,env) => env.handler(request)}'
@@ -21,6 +22,7 @@ const hooks = registerHooks({
   },
 });
 const { GET, POST } = await import('../app/api/admin/photo-alerts/route.ts');
+const { POST: productClick } = await import('../app/api/product-click/route.ts');
 const { default: worker } = await import(wrapper);
 hooks.deregister();
 test.afterEach(() => { delete globalThis.alertTestDb; });
@@ -29,6 +31,46 @@ const path = '/api/admin/photo-alerts';
 const marker = 'x-cc-photo-alerts';
 const id = '01000000-0000-4000-8000-000000000001';
 const otherId = '01000000-0000-4000-8000-000000000002';
+
+test('release wrapper times actual localized section routes, excludes private URLs and scrubs path details',async()=>{
+  const events=[];
+  const env={handler:()=>new Response('<html/>',{headers:{'content-type':'text/html'}}),
+    CC_PERF:{writeDataPoint:point=>events.push(point)}};
+  for(const locale of ['ar','en']){
+    for(const page of ['men','women','kids','locations','products','stores']){
+      const route='/'+locale+'/'+page+(page==='locations'?'/example-private':'')+'?q=sensitive';
+      const r=await worker.fetch(new Request('https://site.invalid'+route),env,{});
+      assert.match(r.headers.get('server-timing'),/app;dur=/);
+      assert.deepEqual(events.at(-1).blobs,['page','ok',page]);
+    }
+    const count=events.length;
+    await worker.fetch(new Request('https://site.invalid/'+locale+'/account'),env,{});
+    assert.equal(events.length,count);
+  }
+  assert.doesNotMatch(JSON.stringify(events),/example-private|sensitive/);
+});
+
+test('click route preserves the event, masks network identity and only returns a retry time for throttling',async t=>{
+  const origin='https://site.invalid', old=process.env.CATALOG_CLICK_KEY;
+  t.after(()=>{ if(old===undefined)delete process.env.CATALOG_CLICK_KEY; else process.env.CATALOG_CLICK_KEY=old; });
+  process.env.CATALOG_CLICK_KEY='fixture';
+  for(const code of [204,429,404,503]){
+    const req=new Request(origin+'/api/product-click',{method:'POST',headers:{origin,'cf-connecting-ip':'192.0.2.1'},
+      body:JSON.stringify({id,event:otherId})});
+    req.nextUrl=new URL(req.url);
+    globalThis.alertTestDb={rpc:async(name,args)=>{
+      assert.equal(name,'record_catalog_click');
+      assert.equal(args.p_event,otherId);
+      assert.equal(args.p_product,id);
+      assert.match(args.p_visitor,/^[a-f0-9]{64}$/);
+      assert.equal(JSON.stringify(args).includes('192.0.2.1'),false);
+      return {data:code};
+    }};
+    const response=await productClick(req);
+    assert.equal(response.status,code);
+    assert.equal(response.headers.has('retry-after'),code===429);
+  }
+});
 const request = (route = path, method = 'GET') => new Request('https://site.invalid' + route, {
   method, headers: {[marker]:'allowed'},
 });
@@ -89,7 +131,7 @@ test('admin reads one bounded list, keeps session headers and returns only valid
   assert.equal(response.headers.get('set-cookie'),'test=refreshed');
   assert.equal(response.headers.has('content-length'),false);
   assert.equal(response.headers.has('etag'),false);
-  assert.deepEqual(await response.json(),{alerts:[
+  assert.deepEqual(await response.json(),{complete:true,alerts:[
     {productId:otherId,failedAt:second},{productId:id,failedAt:first},
   ]});
   env.PHOTO_ALERTS.list = () => { throw Error('storage details'); };
@@ -171,12 +213,12 @@ test('only new store applications post a private idempotent notification without
   await consumer.queue({messages:[message,message]},{PHOTO_ALERTS:{put(...args){writes.push(args);}}});
   assert.equal(ack,2);
   assert.deepEqual(writes[0],writes[1]);
-  assert.deepEqual(writes[0],['z:application:'+id,'1',{expiration:Math.floor(at/1000)+86400,metadata:{at}}]);
+  assert.deepEqual(writes[0],['z:latest:'+(9999999999999-at),'1',{expiration:Math.floor(at/1000)+86400,metadata:{at}}]);
   const response=await worker.fetch(request(),{
     handler:()=>Response.json({},{headers:{[marker]:'allowed'}}),
     PHOTO_ALERTS:{list:()=>({keys:[{name:writes[0][0],metadata:{at}}]})}
   });
-  assert.deepEqual(await response.json(),{alerts:[],lastApplication:at});
+  assert.deepEqual(await response.json(),{alerts:[],lastApplication:at,complete:true});
 });
 
 test('timing endpoint accepts only anonymous bounded durations and fixed labels',async()=>{

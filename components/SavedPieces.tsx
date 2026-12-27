@@ -11,7 +11,7 @@ import { useSavedPieces } from '@/lib/use-saved-pieces';
 
 export function SavedPieces({ locale, profileId }: { locale: Locale; profileId: string }) {
   const ar = locale === 'ar';
-  const { pieces, loading, loadError, writeError, pendingIds, retry, setSaved } = useSavedPieces(profileId);
+  const { pieces, loading, loadError, writeError, pendingIds, retry, hasMore, loadMore, setSaved } = useSavedPieces(profileId);
 
   return (
     <section className="account-saved-pieces" id="saved-pieces" aria-labelledby="saved-pieces-title">
@@ -20,7 +20,7 @@ export function SavedPieces({ locale, profileId }: { locale: Locale; profileId: 
       {loadError && (
         <div className="onboarding-message error" role="alert">
           {ar ? 'تعذر تحميل القطع المحفوظة.' : 'Could not load your saved pieces.'}
-          <button type="button" className="onboarding-text-button" onClick={retry}>{ar ? 'إعادة المحاولة' : 'Retry'}</button>
+          <button type="button" className="onboarding-text-button" disabled={pendingIds.size > 0} onClick={retry}>{ar ? 'إعادة المحاولة' : 'Retry'}</button>
         </div>
       )}
       {writeError && <p className="onboarding-message error" role="alert">{ar ? 'تعذر إزالة القطعة. حاول مرة أخرى.' : 'Could not remove the item. Try again.'}</p>}
@@ -46,7 +46,7 @@ export function SavedPieces({ locale, profileId }: { locale: Locale; profileId: 
                 {visible && <WhatsAppLink compact number={visible.store?.whatsapp ?? undefined}
                   phone={visible.store?.phone ?? undefined} locale={locale}
                   product={{ id, ar: visible.name_ar, en: visible.name_en }} />}
-                <button type="button" disabled={pendingIds.has(id)} onClick={() => void setSaved(id, false)} aria-label={ar ? 'إزالة ' + name : 'Remove ' + name}>
+                <button type="button" disabled={loading || pendingIds.has(id)} onClick={() => void setSaved(id, false)} aria-label={ar ? 'إزالة ' + name : 'Remove ' + name}>
                   <X size={18} aria-hidden="true" />
                 </button>
               </li>
@@ -54,6 +54,9 @@ export function SavedPieces({ locale, profileId }: { locale: Locale; profileId: 
           })}
         </ul>
       )}
+      {hasMore && <button type="button" className="onboarding-text-button" disabled={loading || pendingIds.size > 0} onClick={loadMore}>
+        {ar ? 'عرض المزيد من المفضلة' : 'Load more favourites'}
+      </button>}
     </section>
   );
 }

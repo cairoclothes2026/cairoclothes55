@@ -8,11 +8,11 @@ Prerequisites: Node.js 22.23+ (22.x), 24.22+ (24.x), or 26.12+ (26.x) and npm. F
 
 ```sh
 npm install
-cp .env.example .env.local
+cp supabase/bootstrap/environment.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000`. The interface runs on fictional in-code demo data without Supabase credentials. On Windows PowerShell, copy the environment template with `Copy-Item .env.example .env.local`.
+Open `http://localhost:3000`. The interface runs on fictional in-code demo data without Supabase credentials. On Windows PowerShell, copy the environment template with `Copy-Item supabase/bootstrap/environment.example .env.local`.
 
 For the configured production domain, set `NEXT_PUBLIC_SITE_URL=https://cairoclothes.com` in the Cloudflare build environment and configure the public Supabase URL/key. The site keeps pages out of search while it is using demo data or a local/staging origin. Once live data and the canonical HTTPS origin are configured, public discovery, store, and product pages can be indexed; account and management routes remain excluded. Submit `/sitemap.xml` in Google Search Console after deployment.
 
@@ -35,7 +35,7 @@ Arabic uses RTL and English uses LTR. The approved palette is navy `#071B35`, bu
 
 ## Supabase / PostgreSQL
 
-The base model is in `supabase/migrations/0001_initial_schema.sql`, store submission is secured in `0002_secure_store_applications.sql`, trusted admin review is in `0003_admin_store_review.sql`, membership-only RLS policies are scoped to signed-in users in `0004_scope_store_membership_policies.sql`, product image storage is configured in `0005_product_image_storage.sql`, and reversible bulk store actions are in `0010_admin_bulk_store_actions.sql`. Apply migrations in order, then apply the fictional demo seed. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local`. The public catalog reads active rows under RLS. Store applications require an email link and are saved as pending; the database derives the owner from `auth.uid()` and records consent. Admins can view every application status and approve or reject any pending request other than their own; decisions are logged. Admins can approve all eligible pending requests or hide every store from public discovery while retaining its history, with individual restore controls. Add `http://localhost:3000/auth/callback` to Supabase Auth's allowed redirect URLs before testing email links. Follow `supabase/ADMIN_SETUP.md` to grant the first admin role manually.
+The base model is in `supabase/migrations/0001_initial_schema.sql`, store submission is secured in `0002_secure_store_applications.sql`, trusted admin review is in `0003_admin_store_review.sql`, membership-only RLS policies are scoped to signed-in users in `0004_scope_store_membership_policies.sql`, product image storage is configured in `0005_product_image_storage.sql`, and reversible bulk store actions are in `0010_admin_bulk_store_actions.sql`. Use the [fresh-install procedure](./docs/catalog-upgrade-AR.md) on an empty project. The SQL demo seed is for isolated offline tests only. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local`. The public catalog reads active rows under RLS. Store applications require an email link and are saved as pending; the database derives the owner from `auth.uid()` and records consent. Admins can view every application status and approve or reject any pending request other than their own; decisions are logged. Admins can approve all eligible pending requests or hide every store from public discovery while retaining its history, with individual restore controls. Add `http://localhost:3000/auth/callback` to Supabase Auth's allowed redirect URLs before testing email links. Follow `supabase/ADMIN_SETUP.md` to grant the first admin role manually.
 
 The schema has customer profiles, areas, stores and memberships, products, favorites, product views, store offers/coupons, and coupon redemption records. Store status and profile roles are not editable by merchant-facing database grants. Admin approvals and redemption writes are intentionally reserved for authenticated trusted server code. Review RLS and test role isolation before connecting real data.
 

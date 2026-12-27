@@ -70,7 +70,7 @@ export const getPublicCatalog = cache((id?: string, mode: 'all' | 'discovery' = 
 
 export const getStoreCatalog = cache((slug: string) => {
   const stores = demoStores.filter((item) => item.slug === slug);
-  return publicRead('store:' + slug, (db) => readStore(db, slug), {
+  return publicRead('store:' + slug, (db) => readStore(db, slug, undefined, 'cards'), {
     ...demoCatalog, stores, products: demoProducts.filter((item) => item.storeId === stores[0]?.id),
   });
 });

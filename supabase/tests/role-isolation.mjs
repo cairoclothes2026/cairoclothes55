@@ -5,12 +5,14 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { readdir, readFile } from 'node:fs/promises';
+import { emptyProject } from './empty-project.mjs';
 
 const local = createRequire(resolve(process.argv[2] ?? '.', 'package.json'));
 const { PGlite } = local('@electric-sql/pglite');
 const { pgcrypto } = local('@electric-sql/pglite/contrib/pgcrypto');
 const migrations = new URL('../migrations/', import.meta.url);
-const db = new PGlite({ extensions: { pgcrypto } });
+const { pg_trgm } = local('@electric-sql/pglite/contrib/pg_trgm');
+const db = new PGlite({ extensions: { pgcrypto, pg_trgm } });
 const query = async (sql, params = []) => (await db.query(sql, params)).rows;
 const checks = [];
 let step = 'bootstrap';
@@ -21,37 +23,7 @@ const sessionId = i => '20000000-0000-4000-8000-' + String(i).padStart(12, '0');
 const photoPrefix = 'https://njngevsrmxecrpwfhzdx.supabase.co/storage/v1/object/public/product-images/';
 
 async function bootstrap() {
-  await db.exec(`
-    create role anon;
-    create role authenticated;
-    create role service_role;
-    create schema auth;
-    create schema storage;
-    create table auth.users (
-      id uuid primary key, email text, phone text, created_at timestamptz default now(),
-      raw_app_meta_data jsonb default '{}', raw_user_meta_data jsonb default '{}',
-      last_sign_in_at timestamptz, deleted_at timestamptz, banned_until timestamptz
-    );
-    create table auth.sessions (id uuid primary key, user_id uuid, created_at timestamptz, not_after timestamptz);
-    create table auth.identities (user_id uuid, provider text);
-    create function auth.uid() returns uuid language sql stable as $$
-      select nullif(current_setting('sample.actor', true), '')::uuid
-    $$;
-    create function auth.jwt() returns jsonb language sql stable as $$
-      select jsonb_build_object('session_id',current_setting('sample.sid',true),'aal',current_setting('sample.aal',true))
-    $$;
-    create table storage.buckets (
-      id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]
-    );
-    create table storage.objects (bucket_id text,name text,owner_id text,created_at timestamptz default now(), primary key(bucket_id,name));
-    create function storage.foldername(text) returns text[] language sql immutable as $$
-      select (string_to_array($1, '/'))[1:cardinality(string_to_array($1, '/'))-1]
-    $$;
-    grant usage on schema auth,storage to anon,authenticated;
-    -- RLS must govern access to this synthetic table even with SQL grants.
-    grant select, insert, update, delete on storage.objects to anon, authenticated;
-    alter table storage.objects enable row level security;
-  `);
+  await emptyProject(db);
   const files = (await readdir(migrations)).filter(f => /^\d{4}_.*\.sql$/.test(f) && Number(f.slice(0, 4)) <= 38).sort();
   assert.ok(files.at(-1).startsWith('0038_'));
   for (const name of files) {
@@ -320,6 +292,7 @@ try {
     step = file;
     await db.exec(await readFile(new URL(file, migrations), 'utf8'));
   }
+  await db.exec(await readFile(new URL('20261228000200_index_image_references.sql', migrations), 'utf8'));
   const { exerciseDetachedImages } = await import('./detached-images.mjs');
   await exerciseDetachedImages({ db, query, testRole, actorId, storeId, sessionId, photoPrefix });
   console.log(JSON.stringify({scope:'local synthetic PGlite detached images',passed:checks.length-beforeDetached,
@@ -379,6 +352,7 @@ try {
   step = 'discovery cursor and filters';
   await db.exec(await readFile(new URL('20261225230017_discovery_cursor.sql', migrations), 'utf8'));
   await db.exec(await readFile(new URL('20261225231110_optimize_discovery_and_favorites.sql', migrations), 'utf8'));
+  await db.exec(await readFile(new URL('20261228000300_search_projection.sql', migrations), 'utf8'));
   const { exerciseDiscovery } = await import('./discovery-pages.mjs');
   await exerciseDiscovery({ db, query, testRole, storeId });
   console.log('PASS discovery cursor and filters');
@@ -390,10 +364,40 @@ try {
   const { exerciseApplicationRetries } = await import('./application-retries.mjs');
   await exerciseApplicationRetries({ db, query, testRole, actorId });
   console.log('PASS application and search retries');
+  await db.exec(await readFile(new URL('../bootstrap/catalog_cache.sql', migrations), 'utf8'));
   await db.exec(await readFile(new URL('20261227000200_catalog_scopes.sql', migrations), 'utf8'));
+  await db.exec(await readFile(new URL('20261228000100_product_statement_revisions.sql', migrations), 'utf8'));
   const { exerciseScopes } = await import('./catalog-scopes.mjs');
   await exerciseScopes({ db, query, storeId });
   console.log('PASS catalog revision isolation');
+  step = 'owner photo summary';
+  await db.exec(await readFile(new URL('20261228000400_owner_photo_summary.sql', migrations), 'utf8'));
+  await query("update storage.objects set created_at = now() - interval '25 hours' where name=$1", [folder+'a.webp']);
+  const summary = 'select public.owner_photo_summary($1) as stats';
+  await testRole('photo usage',1,'aal1',async expect => {
+    await expect('counts cover staging slots', 'select (stats->>\'stored\')::int as n from ('+summary+') t',[storeId(1)],[{n:22}]);
+    await expect('old unlinked file needs review','select (stats->>\'review\')::int > 0 as flagged from ('+summary+') t',[storeId(1)],[{flagged:true}]);
+    await expect('no cross-store counts',summary,[storeId(2)],'42501');
+  });
+  await testRole('private photo summary',0,'',async expect => {
+    await expect('no public counts',summary,[storeId(1)],'42501');
+  });
+  console.log('PASS private photo summary');
+  step = 'public pin bounds';
+  await db.exec(await readFile(new URL('20261228000500_public_pin_bounds.sql', migrations), 'utf8'));
+  await testRole('pin bounds',0,'',async expect => {
+    await db.exec('reset role');
+    await query('update public.stores set latitude=30,longitude=31 where id=$1',[storeId(1)]);
+    await query("update public.stores set latitude=29,longitude=34,status='paused' where id=$1",[storeId(2)]);
+    await db.exec('set local role anon');
+    await expect('only active coordinates included',
+      "select b from jsonb_array_elements(public.cc_pin_bounds()) b where b->>'area_id'='test-zone'",[],
+      [{ b:{area_id:'test-zone',south:30,north:30,west:31,east:31,needs_link:false} }]);
+  });
+  console.log('PASS public pin bounds');
+  step = 'generated columns with merchant writes';
+  await exerciseMerchantCreation({ db, query, testRole, actorId, storeId, sessionId, photoPrefix });
+  console.log('PASS product creation and replay after search migration');
   step = 'privacy cutover and retention';
   const beforePrivacy = checks.length;
   const { exercisePrivacy } = await import('./privacy.mjs');
@@ -402,7 +406,7 @@ try {
     await db.exec(await readFile(new URL(step, migrations), 'utf8'));
   };
   const restore = process.argv.includes('--restore')
-    ? saved => new PGlite({loadDataDir:saved,extensions:{pgcrypto}}) : undefined;
+    ? saved => new PGlite({loadDataDir:saved,extensions:{pgcrypto,pg_trgm}}) : undefined;
   await exercisePrivacy({ db, query, testRole, actorId, storeId, sessionId, migrate, restore });
   console.log(JSON.stringify({scope:'privacy cutover, deletion and retention',passed:checks.length-beforePrivacy}));
   if (process.argv.includes('--restore')) {

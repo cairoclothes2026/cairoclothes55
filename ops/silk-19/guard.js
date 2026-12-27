@@ -151,6 +151,7 @@ function reportFailure(env, path, code, started) {
 export function wrapSite(site, clock = Date.now) {
   const timing = optionalBudget(100);
   const clicks = optionalBudget(60);
+  const clickMetrics = optionalBudget(70);
   const diagnostics = optionalBudget(10);
   return {
     ...site,
@@ -158,19 +159,30 @@ export function wrapSite(site, clock = Date.now) {
       const {pathname} = new URL(request.url);
       const start = clock();
       let response;
+      const click = pathname === '/api/product-click' && request.method === 'POST';
+      let localLimit = false;
       try {
         const denied = guardRequest(request);
-        if (denied) return await guardResponse(request,denied);
         const budget = pathname === '/api/ui-timing' ? timing : pathname === '/api/product-click' ? clicks : null;
-        response = request.method === 'POST' && budget && !budget(start)
+        localLimit = !denied && request.method === 'POST' && !!budget && !budget(start);
+        response = denied || (localLimit
           ? new Response(null,{status:429,headers:{'Retry-After':'1'}})
-          : await site.fetch(request,env,ctx);
+          : await site.fetch(request,env,ctx));
         response = await guardResponse(request,response);
       } catch {
         response = await guardResponse(request,new Response(null,{status:503}));
       }
       if ((response.status >= 500 || response.status === 429) && diagnostics(start)) {
         reportFailure(env,pathname,response.status,start);
+      }
+      if (click && clickMetrics(start)) {
+        const code = response.status;
+        const outcome = localLimit ? 'edge_limit' : code === 429 ? 'database_limit'
+          : code === 204 ? 'accepted' : code >= 500 ? 'unavailable' : 'rejected';
+        try {
+          env?.CC_PERF?.writeDataPoint({indexes:['click'],blobs:['click',outcome],
+            doubles:[Math.max(0,clock()-start),code,0]});
+        } catch { /* A click must be optional. */ }
       }
       return response;
     }

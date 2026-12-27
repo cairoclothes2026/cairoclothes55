@@ -1,4 +1,7 @@
 import app from "./index.js";
+import {alertPath,alertSignal,retryPhoto,photoAlerts} from "./photo-alerts.js";
+import {uiTiming} from "./public-telemetry.js";
+import {publicBucket} from "./public-route.js";
 import {validId,record,recordPhotoFailure} from "./metrics.js";
 import artwork from "./silk-assets.js";
 
@@ -33,68 +36,6 @@ async function schedulePhoto(response,env){
   }
 }
 
-const alertPath="/api/admin/photo-alerts", alertSignal="x-cc-photo-alerts";
-async function retryPhoto(response,env){
-  const headers=new Headers({"Cache-Control":"private, no-store"});
-  for(const cookie of response.headers.getSetCookie?.()??[])headers.append("Set-Cookie",cookie);
-  const result=(status,error)=>Response.json(error?{error}:{queued:true},{status,headers});
-  const start=Date.now();
-  try{
-    const {productId:id,failedAt}=await response.json();
-    if(!validId(id)||typeof failedAt!=="string"||!Number.isFinite(Date.parse(failedAt)))
-      return result(400,"invalid_request");
-    const failure=await env.PHOTO_ALERTS.getWithMetadata(id);
-    if(failure?.metadata?.failedAt!==failedAt)return result(409,"alert_changed");
-    // A retry only checks published images. It cannot write product records
-    // or issue storage deletions. The same alert is throttled for five minutes.
-    const key="z:retry:"+id;
-    if(await env.PHOTO_ALERTS.get(key))return result(429,"retry_later");
-    await env.PHOTO_ALERTS.put(key,"1",{expirationTtl:300});
-    await env.PHOTO_JOBS.send({id,gallery:true});
-    record(env,"photo-alerts","recheck_queued",start);
-    return result(202);
-  }catch{
-    record(env,"photo-alerts","recheck_failed",start);
-    return result(503,"service_unavailable");
-  }
-}
-async function photoAlerts(response,env,allowed){
-  const headers=new Headers(response.headers);
-  headers.delete(alertSignal);
-  headers.set("Cache-Control","private, no-store");
-  if(!allowed)return new Response(response.body,{status:response.status,headers});
-
-  // The body changes, so validators and encoding of the empty placeholder
-  // cannot be reused. Keep session refresh cookies from the authenticated route.
-  response.body?.cancel().catch(()=>{});
-  for(const field of ["Content-Length","Content-Encoding","ETag","Content-Range"])headers.delete(field);
-  headers.set("Content-Type","application/json; charset=utf-8");
-  const start=Date.now();
-  try{
-    const {keys}=await env.PHOTO_ALERTS.list({limit:100});
-    const alerts=[];
-    let lastApplication;
-    for(const key of keys.slice(0,100)){
-      if(key.name.startsWith("z:application:")){
-        const at=key.metadata?.at;
-        if(validId(key.name.slice(14)) && Number.isSafeInteger(at) && at>Date.now()-86400000 &&
-           at<=Date.now()+60000 && (!lastApplication||at>lastApplication)) lastApplication=at;
-        continue;
-      }
-      const failedAt=key.metadata?.failedAt;
-      const cleanup=key.name.startsWith("cleanup:");
-      const productId=cleanup?key.name.slice(8):key.name;
-      if(!validId(productId)||typeof failedAt!=="string"||
-         !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(failedAt)||!Number.isFinite(Date.parse(failedAt)))continue;
-      alerts.push({productId,failedAt,...(cleanup?{cleanup:true}:{})});
-    }
-    alerts.sort((a,b)=>Date.parse(b.failedAt)-Date.parse(a.failedAt));
-    return Response.json({alerts,lastApplication},{headers});
-  }catch{
-    record(env,"photo-alerts","read_failed",start);
-    return Response.json({error:"service_unavailable"},{status:503,headers});
-  }
-}
 
 function gridResponse(request,photo,env,start){
   const tag=photo.headers.get("etag");
@@ -125,21 +66,6 @@ function gridResponse(request,photo,env,start){
   record(env,"grid",state,start,photo.status,photo.status===200?bytes:0);
   return photo
 }
-// No identifiers, URLs, arbitrary labels or bodies enter the metrics dataset.
-function uiTiming(request,env){
-  const headers={"Cache-Control":"private, no-store"};
-  const metric=request.headers.get("X-CC-Metric"),screen=request.headers.get("X-CC-Screen");
-  const duration=request.headers.get("X-CC-Time");
-  if(request.method!=="POST" || request.headers.get("Origin")!==new URL(request.url).origin ||
-    request.headers.get("Sec-Fetch-Site")==="cross-site" ||
-    !["INP","LCP"].includes(metric) || !["wide","mobile"].includes(screen) ||
-    !/^[0-9]{1,5}$/.test(duration||"") || Number(duration)>60000 || Number(request.headers.get("content-length"))>0)
-    return new Response(null,{status:400,headers});
-  try{
-    env.CC_PERF?.writeDataPoint({indexes:[metric],blobs:[metric,screen],doubles:[Number(duration),0,0]});
-  }catch{}
-  return new Response(null,{status:204,headers});
-}
 
 // Publish from a confirmed create only. The consumer first stores a short-lived,
 // private dashboard notification. No contact details leave the application.
@@ -153,7 +79,7 @@ async function scheduleApplication(response,env){
   }catch{record(env,"notification","failed",start)}
 }
 
-export default {
+const storefront = {
   ...app,
   async fetch(request,env,ctx){
     const start=Date.now(),path=new URL(request.url).pathname;
@@ -162,7 +88,8 @@ export default {
     // A cached document can still request a retired poster from the previous
     // asset bundle. Revalidate aliases when the scene changes again.
     const frame='/images/cc-walk-frame-17-3.webp';
-    if(read && artwork[frame] && ['/images/cc-walk-frame-17-2.webp','/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp'].includes(path)){
+    if(read && artwork[frame] && ['/images/cc-walk-frame-17-2.webp','/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp',
+      '/images/cairo-shopping-hero.webp','/images/cairo-shopping-hero-framed.webp','/images/cairo-shopping-hero.png'].includes(path)){
       const response=staticArt(artwork[frame],frame,request.method==="HEAD");
       response.headers.set('Cache-Control','public, no-cache');
       return response;
@@ -181,7 +108,7 @@ export default {
         return gridResponse(request,photo,env,start)
       }catch(error){record(env,"grid","error",start,500);throw error}
     }
-    const publicPage=read&&/^\/(?:ar|en)?\/?$|^\/(?:ar|en)\/(?:products|stores|clothes|areas|categories)(?:\/|$)/.test(path);
+    const publicPage=read&&publicBucket(path);
     if(path===alertPath&&request.headers.has(alertSignal)){
       const clean=new Headers(request.headers);
       clean.delete(alertSignal);
@@ -191,7 +118,7 @@ export default {
     try{response=await app.fetch(request,env,ctx)}
     catch(error){
       if(path===alertPath)return Response.json({error:"service_unavailable"},{status:503,headers:{"Cache-Control":"private, no-store"}});
-      if(publicPage)record(env,"page","error",start,500);
+      if(publicPage)record(env,"page","error",start,500,0,publicPage);
       throw error;
     }
     // Only the exact authenticated route response can authorize a KV read.
@@ -199,7 +126,7 @@ export default {
       if(path===alertPath&&request.method==="POST"&&response.status===503&&response.headers.get(alertSignal)==="recheck")
         return retryPhoto(response,env);
       return photoAlerts(response,env,path===alertPath&&request.method==="GET"&&
-        response.status===200&&response.headers.get(alertSignal)==="allowed");
+        response.status===200&&response.headers.get(alertSignal)==="allowed",request.url);
     }
     if(path==="/api/merchant/products"&&["POST","PATCH","DELETE"].includes(request.method)){
       const action=request.method==="POST"?"create":request.method==="PATCH"?"update":"delete";
@@ -221,7 +148,7 @@ export default {
       try{ctx.waitUntil(schedulePhoto(response.clone(),env))}catch{record(env,"producer","task_failed",start)}
     }
     if(publicPage){
-      record(env,"page",response.status>=500?"error":response.status>=400?"client_error":response.status>=300?"redirect":"ok",start,response.status);
+      record(env,"page",response.status>=500?"error":response.status>=400?"client_error":response.status>=300?"redirect":"ok",start,response.status,0,publicPage);
       if(response.headers.get("Content-Type")?.includes("text/html")){
         try{response.headers.append("Server-Timing","app;dur="+(Date.now()-start))}catch{}
       }
@@ -229,3 +156,4 @@ export default {
     return response
   }
 };
+export default storefront;

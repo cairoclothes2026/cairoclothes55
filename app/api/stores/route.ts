@@ -1,3 +1,4 @@
+import { resolvePin } from '@/lib/map-pin';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { limitApplications, readStoreForm } from '@/lib/store-request';
@@ -122,24 +123,32 @@ export async function POST(request: NextRequest) {
     }
 
     let locationSaved = !locationUrl || previousLocation === locationUrl;
+    let pinReady = false;
     if (locationUrl && previousLocation === null && application.status === 'pending') {
       try {
+        const coords = await resolvePin(locationUrl);
         // An overlapping retry or a later dashboard edit may have set a link.
         const { data: updated, error: locationError } = await supabase.from('stores')
-          .update({ location_url: locationUrl }).eq('id', application.id).eq('status', 'pending')
-          .is('location_url', null).select('id').maybeSingle();
+          .update({ location_url: locationUrl, latitude: coords?.latitude ?? null, longitude: coords?.longitude ?? null })
+          .eq('id', application.id).eq('status', 'pending')
+          .is('location_url', null).select('id,latitude,longitude').maybeSingle();
         locationSaved = Boolean(!locationError && updated);
-        if (!locationError && !updated) {
-          const { data: stored } = await supabase.from('stores').select('location_url').eq('id', application.id).maybeSingle();
-          locationSaved = stored?.location_url === locationUrl;
-        }
+        pinReady = locationSaved && Number.isFinite(updated?.latitude) && Number.isFinite(updated?.longitude);
       } catch {
         // The application is already committed, even if the optional write failed.
         locationSaved = false;
       }
     }
+    if (locationUrl && !pinReady) {
+      // On replay inspect the stored link without replacing a manager's newer pin.
+      try {
+        const { data: stored } = await supabase.from('stores').select('location_url,latitude,longitude').eq('id', application.id).maybeSingle();
+        locationSaved = stored?.location_url === locationUrl;
+        pinReady = locationSaved && Number.isFinite(stored?.latitude) && Number.isFinite(stored?.longitude);
+      } catch { /* Keep the result of the committed write. */ }
+    }
     if (!error && application.status === 'pending') notifyApplication(application.id, user);
-    return NextResponse.json({ application, locationSaved }, { status: error ? 200 : 201 });
+    return NextResponse.json({ application, locationSaved, pinReady: locationUrl && locationSaved ? pinReady : null }, { status: error ? 200 : 201 });
   } catch {
     return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
   }

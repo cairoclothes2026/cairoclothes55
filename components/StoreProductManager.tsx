@@ -3,6 +3,7 @@
 import { EmailPreference } from './EmailPreference';
 import { reportFieldError, storeFormIssue, submitOnce } from '@/lib/form-submit';
 import { parseMapLocation } from '@/lib/map-location';
+import { locationAttempt } from '@/lib/location-attempt';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Eye, EyeOff, ImagePlus, LogOut, Minus, Package, Pencil, Plus, RefreshCw, Settings, Store, Trash2 } from 'lucide-react';
 import type { Locale } from '@/lib/catalog';
@@ -12,7 +13,7 @@ import { formatDate, formatNumber, salePrice } from '@/lib/number-format';
 import { getCurrentMapLocation } from '@/lib/browser-location';
 import { compressProductImage } from '@/lib/product-image';
 import { pendingFormIntent } from '@/lib/store-application-intent';
-import { countListingImages, storeImageLimit } from '@/lib/store-image-quota';
+import { countListingImages, storeImageLimit, storeFileLimit, type PhotoSummary } from '@/lib/store-image-quota';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase';
 import { AuthProviderButtons } from '@/components/AuthProviderButtons';
 import { AccountDeletion } from '@/components/AccountDeletion';
@@ -22,7 +23,7 @@ import { StoreAddressForm } from '@/components/StoreAddressForm';
 import { StorePhoneForm } from '@/components/StorePhoneForm';
 import { PageBrand } from '@/components/PageBrand';
 
-type StoreRow = { area_id: string; id: string; slug: string; name_ar: string; name_en: string; address_ar: string; address_en: string; whatsapp: string | null; phone: string | null; status: string; location_url: string | null; member_role: 'owner' | 'manager' };
+type StoreRow = { area_id: string; id: string; slug: string; name_ar: string; name_en: string; address_ar: string; address_en: string; whatsapp: string | null; phone: string | null; status: string; location_url: string | null; latitude: number | null; longitude: number | null; member_role: 'owner' | 'manager' };
 type ProductRow = {
   clicks?: number | null;
   piece_type: string | null; pattern: string | null; fabric: string | null; colors: string[];
@@ -122,9 +123,12 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [selectedStoreId, setSelectedStoreId] = useState('');
   const [locationDraft, setLocationDraft] = useState('');
+  const [locationJob] = useState(locationAttempt);
+  useEffect(() => () => locationJob.cancel(), [locationJob]);
   const [savingLocation, setSavingLocation] = useState(false);
   const [detectingLocation, setDetectingLocation] = useState(false);
   const [products, setProducts] = useState<ProductRow[]>([]);
+  const [storage, setStorage] = useState<{ storeId: string; usage: PhotoSummary } | null>(null);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
@@ -164,6 +168,11 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const activeStores = useMemo(() => stores.filter((store) => store.status === 'active'), [stores]);
   const imageCount = countListingImages(products);
   const imageLimitReached = imageCount >= storeImageLimit;
+  const usage = storage?.storeId === selectedStoreId ? storage.usage : null;
+  const storageFull = tx(
+    'امتلأت مساحة الملفات المؤقتة. انتظر اكتمال الرفع ثم حدّث القائمة. إذا استمرت المشكلة تواصل مع الدعم لمراجعة الملفات.',
+    'No upload space is available. Wait for pending uploads, then refresh. Contact support if the folder stays full.',
+  );
   const imageRequirements = tx(
     'اختر صورة JPG أو PNG أو WebP بحجم أقصاه 20 ميجابايت قبل الضغط و5 ميجابايت بعده.',
     'Choose a JPG, PNG, or WebP image up to 20 MB before compression and 5 MB after.',
@@ -206,6 +215,9 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         }
         setStores(result.stores);
         const firstStore = result.stores.find((store) => store.status === 'active') ?? result.stores[0];
+        locationJob.cancel();
+        setDetectingLocation(false);
+        setSavingLocation(false);
         setSelectedStoreId(firstStore?.id ?? '');
         setLocationDraft(firstStore?.location_url ?? '');
         setAccess('ready');
@@ -218,7 +230,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
     }
     void loadStores();
     return () => { active = false; };
-  }, [configured, reloadKey, locale]);
+  }, [configured, reloadKey, locale, locationJob]);
 
   useEffect(() => {
     let active = true;
@@ -230,9 +242,12 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       setLoadError('');
       try {
         const response = await fetch(`/api/merchant/products?store_id=${encodeURIComponent(selectedStoreId)}`, { cache: 'no-store' });
-        const result = await response.json() as { products?: ProductRow[] };
+        const result = await response.json() as { products?: ProductRow[]; photoSummary?: PhotoSummary | null };
         if (!response.ok || !result.products) throw new Error('products_unavailable');
-        if (active) setProducts(result.products);
+        if (active) {
+          setProducts(result.products);
+          setStorage(result.photoSummary ? { storeId: selectedStoreId, usage: result.photoSummary } : null);
+        }
       } catch {
         if (active) {
           setProducts([]);
@@ -248,6 +263,15 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       priceRequest.current?.abort();
     };
   }, [access, selectedStoreId, stores, locale, productRefresh]);
+
+  // A timeout may hide a successful save. Reconcile once after writes settle,
+  // retaining the current draft and never guessing which file can be deleted.
+  const needsRecheck = Boolean(usage?.unlinked) || notice?.kind === 'error';
+  useEffect(() => {
+    if (!needsRecheck || access !== 'ready' || !selectedStoreId) return;
+    const timer = window.setTimeout(() => setProductRefresh(value => value + 1), 30000);
+    return () => window.clearTimeout(timer);
+  }, [needsRecheck, access, selectedStoreId]);
 
   async function updateAccountPassword(event: FormEvent<HTMLFormElement>) {
     if (passwordBusy) return;
@@ -274,6 +298,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   }
 
   async function signOut() {
+    locationJob.cancel();
     await createSupabaseBrowserClient().auth.signOut();
     setAccess('signed-out');
     setProducts([]);
@@ -285,45 +310,61 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   }
 
   async function saveStoreLocation(event: FormEvent<HTMLFormElement>) {
-    if (!selectedStoreId || detectingLocation || savingLocation) return;
+    if (!selectedStore || detectingLocation || savingLocation) return;
     if (parseMapLocation(locationDraft) === false) {
       const text = tx('أدخل رابط مشاركة من خرائط Google أو اترك الخانة فارغة.', 'Enter a Google Maps share link or leave this field empty.');
       reportFieldError(event.currentTarget, '#store-location-url', text);
       setNotice({ kind: 'error', text });
       return;
     }
+    const job = locationJob.begin(selectedStore.id);
     setSavingLocation(true);
     setNotice(null);
     try {
       const response = await fetch('/api/merchant/store-location', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ store_id: selectedStoreId, location_url: locationDraft }),
+        signal: job.signal,
+        body: JSON.stringify({ store_id: selectedStoreId, location_url: locationDraft, previous_location_url: selectedStore.location_url }),
       });
+      if (!job.current()) return;
+      if (response.status === 409) {
+        setNotice({ kind: 'error', text: tx('تغيّر موقع المحل. انسخ تعديلاتك واضغط تحديث لمراجعة آخر رابط قبل الحفظ.', 'The location changed. Copy your edits and refresh to review the latest link before saving.') });
+        return;
+      }
       const issue = storeFormIssue(response, locale);
       if (issue) {
         setNotice({ kind: 'error', text: issue });
         return;
       }
       if (!response.ok) throw new Error('location_not_saved');
-      const result = await response.json() as { location_url: string | null };
-      setStores((current) => current.map((store) => store.id === selectedStoreId ? { ...store, location_url: result.location_url } : store));
+      const result = await response.json() as Pick<StoreRow, 'id' | 'location_url' | 'latitude' | 'longitude'>;
+      if (!job.current(result.id)) return;
+      setStores((current) => current.map((store) => store.id === result.id ? { ...store, location_url: result.location_url, latitude: result.latitude, longitude: result.longitude } : store));
       setLocationDraft(result.location_url ?? '');
-      setNotice({ kind: 'success', text: tx('تم حفظ موقع المحل.', 'Store location saved.') });
+      setNotice({ kind: 'success', text: result.location_url
+        ? tx('تم حفظ رابط المحل.', 'Store link saved.')
+        : tx('تمت إزالة رابط الموقع والإحداثيات.', 'Location link and coordinates removed.') });
     } catch {
+      if (!job.current()) return;
       setNotice({ kind: 'error', text: tx('تعذر حفظ الموقع. تحقق من رابط Google Maps وحاول مرة أخرى.', 'Could not save the location. Check the Google Maps link and try again.') });
     } finally {
-      setSavingLocation(false);
+      if (job.current()) setSavingLocation(false);
     }
   }
 
   async function detectStoreLocation() {
+    if (!selectedStore || detectingLocation || savingLocation) return;
+    const job = locationJob.begin(selectedStore.id);
     setDetectingLocation(true);
     setNotice(null);
     try {
-      setLocationDraft(await getCurrentMapLocation());
+      const link = await getCurrentMapLocation();
+      if (!job.current()) return;
+      setLocationDraft(link);
       setNotice({ kind: 'success', text: tx('تم تحديد الموقع. اضغط «حفظ الموقع» لإظهاره للزوار.', 'Location found. Press “Save location” to show it to visitors.') });
     } catch (error) {
+      if (!job.current()) return;
       const code = error instanceof Error ? error.message : '';
       setNotice({ kind: 'error', text: code === 'location_denied'
         ? tx('لم تسمح للمتصفح بالوصول إلى الموقع. فعّل إذن الموقع أو أدخل رابط Google Maps يدويًا.', 'Location permission was denied. Allow location access or paste a Google Maps link instead.')
@@ -331,7 +372,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
           ? tx('تحديد الموقع غير مدعوم في هذا المتصفح. أدخل رابط Google Maps يدويًا.', 'This browser does not support location detection. Paste a Google Maps link instead.')
           : tx('تعذر تحديد الموقع. تأكد من تفعيل خدمة الموقع وحاول مرة أخرى.', 'Could not detect your location. Check that location services are on and try again.') });
     } finally {
-      setDetectingLocation(false);
+      if (job.current()) setDetectingLocation(false);
     }
   }
 
@@ -436,6 +477,11 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
           'تغيّرت بيانات المنتج. لم نحفظ تعديلاتك. انسخ ما تريد الاحتفاظ به، ثم أغلق النموذج وافتح المنتج من جديد لمراجعة آخر تحديث.',
           'This product changed. Your edits were not saved. Copy anything you want to keep, then close the form and reopen the product to review the latest version.',
         ) });
+        setProductRefresh(value => value + 1);
+        return;
+      }
+      if (code === 'store_storage_full') {
+        setNotice({ kind: 'error', text: storageFull });
         setProductRefresh(value => value + 1);
         return;
       }
@@ -597,13 +643,17 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
           {stores.length === 0 && !loadError && <section className="admin-panel merchant-empty"><h2>{tx('لا يوجد محل مرتبط بهذا الحساب', 'No store is linked to this account')}</h2><p>{tx('استخدم بريد مالك المحل أو مديره. إذا أرسلت طلبًا للتو، سجّل الدخول بالبريد نفسه بعد تأكيده.', 'Sign in with the store owner or manager email. If you just submitted an application, use the same email after confirming it.')}</p></section>}
 
           {stores.length > 0 && <>
-            <div className="merchant-store-picker"><label htmlFor="merchant-store">{tx('المحل', 'Store')}</label><select id="merchant-store" value={selectedStoreId} onChange={(event) => { const nextId = event.target.value; const nextStore = stores.find((store) => store.id === nextId); setProducts([]); setSelectedStoreId(nextId); setLocationDraft(nextStore?.location_url ?? ''); }}>{stores.map((store) => <option key={store.id} value={store.id}>{ar ? store.name_ar : store.name_en} · {store.status === 'active' ? tx('معتمد', 'Approved') : store.status === 'pending' ? tx('قيد المراجعة', 'Pending') : store.status === 'paused' ? tx('موقوف', 'Paused') : tx('مرفوض', 'Rejected')}</option>)}</select><button className="outline-btn" type="button" onClick={() => setReloadKey((value) => value + 1)}><RefreshCw size={14}/>{tx('تحديث', 'Refresh')}</button></div>
+            <div className="merchant-store-picker"><label htmlFor="merchant-store">{tx('المحل', 'Store')}</label><select id="merchant-store" value={selectedStoreId} onChange={(event) => { const nextId = event.target.value; const nextStore = stores.find((store) => store.id === nextId); locationJob.cancel(); setDetectingLocation(false); setSavingLocation(false); setNotice(null); setProducts([]); setSelectedStoreId(nextId); setLocationDraft(nextStore?.location_url ?? ''); }}>{stores.map((store) => <option key={store.id} value={store.id}>{ar ? store.name_ar : store.name_en} · {store.status === 'active' ? tx('معتمد', 'Approved') : store.status === 'pending' ? tx('قيد المراجعة', 'Pending') : store.status === 'paused' ? tx('موقوف', 'Paused') : tx('مرفوض', 'Rejected')}</option>)}</select><button className="outline-btn" type="button" onClick={() => { locationJob.cancel(); setSavingLocation(false); setDetectingLocation(false); setReloadKey((value) => value + 1); }}><RefreshCw size={14}/>{tx('تحديث', 'Refresh')}</button></div>
             {dashboardView === 'details' && <>
             {selectedStore && <div className="admin-panel merchant-location-panel">
               <strong><bdi>{ar ? selectedStore.name_ar || selectedStore.name_en : selectedStore.name_en || selectedStore.name_ar}</bdi></strong>
               <p>{tx('لتعديل الاسم أو الوصف تواصل مع الإدارة', 'To change the store name or description, contact the administrator')} (<a href="mailto:cairoclothes2026@gmail.com" dir="ltr">cairoclothes2026@gmail.com</a>).</p>
             </div>}
-            {selectedStore && <section className="admin-panel merchant-location-panel"><div className="panel-heading"><div><h2>LOCATION · {tx('موقع المحل', 'Store location')}</h2><p>{tx('أضف رابط Google Maps ليصل الزوار إلى موقعك مباشرة.', 'Add your Google Maps link so visitors can open your location directly.')}</p></div></div><form className="merchant-location-form" aria-busy={savingLocation} onSubmit={event => submitOnce(event, saveStoreLocation)}><label htmlFor="store-location-url">{tx('رابط الموقع', 'Location link')}</label><input id="store-location-url" disabled={savingLocation || detectingLocation} type="url" inputMode="url" placeholder="https://maps.google.com/..." maxLength={1000} value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} /><small>{tx('يمكنك تحديد الموقع من الجهاز بعد الوقوف داخل المحل، أو لصق رابط المشاركة من Google Maps. اترك الحقل فارغًا لإزالة الموقع.', 'Detect your device location while at the store, or paste a Google Maps share link. Leave it empty to remove the location.')}</small><button className="outline-btn" type="button" disabled={detectingLocation || savingLocation} onClick={() => void detectStoreLocation()}>{detectingLocation ? tx('جارٍ تحديد الموقع…', 'Finding location…') : tx('تحديد موقعي تلقائيًا', 'Detect my location')}</button><button className="primary-btn" type="submit" disabled={savingLocation || detectingLocation}>{savingLocation ? tx('جارٍ الحفظ…', 'Saving…') : tx('حفظ الموقع', 'Save location')}</button></form></section>}
+            {selectedStore && <section className="admin-panel merchant-location-panel"><div className="panel-heading"><div><h2>LOCATION · {tx('موقع المحل', 'Store location')}</h2><p>{tx('أضف رابط Google Maps ليصل الزوار إلى موقعك مباشرة.', 'Add your Google Maps link so visitors can open your location directly.')}</p></div></div><form className="merchant-location-form" aria-busy={savingLocation} onSubmit={event => submitOnce(event, saveStoreLocation)}><label htmlFor="store-location-url">{tx('رابط الموقع', 'Location link')}</label><input id="store-location-url" disabled={savingLocation || detectingLocation} type="url" inputMode="url" placeholder="https://maps.google.com/..." maxLength={1000} value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} /><small>{tx('يمكنك تحديد الموقع من الجهاز بعد الوقوف داخل المحل، أو لصق رابط المشاركة من Google Maps. اترك الحقل فارغًا لإزالة الموقع.', 'Detect your device location while at the store, or paste a Google Maps share link. Leave it empty to remove the location.')}</small><button className="outline-btn" type="button" disabled={detectingLocation || savingLocation} onClick={() => void detectStoreLocation()}>{detectingLocation ? tx('جارٍ تحديد الموقع…', 'Finding location…') : tx('تحديد موقعي تلقائيًا', 'Detect my location')}</button><button className="primary-btn" type="submit" disabled={savingLocation || detectingLocation}>{savingLocation ? tx('جارٍ الحفظ…', 'Saving…') : tx('حفظ الموقع', 'Save location')}</button></form>
+              {selectedStore.location_url && <p role="status">{Number.isFinite(selectedStore.latitude) && Number.isFinite(selectedStore.longitude)
+                ? tx('الموقع المحفوظ له إحداثيات للبحث القريب بعد الاعتماد.', 'Saved coordinates are ready for nearby search once approved.')
+                : tx('الرابط محفوظ دون إحداثيات. من داخل المحل حدّد موقعك ثم احفظه للظهور في البحث القريب.', 'Link saved without coordinates. Detect your location at the store and save to appear in nearby searches.')}</p>}
+            </section>}
             {selectedStore && <StoreAddressForm
               key={selectedStore.id}
               locale={locale}
@@ -628,7 +678,20 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
                   `${formatNumber(products.length, locale)} products · ${formatNumber(imageCount, locale)} of ${storeImageLimit} images`,
                 )}</p>}
               </div></div>
-              {!loadingProducts && !loadError && imageLimitReached && <p className="admin-state">{imageLimitMessage}</p>}
+              {selectedStore?.member_role === 'owner' && products.length > 0 && <p className="admin-state">{tx(
+                'الضغطات المسجّلة تقديرية، وقد تقل عند انقطاع الاتصال أو تكرار الضغط من نفس الشبكة. لا تعبّر عن عدد الزوار أو المبيعات.',
+                'Recorded clicks are estimates. Offline visits or repeated clicks on one network may be missed. These are not unique visitors or sales.',
+              )}</p>}
+              {!loadingProducts && !loadError && usage && <p className="admin-state">{tx(
+                `الملفات المخزّنة ${usage.stored} من ${storeFileLimit}، منها ${usage.unlinked} غير مرتبطة بمنتج. تشمل السعة مكانين مؤقتين لاستبدال الصور.`,
+                `Stored files ${usage.stored} of ${storeFileLimit}, including ${usage.unlinked} unlinked. Two slots are reserved for replacements.`,
+              )}{usage.review > 0 && tx(
+                ` يوجد ${usage.review} من الملفات غير المرتبطة مرّ على رفعها يوم. تواصل مع الدعم لمراجعتها.`,
+                ` Support can review ${usage.review} unlinked files uploaded over a day ago.`,
+              )}</p>}
+              {!loadingProducts && !loadError && (usage && usage.stored >= storeFileLimit
+                ? <p role="status" className="admin-state">{storageFull}</p>
+                : imageLimitReached && <p className="admin-state">{imageLimitMessage}</p>)}
               {loadingProducts && <p className="admin-state" role="status">{tx('جارٍ تحميل المنتجات…', 'Loading products…')}</p>}
               {!loadingProducts && !loadError && products.length === 0 && <p className="admin-state">{tx('لا توجد منتجات بعد. أضف أول منتج ليظهر في ملف المحل.', 'No products yet. Add the first product to show it on the store profile.')}</p>}
               <div className="merchant-product-list">{products.map((product) => {

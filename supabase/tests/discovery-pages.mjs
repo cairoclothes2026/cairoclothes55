@@ -27,6 +27,10 @@ export async function exerciseDiscovery({ db, query, testRole, storeId }) {
       assert.equal(next.rows.length,6);
       assert.equal(next.cursor,null);
       assert.equal(first.total,26);
+      assert.equal(next.total,26);
+      assert.equal((await load({...filter,skipTotal:true},first.cursor)).total,null);
+      assert.equal((await load({...filter,skipTotal:true})).total,26);
+      assert(!('cc_terms' in first.rows[0]));
       assert.ok(first.sizes.includes('XXXXXL'));
       const rows=[...first.rows,...next.rows];
       assert.equal(new Set(rows.map(x=>x.id)).size,26);

@@ -1,4 +1,5 @@
 import { hasAdminSession } from '@/lib/admin-session';
+import { limitAdminShoppers, readStoreForm } from '@/lib/store-request';
 import { NextResponse, type NextRequest } from 'next/server';
 import { permanentlyDeleteArchivedAccount } from '@/lib/admin-account-deletion';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
@@ -20,7 +21,7 @@ async function requireAdmin() {
   if (!(await hasAdminSession(supabase))) {
     return { response: respond({ error: 'admin_required' }, 403) };
   }
-  return { supabase };
+  return { supabase, userId: user.id };
 }
 
 export async function GET(request: NextRequest) {
@@ -56,12 +57,8 @@ export async function POST(request: NextRequest) {
     return respond({ error: 'invalid_origin' }, 403);
   }
 
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return respond({ error: 'invalid_request' }, 400);
-  }
+  const payload = await readStoreForm(request, 4096);
+  if (payload instanceof Response) return payload;
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return respond({ error: 'invalid_request' }, 400);
   }
@@ -84,6 +81,8 @@ export async function POST(request: NextRequest) {
     const access = await requireAdmin();
     if ('response' in access) return access.response;
 
+    const limited = limitAdminShoppers(access.userId);
+    if (limited) return limited;
     if (action === 'purge') return await permanentlyDeleteArchivedAccount(access.supabase, 'shopper', shopperId);
 
     const { data, error } = await access.supabase.rpc('change_shopper_account_status', {

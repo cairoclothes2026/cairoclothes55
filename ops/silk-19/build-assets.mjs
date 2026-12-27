@@ -8,4 +8,4 @@ const artwork = Object.fromEntries(files.map(file=>['/'+file,readFileSync(new UR
 for (const alias of ["cc-header-16.css","cc-interface-16.css","cc-interface-16.mjs","cc-nav-16.mjs"]) {
   artwork['/'+alias] = artwork['/'+alias.replace('-16.', '-17.')];
 }
-writeFileSync(new URL('./silk-assets.js',import.meta.url),'export default '+JSON.stringify(artwork)+';\n');
+writeFileSync(new URL('./silk-assets.js',import.meta.url),'const artwork = '+JSON.stringify(artwork)+';\nexport default artwork;\n');

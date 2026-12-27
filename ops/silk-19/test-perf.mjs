@@ -12,7 +12,8 @@ let origin=()=>{throw Error('Unexpected origin request')};
 const app={fetch(req){calls.push(req);return origin(req)}};
 const record=(env,kind,status,start,code=0,bytes=0)=>events.push([kind,status,code,bytes]);
 const validId=s=>s===id;
-const worker=Function('app','record','validId','artwork',file.slice(file.indexOf('function staticArt')).replace('export default {','return {'))(app,record,validId,{});
+const modules = {...await import('./public-route.js'), ...await import('./photo-alerts.js')};
+const worker=Function('app','record','validId','artwork', ...Object.keys(modules),file.slice(file.indexOf('function staticArt')).replace('export default storefront;', 'return storefront;'))(app,record,validId,{}, ...Object.values(modules));
 const env={PHOTO_JOBS:{send:async body=>photos.push(body)}};
 function request(route=path,method='GET',match=tag){
   const headers={'Authorization':'Bearer placeholder','Cookie':'demo=yes','Range':'bytes=0-1'};

@@ -16,10 +16,12 @@ export async function PATCH(request: NextRequest) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   }
-  const body = payload as { store_id?: unknown; location_url?: unknown };
+  const body = payload as { store_id?: unknown; location_url?: unknown; previous_location_url?: unknown };
   const storeId = typeof body.store_id === 'string' ? body.store_id : '';
   const locationUrl = parseMapLocation(body.location_url);
-  if (!uuidPattern.test(storeId) || locationUrl === false) {
+  const expected = body.previous_location_url;
+  if (!uuidPattern.test(storeId) || locationUrl === false ||
+      (expected !== null && (typeof expected !== 'string' || expected.length > 1000))) {
     return NextResponse.json({ error: 'invalid_location' }, { status: 400 });
   }
 
@@ -41,17 +43,23 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'store_access_denied' }, { status: 403 });
     }
 
-    const coords = await resolvePin(locationUrl);
-    // An unchanged link can already have a verified pin (including a place-ID link).
+    const conflict = () => NextResponse.json({error:'location_changed'},{status:409});
     const {data: previous, error: readError} = await supabase.from('stores')
-      .select('location_url,latitude,longitude').eq('id',storeId).single();
+      .select('location_url,latitude,longitude,updated_at').eq('id',storeId).maybeSingle();
     if (readError) return NextResponse.json({error:'location_not_saved'},{status:503});
+    if (!previous || previous.location_url !== expected) return conflict();
+    const coords = await resolvePin(locationUrl);
+    // Keep a known pin for an unchanged place ID. Never reuse it on another link.
     const pin = coords ?? (previous.location_url === locationUrl && locationUrl ? previous : null);
-    const { error: updateError } = await supabase.from('stores').update({
+    const update = supabase.from('stores').update({
       location_url: locationUrl, latitude: pin?.latitude ?? null, longitude: pin?.longitude ?? null,
-    }).eq('id', storeId);
+    }).eq('id', storeId).eq('updated_at',previous.updated_at);
+    const { data: saved, error: updateError } = await (expected === null
+      ? update.is('location_url', null) : update.eq('location_url', expected))
+      .select('id,location_url,latitude,longitude').maybeSingle();
     if (updateError) return NextResponse.json({ error: 'location_not_saved' }, { status: 503 });
-    return NextResponse.json({ location_url: locationUrl });
+    if (!saved || saved.id !== storeId) return conflict();
+    return NextResponse.json(saved);
   } catch {
     return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
   }

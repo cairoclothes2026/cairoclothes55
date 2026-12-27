@@ -15,6 +15,9 @@ function sources(folder, match) {
     .map(f=>[f,read(root+folder+f).replace(/^\/\/# sourceMappingURL=.*$/gm,'')]);
 }
 const modules = Object.fromEntries(sources('bundle/',/\.js$/));
+const compiled = Object.values(modules).join('\n');
+for(const marker of ['z:latest:', 'recheck_queued', 'X-CC-First', 'edge_limit', 'script-src-attr'])
+  assert.ok(compiled.includes(marker), 'Worker build is missing ' + marker);
 const chunks = Object.fromEntries(sources('assets/',/^_next\/static\/.*\.(js|css)$/).map(([k,v])=>['/'+k,v]));
 assert.ok(modules[main] && Object.keys(chunks).length>10);
 const entry = 'cc-entry-19.js';

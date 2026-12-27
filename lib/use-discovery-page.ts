@@ -5,10 +5,16 @@ import type { CatalogData } from './catalog';
 import { sharePublicRead } from './catalog-pending';
 import { publicReader } from './catalog-client';
 import { readDiscoveryPage, type DiscoveryFilters } from './catalog-reader';
-import { mapCoordinates } from './map-location';
-import { DEMO_STORE_IDS } from './demo-filter';
+import type { PageBookmark } from './discovery-state';
 
-type PageState = { data: CatalogData | null; error?: boolean };
+export type PreparedPage = { key: string; data: CatalogData };
+export async function prepareSearch(key: string, term: string): Promise<PreparedPage> {
+  const filters = { ...JSON.parse(key), query: term };
+  const data = await readDiscoveryPage(publicReader(), filters);
+  return { key: JSON.stringify(filters), data };
+}
+
+type PageState = { data: CatalogData | null; error?: boolean; bookmarks?: PageBookmark[] };
 
 // Keep earlier pages for comparisons and the related-store shelf, deduplicating
 // records that moved between reads. A page never overwrites a different filter.
@@ -23,20 +29,26 @@ function appendPage(previous: CatalogData | null, page: CatalogData): CatalogDat
   return {
     ...previous, products: [...products.values()],
     stores: [...stores.values()].map(item => ({ ...item, products: counts.get(item.id) ?? 0 })),
-    discovery: { ...previous.discovery, total: page.discovery.total, after: page.discovery.after },
+    discovery: { ...previous.discovery, total: page.discovery.total ?? previous.discovery?.total ?? products.size, after: page.discovery.after },
   };
 }
 
 export function useDiscoveryPage(
   initial: CatalogData | null, key: string, useInitial: boolean, limit: number, refresh?: number,
+  prepared?: PreparedPage, resume?: PageBookmark,
 ) {
   // A → B → A may happen before B's debounce finishes. Never bring back a
   // previous A result or a failed request just because its filters match.
-  const request = useMemo(() => ({ key, refresh }), [key, refresh]);
+  const request = useMemo(() => ({ key, refresh, resume }), [key, refresh, resume]);
   const [loaded, setLoaded] = useState<(PageState & { request: typeof request }) | null>(null);
   const enabled = initial?.source === 'database';
   const state = loaded?.request === request ? loaded : null;
-  const data = state?.data ?? (useInitial || !enabled ? initial : null);
+  // Bind the prepaid page to one filter transition. Returning A→B→A
+  // cannot reuse a settled result, even for the same search term.
+  const [seed, setSeed] = useState({ prepared, request });
+  if (seed.prepared !== prepared) setSeed({ prepared, request });
+  const first = seed.request === request && prepared?.key === key ? prepared.data : null;
+  const data = state?.data ?? first ?? (!resume && (useInitial || !enabled) ? initial : null);
   const error = Boolean(state?.error);
   const needsPage = enabled && !error && (!data || (Boolean(data.discovery?.after) && data.products.length < limit));
 
@@ -48,18 +60,23 @@ export function useDiscoveryPage(
     const timer = setTimeout(async () => {
       try {
         const filters: DiscoveryFilters = JSON.parse(key);
-        const after = data?.discovery?.after;
+        const after = data?.discovery?.after ?? resume?.after;
+        if (data && after && Number.isFinite(data.discovery?.total)) filters.skipTotal = true;
         const next = await sharePublicRead(`page:${JSON.stringify([key, after, refresh])}`, signal, shared =>
           readDiscoveryPage(publicReader(), filters, after, shared));
-        if (!signal.aborted) setLoaded({ request, data: appendPage(data, next) });
+        if (signal.aborted) return;
+        const bookmarks = state?.bookmarks ?? [];
+        const start = data?.products.length ?? 0;
+        setLoaded({ request, data: appendPage(data, next),
+          bookmarks: after ? [...bookmarks, { key, after, start }] : bookmarks });
       } catch {
-        if (!signal.aborted) setLoaded({ request, data, error: true });
+        if (!signal.aborted) setLoaded({ request, data, error: true, bookmarks: state?.bookmarks });
       }
     }, data ? 0 : 120);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [data, key, refresh, request, needsPage]);
+  }, [data, key, refresh, request, needsPage, resume, state]);
 
-  return { data, error, loading: needsPage, retry: () => setLoaded(current => current && { ...current, error: false }) };
+  return { data, error, bookmarks: state?.bookmarks, loading: needsPage, retry: () => setLoaded(current => current && { ...current, error: false }) };
 }
 
 // A saved comparison may point well beyond the first page or current filter.
@@ -79,29 +96,4 @@ export function useComparisonRecords(ids: string[]) {
   }, [key, attempt]);
   const current = state?.key === key ? state : null;
   return { data: current?.data, ready: !key || Boolean(current?.data), error: current?.error, retry: () => retry(n => n + 1) };
-}
-
-// Exact device coordinates never leave the browser. Only a deliberate nearby
-// search loads the public pin index, with no addresses, photos or shop details.
-export async function publicPins(signal: AbortSignal) {
-  const db = publicReader();
-  const pins: { id: string; areaId: string; latitude: number; longitude: number }[] = [];
-  let last = '';
-  for (;;) {
-    const request = db.from('stores').select('id,area_id,latitude,longitude,location_url')
-      .eq('status','active').order('id').limit(500);
-    if (last) request.gt('id', last);
-    const { data, error } = await request.abortSignal(signal);
-    signal.throwIfAborted();
-    if (error || !data) throw new Error('location_unavailable');
-    for (const row of data) {
-      if (DEMO_STORE_IDS.has(row.id)) continue;
-      const position = Number.isFinite(row.latitude) && Number.isFinite(row.longitude)
-        ? { latitude: Number(row.latitude), longitude: Number(row.longitude) }
-        : row.location_url && mapCoordinates(row.location_url);
-      if (position) pins.push({ id: row.id, areaId: row.area_id, ...position });
-    }
-    if (data.length < 500) return pins;
-    last = data[data.length - 1].id;
-  }
 }

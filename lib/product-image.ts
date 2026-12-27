@@ -1,7 +1,7 @@
 export const productImageBucket = 'product-images';
 export const productImageMaxBytes = 5 * 1024 * 1024;
 const productImageSourceMaxBytes = 20 * 1024 * 1024;
-const productImageTargetBytes = 350 * 1024;
+const productImageTargetBytes = 310 * 1024;
 const productImageMaxDimension = 1400;
 const qualities = [0.82, 0.72, 0.62, 0.52];
 
@@ -68,7 +68,34 @@ function encodeOffThread(file: File) {
   });
 }
 
+// Probe only a small prefix before allocating a full camera bitmap. An incomplete
+// or unusual header still goes to the codec and the server's structural checks.
+async function checkCanvasBudget(file: File) {
+  const view = new DataView(await file.slice(0, 65536).arrayBuffer());
+  const check = (width: number, height: number) => {
+    if (width > 16384 || height > 16384 || width * height > 64000000) throw new Error('invalid_image');
+  };
+  if (view.byteLength < 30) return;
+  if (view.getUint32(0) === 0x89504e47) return check(view.getUint32(16), view.getUint32(20));
+  if (view.getUint32(0) === 0x52494646 && view.getUint32(8) === 0x57454250) {
+    switch (view.getUint32(12)) {
+      case 0x56503858: return check(1 + (view.getUint32(24, true) & 0xffffff), 1 + (view.getUint32(26, true) >>> 8));
+      case 0x56503820: return check(view.getUint16(26, true) & 0x3fff, view.getUint16(28, true) & 0x3fff);
+      case 0x5650384c: return check(1 + (view.getUint32(21, true) & 0x3fff), 1 + ((view.getUint32(21, true) >>> 14) & 0x3fff));
+    }
+  }
+  if (view.getUint16(0) !== 0xffd8) return;
+  for (let offset = 2; offset + 9 <= view.byteLength && view.getUint8(offset) === 0xff;) {
+    const marker = view.getUint8(offset + 1);
+    if (marker >= 0xc0 && marker <= 0xc2) return check(view.getUint16(offset + 7), view.getUint16(offset + 5));
+    const size = view.getUint16(offset + 2);
+    if (marker === 0xda || size < 2) return;
+    offset += size + 2;
+  }
+}
+
 async function encodeProductImage(file: File): Promise<File> {
+  await checkCanvasBudget(file);
   if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function' &&
       typeof OffscreenCanvas.prototype.convertToBlob === 'function') {
     const blob = await encodeOffThread(file);

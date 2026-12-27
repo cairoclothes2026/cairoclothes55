@@ -2,7 +2,7 @@
 // All three skeletons share one ground velocity. Each foot has a rolling pivot,
 // a two-bone IK leg and a swing arc. One revolution is exactly 180 frame times.
 const tau=2*Math.PI;
-const {cos,sin,atan2,hypot,min,max,sqrt,abs}=Math;
+const {cos,sin,hypot,min,max,sqrt,abs}=Math;
 const mix=(a,b,k)=>a+(b-a)*k;
 const sat=x=>max(0,min(1,x));
 function ease(a,b,x){const t=sat((x-a)/(b-a));return t*t*(3-2*t)}

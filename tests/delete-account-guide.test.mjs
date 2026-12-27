@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { Suspense } from 'react';
+import { Suspense, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as jsx from 'react/jsx-runtime';
 import ts from 'typescript';
@@ -24,13 +24,49 @@ function load(path, modules) {
   return exports;
 }
 
+const draftPath = 'app/[locale]/delete-account/DeletionRequest.tsx';
+function requestComponent(ready) {
+  return load(draftPath, {
+    react: { useState: () => [null, () => {}], useSyncExternalStore: (_, browser, server) => ready ? browser() : server() },
+    './guide.module.css': { default: {} },
+  });
+}
+
 const guide = load(guidePath, {
+  './DeletionRequest': requestComponent(false),
   'next/navigation': { notFound: () => { throw new Error('not found'); } },
   '@/lib/site-seo': { localizedAlternates: (_, path) => ({ canonical: path }) },
   './guide.module.css': { default: { help: 'help', guide: 'guide' } },
 });
 
 for (const locale of ['ar', 'en']) {
+  test('Optional deletion draft stays local and has no page submission fields, ' + locale, () => {
+    const { DeletionRequest, prepareDraft } = requestComponent(true);
+    const props = { locale, support: 'support@example.test', subject: 'Account removal' };
+    const form = renderToStaticMarkup(createElement(DeletionRequest, props));
+    assert.match(form, /<form id="deletion-request"/);
+    assert.match(form, /<input[^>]*type="email"[^>]*required/);
+    assert.match(form, /<select id="deletion-role"[^>]*required/);
+    assert.match(form, /type="reset"/);
+    assert.doesNotMatch(form, / (?:action|name)=|\/api\//);
+    assert.doesNotMatch(read(draftPath), /fetch\(|localStorage|sessionStorage|document\.cookie|navigator\.sendBeacon/);
+    for (const type of ['shopper','merchant','unknown']) {
+      const address = 'reader+help&note@example.test';
+      const draft = prepareDraft(props, address, type);
+      const target = new URL(draft.href);
+      assert.equal(target.protocol, 'mailto:');
+      assert.equal(target.pathname, props.support);
+      assert.deepEqual([...target.searchParams.keys()], ['subject', 'body']);
+      assert.equal(target.searchParams.get('subject'), props.subject);
+      assert.equal(target.searchParams.get('body').replaceAll('\r\n', '\n'), draft.body);
+      assert.ok(draft.body.includes(address));
+      if (type === 'merchant') assert.ok(draft.body.includes(locale === 'ar' ? 'تاجر' : 'Merchant'));
+    }
+    for (const address of ['', 'bad', 'a@example.test\r\ncc:another@example.test', 'a'.repeat(260) + '@example.test']) {
+      assert.equal(prepareDraft(props, address, 'shopper'), null);
+    }
+    assert.equal(prepareDraft(props, 'reader@example.test', 'invalid'), null);
+  });
   test('Public account deletion guide and footer, ' + locale, async () => {
     const ar = locale === 'ar';
     const props = { params: Promise.resolve({ locale }) };

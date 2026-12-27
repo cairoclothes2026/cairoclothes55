@@ -8,13 +8,15 @@ import { ReportListing } from './ReportListing';
 import { PageBrand } from '@/components/PageBrand';
 import { CatalogImage } from '@/components/CatalogImage';
 import { DemoNotice } from '@/components/home/HomeSections';
+import { useCatalog } from '@/lib/catalog-client';
+import { CatalogRetry } from './CatalogRetry';
 import '@/components/home/home.css';
 import type { CatalogData, Locale } from '@/lib/catalog';
 import { formatNumber, salePrice } from '@/lib/number-format';
 
 export function ProductProfile({ locale, id, initialCatalog = null }: { locale: Locale; id: string; initialCatalog?: CatalogData | null }) {
   const ar = locale === 'ar';
-  const catalog = initialCatalog;
+  const {data: catalog, error, loading, retry} = useCatalog(initialCatalog, `product:${id}`);
   const isDemo = catalog?.source === 'demo';
   const product = catalog?.products.find((item) => item.id === id);
   const store = product && catalog?.stores.find((item) => item.id === product.storeId);
@@ -40,7 +42,8 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
           <a href={`/${locale}/stores`}>{ar ? 'دليل المحلات' : 'Store directory'}</a>
         </header>
 
-        {!catalog && <p className="cc-data-message is-error" role="alert">{ar ? 'تعذر تحميل المنتج. حاول تحديث الصفحة.' : 'We could not load this product. Please refresh the page.'}</p>}
+        {loading && <p className="cc-data-message" role="status">{ar ? 'جارٍ تحميل القطعة…' : 'Loading item…'}</p>}
+        {error && <CatalogRetry ar={ar} retry={retry} resource="product" />}
         {catalog && (!product || !store) && (
           <main className="directory">
             <h1>{ar ? 'لم نعثر على هذا المنتج' : 'Product not found'}</h1>

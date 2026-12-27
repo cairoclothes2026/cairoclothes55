@@ -1,4 +1,4 @@
-import {validId,record,recordPhotoFailure} from "./metrics.js";
+import {validId,record,recordPhotoFailure,recordDelivery} from "./metrics.js";
 // Cloudflare counts the first delivery as attempt 1. Keep in sync with queue.json.
 const finalAttempt = 1 + 3;
 
@@ -79,16 +79,22 @@ async function inspectMedia(env,id,slot=0){
 
 const consumer = {
  async queue(batch,env){
-   for(const msg of batch.messages){
+   // Keep per-class order and existing concurrency. A slow gallery must not
+   // stall store notifications that have already arrived in the same batch.
+   const priority=msg=>msg.body?.kind==="store-application";
+   const pending=batch.messages.filter(priority);
+   for(const msg of [...pending,...batch.messages.filter(msg=>!priority(msg))]){
      const start=Date.now();
      if(msg.body?.kind==="check-release"){await checkRelease(env);msg.ack();continue}
      if(msg.body?.kind==="store-application"){
        const {id,at}=msg.body;
        if(!validId(id)||!Number.isSafeInteger(at)||at>start+60000||at<=start-86400000){msg.ack();continue}
        try{
-         // Retries update one key only, without extending its original lifetime.
+         recordDelivery(env,msg,start);
+         // Reverse time orders the prefix newest-first. A late retry of an
+         // older message cannot replace a newer one. Keep the original expiry.
          if(at+86400000>start+61000)
-           await env.PHOTO_ALERTS.put("z:application:"+id,"1",{expiration:Math.floor(at/1000)+86400,metadata:{at}});
+           await env.PHOTO_ALERTS.put("z:latest:"+(9999999999999-at),"1",{expiration:Math.floor(at/1000)+86400,metadata:{at}});
          record(env,"notification","delivered",start);
          msg.ack();
        }catch{
@@ -100,6 +106,7 @@ const consumer = {
      if(msg.body?.kind){msg.ack();continue}
      const id=msg.body?.id;
      if(!validId(id)){record(env,"photos","discarded",start);msg.ack();continue}
+     recordDelivery(env,msg,start);
      try{
        // A fixed, anonymous media endpoint rechecks product and store publication.
        // No signed URL, cookies, account data or image bytes travel in the queue.

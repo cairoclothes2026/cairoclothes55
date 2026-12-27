@@ -1,7 +1,7 @@
 import type { CatalogData } from './catalog';
 
 // Public reads only. A page key always includes its complete filter and cursor.
-type ReadKey = 'discovery' | 'all' | `store:${string}` | `page:${string}` | `compare:${string}`;
+type ReadKey = 'discovery' | 'all' | `store:${string}` | `product:${string}` | `page:${string}` | `compare:${string}`;
 type PendingRead = {
   controller: AbortController;
   consumers: number;

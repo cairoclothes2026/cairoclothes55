@@ -21,7 +21,7 @@ for (const marker of ['PHOTO_JOBS', 'send_failed', 'CC_PERF', 'cc-grid-', 'cc-pu
   assert.ok(bundle.includes(marker), 'Missing ' + marker);
 }
 console.log('Present in built output: queue and analytics bindings, guarded entry, grid and image cache markers.');
-for (const marker of ['catalog_cache_revision', 'X-CC-Revision', 'arrivals_recovered']) {
+for (const marker of ['catalog_cache_revision', 'X-CC-Revision', 'arrivals_recovered', 'z:latest:', 'recheck_queued', 'X-CC-First', 'edge_limit']) {
   assert.ok(bundle.includes(marker), 'Missing '+marker);
 }
 
@@ -66,10 +66,25 @@ try {
   assert.equal(timing.status,204);
   const css = await check('/cc-header-17.css?v=2', 200);
   assert.match(await css.text(), /cc-header-ink/);
+  const current = await check('/images/cc-walk-frame-17-3.webp', 200);
+  const currentBytes = Buffer.from(await current.arrayBuffer());
+  assert.ok(currentBytes.length > 1000);
+  for (const file of ['cairo-shopping-hero.webp','cairo-shopping-hero-framed.webp','cairo-shopping-hero.png']) {
+    const alias = await check('/images/'+file, 200);
+    assert.equal(alias.headers.get('content-type'), 'image/webp');
+    assert.ok(currentBytes.equals(Buffer.from(await alias.arrayBuffer())));
+    assert.equal((await (await check('/images/'+file, 200, 'HEAD')).arrayBuffer()).byteLength, 0);
+  }
   const icon = await check('/favicon.ico', 200, 'HEAD');
   assert.equal((await icon.arrayBuffer()).byteLength, 0);
   const page = await check('/ar/subscriptions', 200);
-  assert.match(await page.text(), /معاينة قبل فتح الاشتراك/);
+  const html = await page.text();
+  assert.match(html, /معاينة قبل فتح الاشتراك/);
+  const head = html.split('</head>')[0];
+  for (const url of ['/cc-header-17.css?v=2','/cc-interface-17.css?v=6','/cc-strip-17.css?v=4']) {
+    const tags = head.match(/<link\b[^>]+>/g) ?? [];
+    assert.equal(tags.filter(tag => tag.includes('rel="stylesheet"') && tag.includes('href="'+url+'"')).length, 1, url);
+  }
   assert.equal(page.headers.get('cache-control'), 'private, no-store');
   const index = await check('/sitemap.xml', 200);
   const xml = await index.text();

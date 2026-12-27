@@ -85,7 +85,7 @@ test('worker compression checks output before upload, queues one decode at a tim
   assert.equal(messages.length, 4);
   for (const message of messages) {
     assert.deepEqual(message, { url: '/product-photo-worker.js', active: 1, file: original,
-      dimension: 1400, target: 350 * 1024, qualities: [0.82, 0.72, 0.62, 0.52] });
+      dimension: 1400, target: 310 * 1024, qualities: [0.82, 0.72, 0.62, 0.52] });
   }
 });
 

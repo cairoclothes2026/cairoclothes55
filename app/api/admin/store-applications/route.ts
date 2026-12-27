@@ -1,4 +1,5 @@
 import { hasAdminSession } from '@/lib/admin-session';
+import { limitAdminStores, limitAdminBulk, readStoreForm } from '@/lib/store-request';
 import { notifyDecision } from '@/lib/store-notification';
 import { NextResponse, type NextRequest } from 'next/server';
 import { permanentlyDeleteArchivedAccount } from '@/lib/admin-account-deletion';
@@ -63,12 +64,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'invalid_origin' }, { status: 403 });
   }
 
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
-  }
+  const payload = await readStoreForm(request, 4096);
+  if (payload instanceof Response) return payload;
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   }
@@ -80,6 +77,9 @@ export async function POST(request: NextRequest) {
     const access = await requireAdmin();
     if ('response' in access) return access.response;
 
+    const bulk = body.action === 'archive_all' || body.action === 'approve_all_pending';
+    const limited = bulk ? limitAdminBulk(access.userId) : limitAdminStores(access.userId);
+    if (limited) return limited;
     if (body.action === 'archive_all') {
       const { data, error } = await access.supabase.rpc('archive_all_stores_from_site');
       if (error) return NextResponse.json({ error: 'archive_failed' }, { status: 400 });

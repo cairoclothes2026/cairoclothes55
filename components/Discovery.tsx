@@ -3,11 +3,11 @@
 import { AreaSelect } from './AreaSelect';
 import { ProductLink } from './ProductLink';
 import { WhatsAppLink } from './WhatsAppLink';
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CompareScale } from '@/components/CompareScale';
 import { Heart, Home as HomeIcon, MapPin, Menu, Search, ShoppingBag, SlidersHorizontal, Store as StoreIcon, X, Tag, Navigation, Check, LocateFixed } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { comparisonIds, COMPARE_KEY, DISPLAY_BATCH, editBudget, isProductKey, MAX_COMPARE, MAX_PRICE, isPriceOrder, parseReturnState, toggleId, type PriceOrder } from '@/lib/discovery-state';
+import { comparisonIds, COMPARE_KEY, DISPLAY_BATCH, editBudget, isProductKey, MAX_COMPARE, MAX_PRICE, isPriceOrder, toggleId, type PageBookmark, type PriceOrder } from '@/lib/discovery-state';
 import { CatalogPlaceholder } from './home/CatalogPlaceholder';
 import { VisitQuestions } from './home/VisitQuestions';
 import { catalogSizes, CATEGORY_IDS, CATEGORY_LABEL, orderProducts, searchCatalog } from '@/lib/discovery-results';
@@ -20,7 +20,9 @@ import { useSavedPieces } from '@/lib/use-saved-pieces';
 import { useWeeklySearch } from '@/lib/use-weekly-search';
 import { useSearchSettings } from '@/lib/search-settings';
 import { homePath } from '@/lib/home-path';
-import { publicPins, useComparisonRecords, useDiscoveryPage } from '@/lib/use-discovery-page';
+import { useDiscoveryHistory } from '@/lib/use-discovery-history';
+import { publicPins } from '@/lib/public-pins';
+import { prepareSearch, useComparisonRecords, useDiscoveryPage } from '@/lib/use-discovery-page';
 import { useCatalog } from '@/lib/catalog-client';
 import { formatNumber, numberLocale, salePrice } from '@/lib/number-format';
 import { mapCoordinates } from '@/lib/map-location';
@@ -142,7 +144,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   }, [selectedIds]);
   const [selectionReady, setSelectionReady] = useState(false);
   const [comparisonNotice, setComparisonNotice] = useState('');
-  const returnOffset = useRef<number | null>(null);
+  const [bookmark, setBookmark] = useState<PageBookmark>();
   const [returnLimit, setReturnLimit] = useState<number | null>(null);
   const [compareOpen, setCompareOpen] = useState(false);
   const [productPage, setProductPage] = useState<{ key: string; limit: number }>({ key: '', limit: DISPLAY_BATCH });
@@ -226,7 +228,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       const pins = isDemo ? initialStores.flatMap(store => {
         const position = storeCoordinates(store);
         return position ? [{ id: store.id, areaId: store.areaId, ...position }] : [];
-      }) : await publicPins(controller.signal);
+      }) : await publicPins(controller.signal, coords, NEARBY_RADIUS_KM);
       controller.signal.throwIfAborted();
       const ordered = pins.map(pin => ({ ...pin, distance: distanceKm(coords, pin) }))
         .sort((a, b) => a.distance - b.distance);
@@ -306,10 +308,18 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   // If both lanes fit in the first page, reuse that SSR page and its cursor.
   const useInitial = !hasActiveFilters && !allSizesRequested && Boolean(catalog?.discovery) &&
     (columns === 5 || catalog?.discovery?.after?.[0] !== 0);
-  const results = useDiscoveryPage(catalog, productFilterKey, useInitial, visibleProductLimit, search.refresh);
+  const resume = bookmark?.key === productFilterKey ? bookmark : undefined;
+  if (bookmark && !resume) setBookmark(undefined);
+  const results = useDiscoveryPage(catalog, productFilterKey, useInitial && !resume,
+    visibleProductLimit, search.refresh, search.prepared, resume);
+  function submitSearch() {
+    setBookmark(undefined);
+    setProductPage({ key: '', limit: DISPLAY_BATCH });
+    void search.submit(term => prepareSearch(productFilterKey, term));
+  }
   // Keep public SSR cards visible while loading a width-specific first page.
   // Never show them as a response to a search or an active filter.
-  const page = results.data ?? (!hasActiveFilters && results.loading ? catalog : null);
+  const page = results.data ?? (!resume && !hasActiveFilters && results.loading ? catalog : null);
   const products = page?.products ?? EMPTY_PRODUCTS;
   const stores = page?.stores ?? EMPTY_STORES;
   const selectedMissing = catalog?.source === 'database' && !results.loading && !results.error
@@ -392,56 +402,33 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
     return () => cancelAnimationFrame(frame);
   }, [selectionReady, selectedIds, catalog, loadingMore, comparison.ready, catalogError, productIndex, locale]);
 
-  // Restore only the visible page count. Replaying the submitted filter never spends a search credit.
-  const remember = useEffectEvent(() => {
-    if (!catalog || nearbyLocation || returnOffset.current !== null) return;
-    const ccDiscovery = { account: accountId, category, size, order, price: priceText, available: onlyAvailable,
-      attributes, limit: visibleProductLimit, offset: window.scrollY, term: query, searchRequestId: search.requestId };
-    try { history.replaceState({ ...history.state, ccDiscovery }, ''); } catch { /* private navigation */ }
-  });
-  useEffect(() => {
-    const save = () => remember();
-    window.addEventListener('pagehide', save);
-    return () => window.removeEventListener('pagehide', save);
-  }, []);
-
-  const didRestore = useRef(false);
-  const restore = useEffectEvent(() => {
-    if (didRestore.current) return;
-    didRestore.current = true;
-    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-    if (navigation?.type !== 'back_forward') return;
-    const saved = parseReturnState(history.state?.ccDiscovery, accountId);
-    if (!saved) return;
-    setCategory(saved.category);
-    if (showSearch) {
-      setSize(saved.size);
-      setOrder(saved.order ?? 'featured');
-      setAttributes(saved.attributes);
-      setPriceText(saved.price);
-      setOnlyAvailable(saved.available);
-      search.restoreTerm(saved.term, saved.searchRequestId);
-    }
-    setReturnLimit(saved.limit);
-    returnOffset.current = saved.offset;
-  });
-  useEffect(() => {
-    if (!catalog || (isSupabaseConfigured() && (!authReady || (!accountId && !searchSettings)))) return;
-    const frame = requestAnimationFrame(() => restore());
-    return () => cancelAnimationFrame(frame);
-  }, [accountId, authReady, searchSettings, catalog]);
-  useEffect(() => {
-    if (returnLimit === null || loadingMore) return;
-    const frame = requestAnimationFrame(() => {
-      setProductPage({ key: productFilterKey, limit: returnLimit });
+  useDiscoveryHistory({
+    ready: Boolean(catalog && (!isSupabaseConfigured() || (authReady && (accountId || searchSettings)))),
+    loading: loadingMore, pieces: visibleProducts, nearby: Boolean(nearbyLocation),
+    filters: { account: accountId, category, size, order, price: priceText, available: onlyAvailable,
+      attributes, limit: visibleProductLimit, term: query, searchRequestId: search.requestId },
+    bookmarks: results.bookmarks, resume, restoring: returnLimit,
+    apply(saved) {
+      setCategory(saved.category);
+      if (showSearch) {
+        setSize(saved.size);
+        setOrder(saved.order ?? 'featured');
+        setAttributes(saved.attributes);
+        setPriceText(saved.price);
+        setOnlyAvailable(saved.available);
+        search.restoreTerm(saved.term, saved.searchRequestId);
+      }
+      setBookmark(saved.bookmark);
+      setReturnLimit(saved.limit);
+    },
+    finish(limit) {
+      setProductPage({ key: productFilterKey, limit });
       setReturnLimit(null);
-      if (returnOffset.current !== null) window.scrollTo({ top: returnOffset.current, behavior: 'instant' });
-      returnOffset.current = null;
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [loadingMore, productFilterKey, returnLimit]);
+    },
+  });
 
   const resetFilters = () => {
+    setBookmark(undefined);
     clearNearby();
     setAttributes(emptyAttributes);
     setSize('');
@@ -586,7 +573,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       </section>
       </div>
 
-      {showSearch && <form className="cc-mobile-search" role="search" onSubmit={(e) => { e.preventDefault(); void search.submit(); document.getElementById('discover')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}>
+      {showSearch && <form className="cc-mobile-search" role="search" onSubmit={(e) => { e.preventDefault(); submitSearch(); document.getElementById('discover')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}>
         <button type="submit" className="cc-submit-search" aria-busy={search.busy} disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
         {searchField('cc-q-mobile')}
         <button ref={filtersButton} type="button" aria-label={mobileFiltersOpen ? t(locale, 'إغلاق التصفية', 'Close filters') : t(locale, 'التصفية', 'Filters')} disabled={!filtersReady} aria-expanded={mobileFiltersOpen} aria-controls="cc-filters" onClick={event => {
@@ -618,7 +605,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
 
         {showSearch && <><form className="cc-controls" role="search" onKeyDown={(e) => {
           if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type !== 'search') e.preventDefault();
-        }} onSubmit={(e) => { e.preventDefault(); void search.submit(); }}>
+        }} onSubmit={(e) => { e.preventDefault(); submitSearch(); }}>
           <div className="cc-search">
             <button type="submit" className="cc-submit-search" aria-busy={search.busy} disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
             {searchField('cc-q')}
@@ -675,7 +662,8 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         </form>
         <div className="cc-search-feedback" role="status" aria-live="polite">
           {search.message === 'login' && <a href={`/${locale}/login`}>{t(locale, 'سجّل الدخول لاستخدام رصيد البحث الأسبوعي', 'Sign in to use your weekly searches')}</a>}
-          {search.message === 'error' && t(locale, 'تعذّر تأكيد رصيد البحث. حاول مجددًا.', 'Could not confirm your search balance. Please retry.')}
+          {search.message === 'long' && t(locale, 'اكتب عبارة بحث لا تتجاوز ٥٠٠ حرف.', 'Use up to 500 characters for your search.')}
+          {search.message === 'error' && t(locale, 'تعذّر إتمام البحث. حاول مجددًا.', 'Could not complete your search. Please retry.')}
           {searchSettings?.weekly_limit && search.message === 'limit' && t(locale, 'استخدمت عمليات البحث الخمس. يتجدد رصيدك يوم السبت بتوقيت القاهرة.', 'You have used all five searches. Your balance resets on Saturday, Cairo time.')}
         </div></>}
 
@@ -743,6 +731,10 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           </div>
         )}
 
+        {resume && <button type="button" className="cc-btn cc-btn-ghost cc-btn-dark" onClick={() => {
+          setBookmark(undefined);
+          setProductPage({ key: '', limit: DISPLAY_BATCH });
+        }}>{t(locale, 'العودة لأول النتائج', 'Back to first results')}</button>}
         {(catalogLoading || (loadingMore && !visible.length)) && <CatalogPlaceholder />}
         {visible.length > 0 ? (
           <ul className="cc-grid">
@@ -753,7 +745,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               const full = !isCompared && selectedIds.length >= MAX_COMPARE;
               const name = ar ? p.ar : p.en;
               return (
-                <li key={p.id} className="cc-card">
+                <li key={p.id} data-piece={p.id} className="cc-card">
                   <div className="cc-card-media">
                     <ProductLink className="cc-product-image-link" href={`/${locale}/products/${p.id}`} aria-label={ar ? `تفاصيل ${name}` : `Details for ${name}`}><CatalogImage nearViewport={position >= 6} image={p.image} width={700} height={525} alt={name} /></ProductLink>
                     {(p.discountPercent ?? 0) > 0 && <span className="cc-discount-ribbon" data-high-discount={(p.discountPercent ?? 0) > 30 || undefined}>{ar ? `خصم ${nf.format(p.discountPercent!)}٪` : `${p.discountPercent}% OFF`}</span>}

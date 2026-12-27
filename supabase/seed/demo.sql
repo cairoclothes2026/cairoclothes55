@@ -1,4 +1,10 @@
--- Fictional demo catalog only. Do not treat sample availability, addresses, or offers as real.
+-- Isolated test fixture, never run on a real project. The test harness inserts
+-- matching mock Storage metadata and bytes before applying these catalog rows.
+do $$ begin
+  if to_regclass('pg_temp.demo_object_bytes') is null then
+    raise exception 'Run the offline fresh-install test to create mock images';
+  end if;
+end $$;
 insert into public.areas(id,name_ar,name_en) values
  ('nasr-city','مدينة نصر','Nasr City'),('new-cairo','التجمع','New Cairo'),
  ('heliopolis','مصر الجديدة','Heliopolis'),('maadi','المعادي','Maadi'),
@@ -13,12 +19,12 @@ insert into public.stores(id,slug,name_ar,name_en,description_ar,description_en,
 on conflict(id) do update set name_ar=excluded.name_ar,name_en=excluded.name_en,area_id=excluded.area_id,status=excluded.status;
 
 insert into public.products(id,store_id,name_ar,name_en,description_ar,description_en,category,price_egp,sizes,colors,images,available,active) values
- ('00000000-0000-0000-0000-000000000201','00000000-0000-0000-0000-000000000101','جاكيت جينز كلاسيك','Classic denim jacket','قطعة يومية سهلة التنسيق.','An easy everyday layer.','women',1250,array['S','M','L','XL'],array['denim'],array['photo-1543076447-215ad9ba6923'],true,true),
- ('00000000-0000-0000-0000-000000000202','00000000-0000-0000-0000-000000000101','بلوزة ساتان','Satin blouse','قصة أنيقة للمساء والنهار.','A polished day-to-evening piece.','women',980,array['S','M','L'],array['cream'],array['photo-1551163943-3f6a855d1153'],true,true),
- ('00000000-0000-0000-0000-000000000203','00000000-0000-0000-0000-000000000102','قميص كتان صيفي','Summer linen shirt','قميص مريح بقماش كتان.','A relaxed linen shirt.','men',890,array['M','L','XL'],array['white'],array['photo-1598033129183-c4f50c736f10'],true,true),
- ('00000000-0000-0000-0000-000000000204','00000000-0000-0000-0000-000000000102','تيشيرت يومي','Everyday tee','أساس عملي للملابس اليومية.','A versatile everyday essential.','men',540,array['S','M','L','XL'],array['navy'],array['photo-1521572163474-6864f9cf17ab'],true,true),
- ('00000000-0000-0000-0000-000000000205','00000000-0000-0000-0000-000000000103','فستان يومي أنيق','Elegant day dress','تصميم عصري مناسب لليوم.','A modern, easy day dress.','women',1450,array['S','M','L'],array['burgundy'],array['photo-1595777457583-95e059d581b8'],true,true),
- ('00000000-0000-0000-0000-000000000206','00000000-0000-0000-0000-000000000103','طقم خروج أطفال','Kids outing set','طقم مريح للأطفال.','A comfortable kids set.','kids',890,array['2Y','4Y','6Y'],array['sand'],array['photo-1519238263530-99bdd11df2ea'],true,true)
+ ('00000000-0000-0000-0000-000000000201','00000000-0000-0000-0000-000000000101','جاكيت جينز كلاسيك','Classic denim jacket','قطعة يومية سهلة التنسيق.','An easy everyday layer.','women',1250,array['S','M','L','XL'],array['denim'],array['https://fixture.supabase.co/storage/v1/object/public/product-images/00000000-0000-0000-0000-000000000101/00000000-0000-4000-8000-000000000001.webp'],true,true),
+ ('00000000-0000-0000-0000-000000000202','00000000-0000-0000-0000-000000000101','بلوزة ساتان','Satin blouse','قصة أنيقة للمساء والنهار.','A polished day-to-evening piece.','women',980,array['S','M','L'],array['cream'],array['https://fixture.supabase.co/storage/v1/object/public/product-images/00000000-0000-0000-0000-000000000101/00000000-0000-4000-8000-000000000002.webp'],true,true),
+ ('00000000-0000-0000-0000-000000000203','00000000-0000-0000-0000-000000000102','قميص كتان صيفي','Summer linen shirt','قميص مريح بقماش كتان.','A relaxed linen shirt.','men',890,array['M','L','XL'],array['white'],array['https://fixture.supabase.co/storage/v1/object/public/product-images/00000000-0000-0000-0000-000000000102/00000000-0000-4000-8000-000000000003.webp'],true,true),
+ ('00000000-0000-0000-0000-000000000204','00000000-0000-0000-0000-000000000102','تيشيرت يومي','Everyday tee','أساس عملي للملابس اليومية.','A versatile everyday essential.','men',540,array['S','M','L','XL'],array['navy'],array['https://fixture.supabase.co/storage/v1/object/public/product-images/00000000-0000-0000-0000-000000000102/00000000-0000-4000-8000-000000000004.webp'],true,true),
+ ('00000000-0000-0000-0000-000000000205','00000000-0000-0000-0000-000000000103','فستان يومي أنيق','Elegant day dress','تصميم عصري مناسب لليوم.','A modern, easy day dress.','women',1450,array['S','M','L'],array['burgundy'],array['https://fixture.supabase.co/storage/v1/object/public/product-images/00000000-0000-0000-0000-000000000103/00000000-0000-4000-8000-000000000005.webp'],true,true),
+ ('00000000-0000-0000-0000-000000000206','00000000-0000-0000-0000-000000000103','طقم خروج أطفال','Kids outing set','طقم مريح للأطفال.','A comfortable kids set.','kids',890,array['2Y','4Y','6Y'],array['sand'],array['https://fixture.supabase.co/storage/v1/object/public/product-images/00000000-0000-0000-0000-000000000103/00000000-0000-4000-8000-000000000006.webp'],true,true)
 on conflict(id) do update set price_egp=excluded.price_egp,available=excluded.available,active=excluded.active;
 
 insert into public.coupons(id,store_id,product_id,title_ar,title_en,description_ar,description_en,code,discount_percent,active) values

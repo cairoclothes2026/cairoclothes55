@@ -1,9 +1,8 @@
 // Applies to small JSON forms only. Multipart product uploads have their own limits.
-const maxBytes = 32 * 1024;
-
-export async function readStoreForm(request: Request): Promise<unknown> {
-  const invalid = () => Response.json({ error: 'invalid_request' }, { status: 400 });
-  const tooLarge = () => Response.json({ error: 'form_too_large' }, { status: 413 });
+export async function readStoreForm(request: Request, maxBytes = 32 * 1024): Promise<unknown> {
+  const headers = { 'Cache-Control': 'private, no-store' };
+  const invalid = () => Response.json({ error: 'invalid_request' }, { status: 400, headers });
+  const tooLarge = () => Response.json({ error: 'form_too_large' }, { status: 413, headers });
   if (Number(request.headers.get('content-length')) > maxBytes) return tooLarge();
   if (!request.body) return invalid();
 
@@ -56,3 +55,10 @@ export function storeWriteBudget(limit: number) {
 // or contacting the geocoder. Profile edits do not consume application attempts.
 export const limitApplications = storeWriteBudget(12);
 export const limitStoreEdits = storeWriteBudget(30);
+
+// Allow a full page of 50 shoppers or 25 shops to be processed individually.
+// Bulk actions and photo rechecks must not exhaust other workflows.
+export const limitAdminShoppers = storeWriteBudget(60);
+export const limitAdminStores = storeWriteBudget(60);
+export const limitAdminBulk = storeWriteBudget(3);
+export const limitAdminRechecks = storeWriteBudget(30);

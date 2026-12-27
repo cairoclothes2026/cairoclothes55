@@ -1,4 +1,5 @@
 import { PublicVitals } from '@/components/PublicVitals';
+import { StorefrontStyles } from '@/components/StorefrontStyles';
 import { SignatureInks } from '@/components/BrandSignature';
 import type { Viewport } from 'next';
 import '../globals.css';
@@ -13,9 +14,7 @@ export default function DefaultRootLayout({ children }: { children: React.ReactN
   return (
     <html lang="ar-u-nu-latn" dir="rtl">
       <head>
-        <link rel="stylesheet" href="/cc-header-17.css?v=2" />
-        <link rel="stylesheet" href="/cc-interface-17.css?v=6" />
-        <link rel="stylesheet" href="/cc-strip-17.css?v=4" />
+        <StorefrontStyles />
         <script type="module" async src="/cc-interface-17.mjs?v=6" />
         <link rel="preload" href="/fonts/Impact.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/Alyamama-Regular.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />

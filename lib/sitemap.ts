@@ -37,7 +37,17 @@ function entry(path: string, changed?: unknown) {
 }
 
 // Always use public anonymous credentials. Never forward a crawler's cookies or auth.
-async function projection(kind: Kind | 'index', page: number): Promise<unknown> {
+const pending = new Map<string, Promise<unknown>>();
+function projection(kind: Kind | 'index', page: number) {
+  const key = kind + ':' + page;
+  const current = pending.get(key);
+  if (current) return current;
+  const job = fetchProjection(kind, page).finally(() => pending.delete(key));
+  if (pending.size < 32) pending.set(key, job);
+  return job;
+}
+
+async function fetchProjection(kind: Kind | 'index', page: number): Promise<unknown> {
   const url = new URL('/rest/v1/rpc/catalog_sitemap', process.env.NEXT_PUBLIC_SUPABASE_URL!);
   url.searchParams.set('p_kind', kind);
   url.searchParams.set('p_page', String(page));
@@ -98,13 +108,14 @@ async function partXml(part: string) {
 }
 
 export async function sitemapResponse(part?: string) {
+  const start = Date.now();
   const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
   try {
     const xml = !canIndexHome()
       ? (part === undefined ? documentXml('sitemapindex', []) : null)
       : part === undefined ? indexXml(await summary()) : await partXml(part);
     if (!xml) return new Response(null, { status: 404, headers });
-    return new Response(xml, { headers: { ...headers, 'Content-Type': 'application/xml; charset=utf-8' } });
+    return new Response(xml, { headers: { ...headers, 'Server-Timing': 'sitemap;dur=' + (Date.now() - start), 'Content-Type': 'application/xml; charset=utf-8' } });
   } catch {
     // A transient outage must not tell crawlers that published URLs disappeared.
     return new Response(null, { status: 503, headers: { ...headers, 'Retry-After': '120' } });

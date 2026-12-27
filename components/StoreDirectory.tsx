@@ -1,4 +1,5 @@
 import { StoreAreaSelect } from './StoreAreaSelect';
+import { CatalogRetry } from './CatalogRetry';
 import type { DirectoryCategory } from '@/lib/directory-inventory';
 
 import { DemoNotice } from '@/components/home/HomeSections';
@@ -51,7 +52,7 @@ export function StoreDirectory({ locale, catalog, category, area: selectedArea, 
         {(selectedArea || category !== 'all') && <a className="cc-directory-reset" href={`/${locale}/stores`}>
           {ar ? 'عرض كل المحلات' : 'Show all stores'}
         </a>}
-        {!catalog && <p className="cc-data-message is-error" role="alert">{ar ? 'تعذر تحميل المحلات من قاعدة البيانات. حاول تحديث الصفحة.' : 'We could not load stores from the database. Please refresh the page.'}</p>}
+        {!catalog && <CatalogRetry ar={ar} resource="stores" />}
         {catalog && <p className={stores.length ? 'cc-sr' : 'cc-data-message'} role="status">
           {stores.length ? (ar ? `عدد المحلات المعروضة ${stores.length}` : `Stores shown: ${stores.length}`)
             : stale ? (ar ? 'هذه المنطقة غير متاحة حاليًا. اختر منطقة أخرى.' : 'This area is no longer available. Choose another area.')

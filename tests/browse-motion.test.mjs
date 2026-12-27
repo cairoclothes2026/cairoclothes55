@@ -7,7 +7,9 @@ const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 
 test('Both locales include the initial menu, current styles and the journey strip',()=>{
   for(const l of ['(default)','[locale]']){
-    const src=read('app/'+l+'/layout.tsx');
+    const layout=read('app/'+l+'/layout.tsx');
+    assert.ok(layout.includes('<StorefrontStyles />'));
+    const src=layout + read('components/StorefrontStyles.tsx');
     for (const asset of ['header-17.css','interface-17.css','interface-17.mjs','strip-17.css?v=4'])
       assert.ok(src.includes('/cc-'+asset));
   }
@@ -164,10 +166,16 @@ test('heel strike and toe-off meet the ground smoothly at a wide desktop focal l
 
 test('current dock and menu assets match the release probe and both locales', () => {
   const probe = read('ops/silk-19/consumer.js');
-  for (const url of ['/cc-interface-17.css?v=6', '/cc-interface-17.mjs?v=6', '/cc-nav-17.mjs?v=6']) {
+  for (const url of ['/cc-header-17.css?v=2','/cc-strip-17.css?v=4','/cc-interface-17.css?v=6', '/cc-interface-17.mjs?v=6', '/cc-nav-17.mjs?v=6']) {
     assert.ok(probe.includes(url));
     if (url.includes('-nav-')) assert.ok(read('public/cc-interface-17.mjs').includes(url));
-    else for (const locale of ['(default)', '[locale]']) assert.ok(read('app/' + locale + '/layout.tsx').includes(url));
+    else for (const locale of ['(default)', '[locale]']) {
+      const layout = read('app/' + locale + '/layout.tsx');
+      if (url.includes('.css')) {
+        assert.ok(layout.includes('<StorefrontStyles />'));
+        assert.ok(read('components/StorefrontStyles.tsx').includes(url));
+      } else assert.ok(layout.includes(url));
+    }
   }
 });
 

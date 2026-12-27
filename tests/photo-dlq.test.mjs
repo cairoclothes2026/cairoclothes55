@@ -46,7 +46,7 @@ test('only a terminal failure logs a validated product ID and leaves delivery to
 
 test('private release probe uses current assets and a validated, published grid path', async () => {
   const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
-  const header = read('components/AnimatedWordmark.tsx');
+  const header = read('components/AnimatedWordmark.tsx') + read('components/StorefrontStyles.tsx');
   const grid = '/images/cc-grid-' + id + '.webp';
   const home = ['app/(default)/layout.tsx','components/HomePage.tsx','components/home/HomeSections.tsx'].map(read).join() + header;
   const stores = read('app/[locale]/layout.tsx') + read('components/StoreDirectory.tsx') + header;

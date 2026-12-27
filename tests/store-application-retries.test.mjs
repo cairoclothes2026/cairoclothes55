@@ -66,7 +66,7 @@ function fixture() {
           if (state.locationUnavailable) throw new Error('offline');
           if (q.get('status') !== 'eq.pending' || q.get('location_url') !== 'is.null') throw new Error('unguarded write');
           if (row.location_url || row.status !== 'pending') return Response.json([]);
-          row.location_url = JSON.parse(init.body).location_url;
+          Object.assign(row, JSON.parse(init.body));
           state.writes++;
         }
         return Response.json([row]);
@@ -118,6 +118,9 @@ test('concurrent retries share a single application and location, even at the pe
   assert.deepEqual(responses.map(r => r.status).sort(), [200, 201]);
   const [first, retry] = await Promise.all(responses.map(r => r.json()));
   assert.equal(first.locationSaved, true);
+  assert.equal(first.pinReady, true);
+  assert.equal(state.rows.get(first.application.slug).latitude, 30);
+  assert.equal(state.rows.get(first.application.slug).longitude, 31);
   assert.deepEqual(first, retry);
   assert.equal(state.rows.size, 1);
   assert.equal(state.writes, 1);
@@ -139,6 +142,7 @@ test('failed optional location save does not lose the application or overwrite a
   state.locationUnavailable = true;
   const saved = await (await submit(intent)).json();
   assert.equal(saved.locationSaved, false);
+  assert.equal(saved.pinReady, null);
   state.locationUnavailable = false;
   assert.equal((await (await submit(intent)).json()).locationSaved, true);
   const row = state.rows.get(saved.application.slug);

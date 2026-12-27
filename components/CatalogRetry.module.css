@@ -1,0 +1,28 @@
+.retry {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem 1rem;
+  margin: 1rem auto;
+  padding: 1rem;
+  color: #252422;
+  background: #ECE8DF;
+  border-radius: 14px;
+  text-align: center;
+}
+.retry button {
+  background: #252422;
+  color: #FFFCF2;
+  border: 0;
+  padding: .5rem 1rem;
+  min-height: 44px;
+  border-radius: 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.retry button:focus-visible {
+  outline: 3px solid #EB5E28;
+  outline-offset: 3px;
+}

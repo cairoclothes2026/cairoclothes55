@@ -156,3 +156,18 @@ test('partial, demo, oversized and arbitrary empty lookup results stay out of th
   await s.request('catalog:discovery');
   assert.equal(s.writes, 2);
 });
+
+test('100 waiters share slow data fills in each independent runtime, and reads stay bounded on probe outage', async () => {
+  await Promise.all([200, 450, 1000].map(async ms => {
+    const f = fixture();
+    f.read = async () => { f.reads++; await new Promise(resolve => setTimeout(resolve, ms)); return catalog; };
+    await Promise.all(Array.from({length:100}, () => f.request()));
+    assert.equal(f.reads, 1);
+  }));
+  const f = fixture();
+  f.revision = async () => null;
+  f.read = async () => { f.reads++; await new Promise(resolve => setTimeout(resolve, 10)); return catalog; };
+  const wave = await Promise.allSettled(Array.from({length:100}, () => f.request()));
+  assert.equal(f.reads, 4);
+  assert.equal(wave.filter(row => row.reason?.retryAfter === 2).length, 96);
+});

@@ -26,6 +26,9 @@ const nextConfig: NextConfig = {
   htmlLimitedBots: /(?:^|[^\w-])[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|Googlebot/i,
   redirects: () => [
     { source: '/ar', destination: '/', permanent: true },
+    ...['cairo-shopping-hero.webp','cairo-shopping-hero-framed.webp','cairo-shopping-hero.png'].map(file => ({
+      source: '/images/' + file, destination: '/images/cc-walk-frame-17-3.webp', permanent: false,
+    })),
   ],
   headers: async () => [
     { source: '/:path*', headers: securityHeaders },

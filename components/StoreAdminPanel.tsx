@@ -88,7 +88,9 @@ export function StoreAdminPanel({ locale, userId }: { locale: Locale; userId: st
       setRevision((value) => value + 1);
     } catch (error) {
       let message = tx('تعذر تحديث السجل. حدّث القائمة وحاول مجددًا.', 'Could not update the record. Refresh the list and try again.');
-      if (error instanceof Error && error.message === 'self_review_forbidden') {
+      if (error instanceof Error && error.message === 'retry_later') {
+        message = tx('طلبات كثيرة. انتظر دقيقة ثم حاول مجددًا.', 'Too many requests. Try again in a minute.');
+      } else if (error instanceof Error && error.message === 'self_review_forbidden') {
         message = tx('يلزم مدير آخر لمراجعة طلب محلك.', 'Another administrator must review your store application.');
       } else if (error instanceof Error && error.message === 'account_purge_in_progress') {
         message = tx('بدأ الحذف النهائي لهذا المحل. حدّده واضغط «حذف نهائي» لإكماله.', 'Permanent deletion has started. Select the store and choose “Delete permanently” to finish.');
@@ -117,11 +119,16 @@ export function StoreAdminPanel({ locale, userId }: { locale: Locale; userId: st
     setBusy('selected');
     setNotice(null);
     let approved = 0;
+    let limited = false;
     for (const store of stores) {
       try {
         await updateAdminRecord(endpoint, { store_id: store.id, decision: 'approve' });
         approved += 1;
-      } catch {
+      } catch (error) {
+        if (error instanceof Error && error.message === 'retry_later') {
+          limited = true;
+          break;
+        }
         // Continue with the other selected applications and report the actual totals.
       }
     }
@@ -129,7 +136,9 @@ export function StoreAdminPanel({ locale, userId }: { locale: Locale; userId: st
     const failed = formatNumber(stores.length - approved, locale);
     setNotice({
       error: approved !== stores.length,
-      text: approved === stores.length
+      text: limited
+        ? tx(`تم اعتماد ${successful}. انتظر دقيقة وراجع الطلبات المتبقية.`, `Approved ${successful}. Wait a minute and review remaining requests.`)
+        : approved === stores.length
         ? tx(`تم اعتماد ${successful} من الطلبات المحددة.`, `Approved ${successful} selected applications.`)
         : tx(`تم اعتماد ${successful} وتعذّر اعتماد ${failed}.`, `Approved ${successful}. Could not approve ${failed}.`),
     });
@@ -152,8 +161,10 @@ export function StoreAdminPanel({ locale, userId }: { locale: Locale; userId: st
         ? tx(`تم اعتماد ${count} من الطلبات المعلّقة.`, `Approved ${count} pending applications.`)
         : tx(`نُقل ${count} من المحلات والطلبات إلى المحذوفات.`, `Moved ${count} stores and applications to deleted records.`) });
       setRevision((value) => value + 1);
-    } catch {
-      setNotice({ error: true, text: tx('تعذر تنفيذ الإجراء على المحلات والطلبات.', 'Could not update the stores and applications.') });
+    } catch (error) {
+      setNotice({ error: true, text: error instanceof Error && error.message === 'retry_later'
+        ? tx('طلبات كثيرة. انتظر دقيقة ثم حاول مجددًا.', 'Too many requests. Try again in a minute.')
+        : tx('تعذر تنفيذ الإجراء على المحلات والطلبات.', 'Could not update the stores and applications.') });
     } finally {
       setBusy('');
     }

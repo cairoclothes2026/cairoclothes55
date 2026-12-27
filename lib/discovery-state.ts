@@ -52,7 +52,10 @@ export function isPriceOrder(value: unknown): value is PriceOrder {
   return value === 'featured' || value === 'ascending' || value === 'descending';
 }
 
+export type PageBookmark = { key: string; after: (string | number)[]; start: number };
 export type ReturnState = {
+  bookmark?: PageBookmark;
+  anchor?: string;
   order?: PriceOrder;
   account: string | null;
   category: Product['category'] | null;
@@ -72,12 +75,19 @@ export function parseReturnState(raw: unknown, account: string | null): ReturnSt
   const s = raw as ReturnState;
   if ((s.order !== undefined && !isPriceOrder(s.order)) || s.account !== account || ![null, 'women', 'men', 'kids'].includes(s.category) ||
     typeof s.price !== 'string' || !/^\d{0,5}$/.test(s.price) || Number(s.price) > MAX_PRICE ||
-    typeof s.term !== 'string' || s.term.length > 500 || typeof s.available !== 'boolean' ||
+    typeof s.term !== 'string' || Array.from(normalize(s.term)).length > 500 || typeof s.available !== 'boolean' ||
     typeof s.size !== 'string' || s.size.length > 64 || !Number.isSafeInteger(s.limit) ||
     s.limit < 1 || s.limit > 2000 || !Number.isFinite(s.offset) || !s.attributes) return null;
   const { color, fabric, pattern, piece_type } = s.attributes;
   if (![color, fabric, pattern, piece_type].every(v => typeof v === 'string' && v.length <= 100)) return null;
-  const result = { ...s, attributes: { color, fabric, pattern, piece_type } };
+  const result = { ...s, limit: Math.min(s.limit, DISPLAY_BATCH * 2), attributes: { color, fabric, pattern, piece_type } };
+  const b = s.bookmark;
+  if (b && (typeof b.key !== 'string' || b.key.length > 4096 || !Number.isSafeInteger(b.start) ||
+      b.start < 0 || !Array.isArray(b.after) || b.after.length !== 6 ||
+      !b.after.slice(0,3).every(Number.isSafeInteger) ||
+      !b.after.slice(3,5).every(v => /^-?\d{1,22}(\.\d{1,12})?$/.test(String(v))) ||
+      !isProductKey(b.after[5]))) return null;
+  if (!isProductKey(s.anchor)) delete result.anchor;
   if (!account || !s.term || typeof s.searchRequestId !== 'string' ||
     !/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(s.searchRequestId)) {
     delete result.searchRequestId;

@@ -25,7 +25,7 @@ const hooks = registerHooks({
 });
 const { api } = await import(fixture);
 const { useWeeklySearch } = await import('../lib/use-weekly-search.ts');
-const { useDiscoveryPage } = await import('../lib/use-discovery-page.ts');
+const { useDiscoveryPage, prepareSearch } = await import('../lib/use-discovery-page.ts');
 hooks.deregister();
 
 // Mount real React hooks without rendering any DOM nodes.
@@ -45,13 +45,13 @@ async function mount(t, owner) {
     filter: size => act(async () => root.render(createElement(Probe, { account: owner, size }))),
     submit: async term => {
       await act(() => current.search.setDraft(term));
-      await act(() => current.search.submit());
+      await act(() => current.search.submit(value => prepareSearch('{"query":""}', value)));
     },
   };
   function Probe({ account, size }) {
     const search = useWeeklySearch(account, true);
     current.search = search;
-    current.page = useDiscoveryPage(initial, JSON.stringify({ query: search.term, size }), !search.term && !size, 20, search.refresh);
+    current.page = useDiscoveryPage(initial, JSON.stringify({ query: search.term, size }), !search.term && !size, 20, search.refresh, search.prepared);
     return null;
   }
   api.reads = [];
@@ -74,7 +74,7 @@ test('repeating the active query refreshes the first page on a single weekly cre
   const view = await mount(t, 'customer');
   for (const term of ['shirt', ' shirt ']) {
     await view.submit(term);
-    assert.equal(view.page.loading, true);
+    assert.equal(view.page.loading, false);
     await act(() => new Promise(resolve => setTimeout(resolve, 160)));
     assert.equal(view.search.remaining, 4);
     assert.equal(view.page.data.products[0].id, api.requests.length);
@@ -163,4 +163,17 @@ test('a slow response for an abandoned filter cannot replace the selected size',
   assert.equal(view.page.data.products[0].id, 'XL');
   await act(async () => { slow.resolve({ products: [{ id: 'S' }], stores: [] }); });
   assert.equal(view.page.data.products[0].id, 'XL');
+});
+
+test('only valid 499/500 searches consume a credit; 501 and failed first pages do not', async t => {
+  const view = await mount(t, 'customer');
+  for (const size of [499, 500, 501]) await view.submit('ف'.repeat(size));
+  assert.equal(view.search.message, 'long');
+  assert.equal(api.reads.length, 2);
+  assert.equal(api.requests.length, 2);
+  api.onRead = () => { throw Error('unavailable'); };
+  await view.submit('pants');
+  assert.equal(view.search.message, 'error');
+  assert.equal(api.requests.length, 2);
+  assert.equal(view.search.remaining, 3);
 });

@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { legalUrl } from '@/lib/legal';
 import { localizedAlternates } from '@/lib/site-seo';
+import { DeletionRequest } from './DeletionRequest';
 import styles from './guide.module.css';
 
 type Props = { params: Promise<{ locale: string }> };
@@ -76,9 +77,10 @@ export default async function DeleteAccountGuide({ params }: Props) {
       <aside className={styles.help} id="deletion-help" tabIndex={-1} aria-labelledby="deletion-help-title">
         <h2 id="deletion-help-title">{ar ? 'طلب الحذف بالبريد' : 'Request deletion by email'}</h2>
         <p>{ar
-          ? 'لو تعذّر عليك الدخول أو لم يظهر خيار الحذف، أرسل طلب حذف حسابك من بريدك المسجّل إن أمكن. قد نحتاج للتحقق من هويتك. لا ترسل كلمة المرور أو رمز التحقق.'
-          : 'If you cannot sign in or the deletion option is missing, email us to request account deletion. Use your registered address if possible. We may need to verify your identity. Never send your password or verification code.'}</p>
+          ? 'لو تعذّر عليك الدخول، راسلنا من بريدك المسجّل إن أمكن. نحتاج إلى التحقق من ملكية الحساب قبل الحذف. لا ترسل كلمة المرور أو رمز التحقق.'
+          : 'If you cannot sign in, contact us from your registered email address if possible. We need to verify account ownership before deletion. Never send your password or verification code.'}</p>
         <a href={`mailto:${support}?subject=${encodeURIComponent(subject)}`} dir="ltr">{support}</a>
+        <DeletionRequest key={locale} locale={locale} support={support} subject={subject} />
       </aside>
     </article>
   </main>;

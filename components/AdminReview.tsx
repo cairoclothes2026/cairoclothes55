@@ -1,6 +1,8 @@
 'use client';
 
 import { AdminAuthenticator } from './AdminAuthenticator';
+import { useAuthCooldown } from '@/lib/use-auth-cooldown';
+import { authFailure } from '@/lib/auth-feedback';
 import { ComplaintsInbox } from './ComplaintsInbox';
 import { AdminHealth } from './AdminHealth';
 import { AdminSearchSettings } from './AdminSearchSettings';
@@ -65,29 +67,36 @@ function RecheckPhotos({ productId, failedAt, locale }: PhotoAlert & { locale: L
 function AdminPhotoAlerts({ locale }: { locale: Locale }) {
   const [lastApplication, setLastApplication] = useState<number>();
   const [alerts, setAlerts] = useState<PhotoAlert[]>([]);
+  const [cursor, setCursor] = useState('');
+  const [next, setNext] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch('/api/admin/photo-alerts', {
+        const response = await fetch('/api/admin/photo-alerts' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), {
           mode: 'same-origin', cache: 'no-store', signal: controller.signal,
         });
-        if (!response.ok) return;
+        if (response.status === 401 || response.status === 403) return;
+        if (!response.ok) throw Error('unavailable');
         const data = await response.json();
         if (!controller.signal.aborted && Array.isArray(data?.alerts)) {
-          setAlerts(data.alerts.filter(isPhotoAlert));
+          const entries = data.alerts.filter(isPhotoAlert);
+          setAlerts(old => cursor ? [...old, ...entries] : entries);
+          setNext(data.complete === false && typeof data.nextCursor === 'string' ? data.nextCursor : '');
           if (Number.isSafeInteger(data.lastApplication) && data.lastApplication > Date.now() - 86400000
             && data.lastApplication < Date.now() + 60000) setLastApplication(data.lastApplication);
         }
       } catch {
-        // Unavailable or cancelled diagnostics must not block the admin dashboard.
+        if (!controller.signal.aborted) setFailed(true);
       }
     }
     void load();
     return () => controller.abort();
-  }, []);
+  }, [cursor, attempt]);
 
-  if (!alerts.length && !lastApplication) return null;
+  if (!alerts.length && !lastApplication && !next && !failed) return null;
   const tx = (ar: string, en: string) => translate(locale, ar, en);
   const date = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo',
@@ -109,6 +118,12 @@ function AdminPhotoAlerts({ locale }: { locale: Locale }) {
       </ul>
     </details>
   </section>}
+    {next && <button type="button" className="btn-outline" onClick={() => { setCursor(next); setNext(''); }}>
+      {tx('عرض المزيد من تنبيهات الصور', 'Load more alerts')}
+    </button>}
+    {failed && <button type="button" className="btn-outline" onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>
+      {tx('تعذّر تحميل التنبيهات. أعد المحاولة', 'Alerts unavailable. Retry')}
+    </button>}
   </>;
 }
 
@@ -122,6 +137,8 @@ export function AdminReview({ locale }: { locale: Locale }) {
   const [password, setPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [sendingLink, setSendingLink] = useState(false);
+  const emailCooldown = useAuthCooldown(locale);
+  const passwordCooldown = useAuthCooldown(locale);
   const [view, setView] = useState<AdminView>('stores');
    const [notice, setNotice] = useState<Notice>(null);
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
@@ -183,6 +200,7 @@ export function AdminReview({ locale }: { locale: Locale }) {
 
   async function requestAdminLink(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
+    if (sendingLink || emailCooldown.waiting) return;
     setSendingLink(true);
     setNotice(null);
     try {
@@ -193,8 +211,10 @@ export function AdminReview({ locale }: { locale: Locale }) {
         options: { emailRedirectTo: callback.toString(), shouldCreateUser: false },
       });
       if (error) throw error;
+      emailCooldown.onEmailSent();
       setNotice({ kind: 'success', text: translate(locale, 'إذا كان البريد مرتبطًا بحساب مدير، أرسلنا إليه رابط الدخول. افتحه في هذا المتصفح.', 'If this email belongs to an administrator, a sign-in link has been sent. Open it in this browser.') });
     } catch (error) {
+      emailCooldown.onFailure(error);
       const authError = error as { code?: string; status?: number; message?: string };
       const code = authError.code ?? '';
       const detail = authError.message ?? '';
@@ -214,14 +234,16 @@ export function AdminReview({ locale }: { locale: Locale }) {
 
   async function signInAdminWithPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sendingLink || passwordCooldown.waiting) return;
     setSendingLink(true);
     setNotice(null);
     try {
       const { error } = await createSupabaseBrowserClient().auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw error;
       window.location.reload();
-    } catch {
-      setNotice({ kind: 'error', text: tx('اسم الحساب أو كلمة المرور غير صحيحة. إذا لم تعيّن كلمة مرور، استخدم رابط الدخول بالبريد.', 'Account name/email or password is incorrect. If you have not set a password, use the email sign-in link.') });
+    } catch (error) {
+      passwordCooldown.onFailure(error);
+      setNotice({ kind: 'error', text: authFailure(locale, error, tx('اسم الحساب أو كلمة المرور غير صحيحة. إذا لم تعيّن كلمة مرور، استخدم رابط الدخول بالبريد.', 'Account name/email or password is incorrect. If you have not set a password, use the email sign-in link.')) });
     } finally {
       setSendingLink(false);
     }
@@ -299,8 +321,8 @@ export function AdminReview({ locale }: { locale: Locale }) {
                 <label>{tx('اسم الحساب أو البريد الإلكتروني', 'Account name or email')}<input required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254}/></label>
                 <label>{tx('كلمة المرور', 'Password')}<span className="auth-password-field"><input required type={showLoginPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)}/><button type="button" className="auth-password-toggle" onClick={() => setShowLoginPassword((value) => !value)} aria-label={showLoginPassword ? tx('إخفاء كلمة المرور', 'Hide password') : tx('إظهار كلمة المرور', 'Show password')}>{showLoginPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span></label>
                 {notice && <p className={`admin-state ${notice.kind === 'error' ? 'is-error' : 'is-success'}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>}
-                <button className="primary-btn" type="submit" disabled={sendingLink}>{sendingLink ? tx('جارٍ تسجيل الدخول…', 'Signing in…') : tx('تسجيل الدخول', 'Sign in')}</button>
-                <button className="onboarding-text-button" type="button" disabled={sendingLink || !email.trim()} onClick={() => void requestAdminLink()}>{tx('الدخول برابط البريد للحسابات التي لا تملك كلمة مرور', 'Email sign-in link for accounts without a password')}</button>
+                <button className="primary-btn" type="submit" disabled={sendingLink || passwordCooldown.waiting}>{passwordCooldown.waiting ? passwordCooldown.label : sendingLink ? tx('جارٍ تسجيل الدخول…', 'Signing in…') : tx('تسجيل الدخول', 'Sign in')}</button>
+                <button className="onboarding-text-button" type="button" disabled={sendingLink || !email.trim() || emailCooldown.waiting} onClick={() => void requestAdminLink()}>{emailCooldown.waiting ? emailCooldown.label : tx('الدخول برابط البريد للحسابات التي لا تملك كلمة مرور', 'Email sign-in link for accounts without a password')}</button>
               </form>
             </section>
           )}

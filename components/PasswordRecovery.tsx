@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { authFailure } from '@/lib/auth-feedback';
+import { useAuthCooldown } from '@/lib/use-auth-cooldown';
 import { reportFieldError, submitOnce } from '@/lib/form-submit';
 import { completeRecovery } from '@/lib/recovery-session';
 import { PageBrand } from './PageBrand';
@@ -20,10 +21,11 @@ export function PasswordRecovery({ locale, mode, formId }: {
   const t = (ar: string, en: string) => locale === 'ar' ? ar : en;
   const ready = useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
   const [busy, setBusy] = useState(false);
+  const cooldown = useAuthCooldown(locale);
   const [status, setStatus] = useState<'ready' | 'invalid' | 'logout_required' | 'done'>('ready');
   const [error, setError] = useState('');
   async function submit(event: FormEvent<HTMLFormElement>) {
-    if (busy || status !== 'ready') return;
+    if (busy || status !== 'ready' || cooldown.waiting) return;
     const fields = new FormData(event.currentTarget);
     setError('');
     setBusy(true);
@@ -46,6 +48,7 @@ export function PasswordRecovery({ locale, mode, formId }: {
         setStatus(await completeRecovery(auth, formId, password));
       }
     } catch (reason) {
+      cooldown.onFailure(reason);
       const code = (reason as { code?: string } | null)?.code;
       if (mode === 'reset' && (code === 'session_not_found' || code === 'session_expired' ||
           (reason instanceof Error && reason.name === 'AuthSessionMissingError'))) {
@@ -76,7 +79,7 @@ export function PasswordRecovery({ locale, mode, formId }: {
         : <><p>{t('استخدم ٨ أحرف على الأقل.', 'Use at least 8 characters.')}</p><label>{t('كلمة المرور الجديدة','New password')}<input disabled={!ready} required minLength={8} type="password" name="password" autoComplete="new-password" /></label>
           <label>{t('تأكيد كلمة المرور','Confirm password')}<input disabled={!ready} required minLength={8} type="password" name="confirm" autoComplete="new-password" /></label></>}
         {error && <p role="alert">{error}</p>}
-        <button type="submit" className="primary-btn" disabled={!ready || busy}>{busy ? t('جارٍ تنفيذ الطلب…', 'Working…') : mode === 'request' ? t('أرسل رابط الاستعادة','Send reset link') : t('حفظ كلمة المرور','Save password')}</button>
+        <button type="submit" className="primary-btn" disabled={!ready || busy || cooldown.waiting}>{cooldown.waiting ? cooldown.label : busy ? t('جارٍ تنفيذ الطلب…', 'Working…') : mode === 'request' ? t('أرسل رابط الاستعادة','Send reset link') : t('حفظ كلمة المرور','Save password')}</button>
       </form>}
       <a href={`/${locale}/login`}>{t('العودة لتسجيل الدخول', 'Back to sign in')}</a>
     </section>

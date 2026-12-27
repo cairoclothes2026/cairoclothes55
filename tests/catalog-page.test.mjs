@@ -84,9 +84,9 @@ test('stale filters do not display unfiltered results and oversized RPC response
 test('directory covers can use the grid cache without transferring any product rows', () => {
   const id = '41000000-0000-4000-8000-000000000001';
   const coverId = '42000000-0000-4000-8000-000000000002';
-  const image = 'https://njngevsrmxecrpwfhzdx.supabase.co/storage/v1/object/public/product-images/' + id + '/' + coverId + '.webp';
+  const image = 'https://catalog.supabase.co/storage/v1/object/public/product-images/' + id + '/' + coverId + '.webp';
   const valid = { id, coverId, image };
-  const catalog = gridCatalog({ source: 'database', products: [], stores: [valid,{...valid,id:coverId}] });
+  const catalog = gridCatalog({ source: 'database', products: [], stores: [valid,{...valid,id:coverId}] }, 'https://catalog.supabase.co');
   assert.equal(catalog.stores[0].image, '/images/cc-grid-' + coverId + '.webp');
   assert.equal(catalog.stores[1].image, image);
 });

@@ -16,7 +16,9 @@ test('optional bursts are bounded independently and never prevent saving',async(
   assert.equal(capped.headers.get('retry-after'),'1');
   assert.equal((await submit('/api/ui-timing')).status,204);
   assert.equal((await submit(product)).status,204);
-  assert.deepEqual(events[0].blobs,['api-failure','product-click']);
+  assert.deepEqual(events.filter(e=>e.blobs[0]==='api-failure').map(e=>e.blobs),[['api-failure','product-click']]);
+  assert.equal(events.filter(e=>e.blobs[1]==='accepted').length,60);
+  assert.equal(events.at(-1).blobs[1],'edge_limit');
   assert.ok(!JSON.stringify(events).includes('hidden'));
   now+=1000;
   assert.equal((await submit('/api/product-click')).status,204);

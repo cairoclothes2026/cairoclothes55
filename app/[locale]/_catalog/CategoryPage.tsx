@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { cache } from 'react';
 import { CategoryEmptyState } from '@/components/CategoryEmptyState';
+import { CatalogRetry } from '@/components/CatalogRetry';
 import { CategoryProductCard } from '@/components/CategoryProductCard';
 import { JsonLd } from '@/components/JsonLd';
 import { PageBrand } from '@/components/PageBrand';
@@ -111,9 +112,7 @@ export async function CategoryPage({ category, ...props }: CategoryProps & { cat
       )}
       <section className="cc-products-grid" aria-label={label}>
         {!catalog ? (
-          <p className="cc-data-message is-error" role="alert">
-            {ar ? 'تعذّر تحميل المنتجات. حاول تحديث الصفحة.' : 'Could not load products. Please refresh the page.'}
-          </p>
+          <CatalogRetry ar={ar} resource="products" />
         ) : visible.length ? visible.map(product => (
           <CategoryProductCard key={product.id} product={product} locale={locale} stores={catalog.stores} areas={catalog.areas} />
         )) : catalog.categoryTotal === 0 ? <CategoryEmptyState locale={locale} /> : !error && active && (

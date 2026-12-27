@@ -29,4 +29,10 @@ It never scans historical images for removal. The application removes only
 unreferenced objects authorized for that session. The photo consumer stores
 the last failed job per product for seven days in PHOTO_ALERTS. The authenticated
 admin endpoint requires MFA. Merchant application status is shown on the dashboard.
-This release sends no email and has no payment integration.
+Account email (including codes) uses Supabase Auth. Optional Resend store and photo notices require an explicit mode and credentials. Test mode restricts delivery to the administrator. Acceptance is separate from delivery. This release has no payment integration.
+
+Use existing CC_PERF data to compare queue-age by work type (first number in milliseconds since enqueue, second delivery attempt), notification and photo outcomes, retries and terminal failures. These observations cover delivered messages only. Check the provider's oldest outstanding message and backlog before assuming the queue has drained. Application notices run first within a batch, with unchanged concurrency. A persistent delay across batches warrants a separate queue after quota review.
+
+The admin view reads up to three pages of 100 keys per request, with a continuation and a dedicated latest-prefix lookup for truncated scans. A successful retry starts the five-minute cooldown. KV visibility between isolates is eventual. The local in-flight lock cannot guarantee cross-isolate exclusion.
+
+For public pages only, compare page server duration to sampled LCP and INP by fixed route group and viewport. Navigation responseStart and responseEnd are in the next two duration fields, zero if unavailable. Report click acceptance, throttling and failures separately. Acceptance does not distinguish duplicates. Owner reports expose the counts query duration via Server-Timing. Simulated provider failures exercise recovery only. They do not establish production capacity, email delivery, provider quota or a new billing allowance.

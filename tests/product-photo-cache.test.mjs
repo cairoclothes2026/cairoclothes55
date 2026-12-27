@@ -116,11 +116,12 @@ test('grid hit and 304 require a fresh public lookup and a validated photo, even
   assert.equal(s.storage[0].url, image);
 });
 
-test('a fresh revision, a changed image or an expired entry each need a new grid validator', async t => {
+test('price edits preserve the validator, replacement and expiry change it', async t => {
   const s = setup(t);
   let tag = (await request()).headers.get('etag');
+  s.rows[0].updated_at = '2026-12-21T00:00:00Z';
+  assert.equal((await request(tag)).status, 304);
   for (const change of [
-    () => { s.rows[0].updated_at = '2026-12-21T00:00:00Z'; },
     () => { s.rows[0].images = [image.replace('003.png', '004.png')]; },
     () => s.responses.clear(),
   ]) {
@@ -131,8 +132,8 @@ test('a fresh revision, a changed image or an expired entry each need a new grid
     assert.notEqual(res.headers.get('etag'), tag);
     tag = res.headers.get('etag');
   }
-  assert.equal(new Set(s.keys).size, 3);
-  assert.equal(s.storage.length, 4);
+  assert.equal(new Set(s.keys).size, 2);
+  assert.equal(s.storage.length, 3);
 });
 
 test('malformed cache entries cannot produce 304 or bypass storage byte and header checks', async t => {
@@ -239,4 +240,16 @@ test('grid request budget for repeat views and revalidation after unpublishing',
   assert.equal(s.queries.length, 4);
   assert.equal(s.storage.length, 1);
   t.diagnostic(JSON.stringify({visits, lookups:s.queries.length, storage:s.storage.length}));
+});
+
+test('100 cold requests perform 100 publication checks but share one storage read', async t => {
+  const s = setup(t);
+  const stored = s.stored;
+  s.stored = async () => { await new Promise(done => setTimeout(done, 210)); return stored(); };
+  const replies = await Promise.all(Array.from({ length: 100 }, () => request()));
+  assert.equal(s.queries.length, 100);
+  assert.equal(s.storage.length, 1);
+  for (const response of replies) assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
+  s.rows = [];
+  assert.equal((await request()).status, 404);
 });

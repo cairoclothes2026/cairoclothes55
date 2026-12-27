@@ -46,7 +46,7 @@ function fixture(onRead = () => {}) {
       },
     },
   });
-  return { calls, db, bytes: () => calls.reduce((n, item) => n + item.bytes, 0) };
+  return { calls, db, tables, bytes: () => calls.reduce((n, item) => n + item.bytes, 0) };
 }
 
 function recover(db, slug, signal = new AbortController().signal) {
@@ -68,6 +68,7 @@ test('store recovery reads only the active shop, its area, products and coupons'
   assert.equal(query('stores').get('status'), 'eq.active');
   assert.equal(query('areas').get('id'), 'eq.cairo');
   for (const table of ['products', 'coupons']) assert.equal(query(table).get('store_id'), 'eq.3');
+  assert.doesNotMatch(query('products').get('select'), /description|updated_at/);
   assert.ok(after.bytes() < before.bytes() / 10);
   t.diagnostic('Mock reads and bytes ' + JSON.stringify({
     full: [before.calls.length, before.bytes()], scoped: [after.calls.length, after.bytes()],
@@ -99,4 +100,47 @@ test('switching stores cancels orphaned work and never joins requests across slu
   assert.ok(calls[0].signal.aborted);
   assert.equal(calls.length, 5);
   assert.ok(!calls.some(call => call.query.get('store_id') === 'eq.1'));
+});
+
+const item = '20000000-0000-4000-9000-000000000001';
+function detail(db, id = item, signal = new AbortController().signal) {
+  return recoverCatalog('product:' + id, signal, () => db);
+}
+
+test('product recovery requests one listing only, shares concurrent reads and keeps descriptions', async () => {
+  const {db, tables, calls} = fixture();
+  tables.products[0].id = item;
+  tables.products[0].description_ar = 'قطعة محلية';
+  const [a, b] = await Promise.all([detail(db), detail(db)]);
+  assert.equal(a, b);
+  assert.equal(a.products.length, 1);
+  assert.equal(a.products[0].descriptionAr, 'قطعة محلية');
+  assert.deepEqual(calls.map(call => call.table), ['products','stores','areas']);
+  assert.deepEqual(calls.map(call => call.query.get('id')), ['eq.' + item, 'eq.0', 'eq.cairo']);
+  assert.ok(calls.every(call => call.signal));
+});
+
+test('an interrupted product read never silently loses area data or paints the next page', async () => {
+  let offline = true;
+  const {db, tables} = fixture(name => offline && name === 'areas' ? 'offline' : undefined);
+  tables.products[0].id = item;
+  await assert.rejects(detail(db), /area_unavailable/);
+  offline = false;
+  assert.equal((await detail(db)).areas[0].id, 'cairo');
+  const controller = new AbortController();
+  const stale = fixture(name => { if (name === 'stores') controller.abort(); });
+  stale.tables.products[0].id = item;
+  await assert.rejects(detail(stale.db, item, controller.signal), {name:'AbortError'});
+  assert.equal(stale.calls.length, 2);
+});
+
+test('missing, malformed and seed records never become sample listings', async () => {
+  const {db, tables, calls} = fixture();
+  assert.equal((await detail(db, 'bad-id')).products.length, 0);
+  assert.equal(calls.length, 0);
+  assert.equal((await detail(db)).products.length, 0);
+  const seed = '00000000-0000-0000-0000-000000000201';
+  tables.products[0].id = seed;
+  assert.equal((await detail(db, seed)).products.length, 0);
+  assert.equal(calls.length, 2);
 });

@@ -134,3 +134,15 @@ test('garment and numeric sizes ascend with a single over-4XL choice at the end'
   assert.deepEqual(ids(filterProducts(data, { size: '4XL' })), [0]);
   assert.deepEqual(ids(filterProducts(data, { size: '2XL' })), [2, 13]);
 });
+
+test('Back validates cursor ownership and restores at most two discovery pages', () => {
+  const id = '20000000-0000-4000-8000-000000000001';
+  const bookmark = { key: '{"area":"all"}', start: 1940, after: [2, 0, 2, '550.00', '-1899551011.159000', id] };
+  const saved = { account: 'member', category: null, price: '', size: '', attributes: emptyAttributes,
+    available: false, term: '', offset: -10, anchor: id, limit: 2000, bookmark };
+  const restored = parseReturnState(saved, 'member');
+  assert.equal(restored.limit, 40);
+  assert.deepEqual(restored.bookmark, bookmark);
+  assert.equal(parseReturnState(saved, 'other'), null);
+  assert.equal(parseReturnState({ ...saved, bookmark: { ...bookmark, after: [0, 0] } }, 'member'), null);
+});

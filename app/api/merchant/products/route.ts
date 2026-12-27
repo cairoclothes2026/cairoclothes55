@@ -3,7 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { matchesImageContent } from '@/lib/image-content';
 import { isOwnStoreImage } from '@/lib/product-image-path';
 import { productImageBucket, productImageExtension, productImageMaxBytes } from '@/lib/product-image';
-import { countListingImages, replacePrimaryImage, storeImageLimit } from '@/lib/store-image-quota';
+import { countListingImages, replacePrimaryImage, storeImageLimit, storeFileLimit, parsePhotoSummary, uploadAdmission } from '@/lib/store-image-quota';
 
 import { attributeKeys, describeAttributes, options, type Attributes } from '@/lib/garment-attributes';
 
@@ -210,6 +210,16 @@ async function readProductForm(request: Request) {
   return received > limit ? 'too_large' : form;
 }
 
+async function readPhotoSummary(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, storeId: string) {
+  try {
+    const { data, error } = await supabase.rpc('owner_photo_summary', { p_store_id: storeId });
+    return error ? null : parsePhotoSummary(data);
+  } catch {
+    // An unavailable count cannot block edits or imply that a file can be removed.
+    return null;
+  }
+}
+
 export async function GET(request: NextRequest) {
   try {
     const access = await getSignedInUser();
@@ -227,7 +237,7 @@ export async function GET(request: NextRequest) {
 
     const { data: stores, error: storesError } = await access.supabase
       .from('stores')
-      .select('id,slug,name_ar,name_en,status,location_url,area_id,address_ar,address_en,phone,whatsapp')
+      .select('id,slug,name_ar,name_en,status,location_url,latitude,longitude,area_id,address_ar,address_en,phone,whatsapp')
       .in('id', storeIds)
       .order('created_at', { ascending: false });
     if (storesError) return NextResponse.json({ error: 'stores_unavailable' }, { status: 503 });
@@ -250,21 +260,26 @@ export async function GET(request: NextRequest) {
     const activeIds = (stores ?? []).filter((store) => store.status === 'active' && selectedIds.includes(store.id)).map((store) => store.id);
     if (activeIds.length === 0) return NextResponse.json({ stores: storesWithRole, products: [] }, { headers: { 'Cache-Control': 'private, no-store' } });
 
-    const { data: products, error: productsError } = await access.supabase
+    const productQuery = access.supabase
       .from('products')
       .select('id,store_id,name_ar,name_en,description_ar,description_en,category,piece_type,colors,pattern,fabric,price_egp,discount_percent,sizes,images,available,updated_at')
       .in('store_id', activeIds)
       .order('updated_at', { ascending: false });
 
+    const [{ data: products, error: productsError }, photoSummary] = await Promise.all([
+      productQuery, requestedStoreId ? readPhotoSummary(access.supabase, requestedStoreId) : null,
+    ]);
     if (productsError) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
     if (requestedStoreId && roleByStore.get(requestedStoreId) === 'owner') {
+      const countsStarted = Date.now();
       const counts = await access.supabase.rpc('owner_product_click_counts', { p_store_id: requestedStoreId });
+      const countsDuration = Math.max(0, Date.now() - countsStarted);
       const byProduct = new Map((counts.data ?? []).map((row: { product_id: string; clicks: number }) => [row.product_id, row.clicks]));
-      return NextResponse.json({ stores: storesWithRole, products: (products ?? []).map(p => ({
+      return NextResponse.json({ stores: storesWithRole, photoSummary, products: (products ?? []).map(p => ({
         ...p, clicks: byProduct.get(p.id) ?? null,
-      })) }, { headers: { 'Cache-Control': 'private, no-store' } });
+      })) }, { headers: { 'Cache-Control': 'private, no-store', 'Server-Timing': 'clicks;dur=' + countsDuration } });
     }
-    return NextResponse.json({ stores: storesWithRole, products: products ?? [] }, { headers: { 'Cache-Control': 'private, no-store' } });
+    return NextResponse.json({ stores: storesWithRole, photoSummary, products: products ?? [] }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
     return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
   }
@@ -300,10 +315,25 @@ async function creationImageId(store: string, actor: string, key: string, image:
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+const reserveUpload = uploadAdmission();
+
 async function saveProduct(request: NextRequest, editing: boolean) {
   if (!checkOrigin(request)) return NextResponse.json({ error: 'invalid_origin' }, { status: 403 });
   const session = await getSignedInUser();
   if ('response' in session) return session.response;
+  const multipart = request.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data');
+  const release = multipart ? reserveUpload() : undefined;
+  if (release === null) {
+    return NextResponse.json({ error: 'product_write_rate_limit', retry_after: 3 }, { status: 429, headers: { 'Retry-After': '3' } });
+  }
+  try {
+    return await saveAdmittedProduct(request, editing, session);
+  } finally {
+    release?.();
+  }
+}
+
+async function saveAdmittedProduct(request: NextRequest, editing: boolean, session: Extract<Awaited<ReturnType<typeof getSignedInUser>>, { user: object }>) {
   let body: ProductInput | null;
   let image: Blob | null = null;
   if (request.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data')) {
@@ -477,7 +507,11 @@ async function saveProduct(request: NextRequest, editing: boolean) {
       const duplicate = error && creation && (error.status === 409 || error.statusCode === '409'
         || error.statusCode === 'Duplicate' || error.statusCode === 'ResourceAlreadyExists');
       if (error && !duplicate) {
-        return await replay() ?? NextResponse.json({ error: 'image_upload_failed' }, { status: 502 });
+        const completed = await replay();
+        if (completed) return completed;
+        const summary = await readPhotoSummary(access.supabase, access.store.id);
+        if (summary && summary.stored >= storeFileLimit) return NextResponse.json({ error: 'store_storage_full' }, { status: 409 });
+        return NextResponse.json({ error: 'image_upload_failed' }, { status: 502 });
       }
       if (!error) uploadedPath = path;
       product.images = replacePrimaryImage(previousImages, bucket.getPublicUrl(path).data.publicUrl);

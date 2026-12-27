@@ -148,11 +148,12 @@ async function readCoupons(db: SupabaseClient, filter: { productIds?: string[]; 
   });
 }
 
-function readProducts(db: SupabaseClient, filter: { storeId?: string; category?: Product['category'] }, signal?: AbortSignal) {
+function readProducts(db: SupabaseClient, filter: { storeId?: string; category?: Product['category']; cards?: boolean }, signal?: AbortSignal) {
   return readPages<ProductRow>((a, b, first) => {
     const options = first ? { count: 'exact' as const } : {};
     const table = db.from('products');
-    const query = (filter.category ? table.select(cardFields, options) : table.select(productFields, options))
+    // The store grid links to the detail page, but never renders long descriptions.
+    const query = (filter.category || filter.cards ? table.select(cardFields, options) : table.select(productFields, options))
       .eq('active', true).order('created_at', { ascending: false }).order('id').range(a, b);
     if (filter.category) query.eq('category', filter.category);
     if (filter.storeId) query.eq('store_id', filter.storeId);
@@ -184,7 +185,7 @@ export async function readCatalog(db: SupabaseClient, mode: 'all' | 'discovery' 
 }
 
 /** A store page never needs another shop's products, coupon descriptions or contact details. */
-export async function readStore(db: SupabaseClient, slug: string, signal?: AbortSignal): Promise<CatalogData> {
+export async function readStore(db: SupabaseClient, slug: string, signal?: AbortSignal, projection: 'full' | 'cards' = 'full'): Promise<CatalogData> {
   signal?.throwIfAborted();
   const query = db.from('stores').select(storeFields).eq('slug', slug).eq('status', 'active');
   if (signal) query.abortSignal(signal);
@@ -197,7 +198,7 @@ export async function readStore(db: SupabaseClient, slug: string, signal?: Abort
   if (signal) areaQuery.abortSignal(signal);
   const [area, products, coupons] = await Promise.all([
     areaQuery.maybeSingle<AreaRow>(),
-    readProducts(db, filter, signal),
+    readProducts(db, { ...filter, cards: projection === 'cards' }, signal),
     readCoupons(db, filter, signal),
   ]);
   signal?.throwIfAborted();
@@ -205,16 +206,27 @@ export async function readStore(db: SupabaseClient, slug: string, signal?: Abort
   return assemble(area.data ? [area.data] : [], [store.data], products, coupons);
 }
 
-export async function readProduct(db: SupabaseClient, id: string): Promise<CatalogData> {
+export async function readProduct(db: SupabaseClient, id: string, signal?: AbortSignal): Promise<CatalogData> {
+  signal?.throwIfAborted();
   const empty = () => assemble([], [], [], []);
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return empty();
-  const product = await db.from('products').select(productFields).eq('id', id).eq('active', true).maybeSingle<ProductRow>();
+  const listing = db.from('products').select(productFields).eq('id', id).eq('active', true);
+  if (signal) listing.abortSignal(signal);
+  const product = await listing.maybeSingle<ProductRow>();
+  signal?.throwIfAborted();
   if (product.error) throw new Error('product_unavailable');
   if (!product.data || !filterDemoProducts([product.data]).length) return empty();
-  const store = await db.from('stores').select(storeFields).eq('id', product.data.store_id).eq('status', 'active').maybeSingle<StoreRow>();
+  const shop = db.from('stores').select(storeFields).eq('id', product.data.store_id).eq('status', 'active');
+  if (signal) shop.abortSignal(signal);
+  const store = await shop.maybeSingle<StoreRow>();
+  signal?.throwIfAborted();
   if (store.error) throw new Error('store_unavailable');
   if (!store.data) return empty();
-  const area = await db.from('areas').select(areaFields).eq('id', store.data.area_id).eq('active', true).maybeSingle<AreaRow>();
+  const district = db.from('areas').select(areaFields).eq('id', store.data.area_id).eq('active', true);
+  if (signal) district.abortSignal(signal);
+  const area = await district.maybeSingle<AreaRow>();
+  signal?.throwIfAborted();
+  if (area.error) throw new Error('area_unavailable');
   return assemble(area.data ? [area.data] : [], [store.data], [product.data], []);
 }
 
@@ -224,6 +236,7 @@ export type DiscoveryFilters = {
   columns?: number;
   order?: 'ascending' | 'descending' | 'featured';
   query?: string;
+  skipTotal?: boolean;
   category?: Product['category'] | null;
   area?: string;
   size?: string;
@@ -249,7 +262,8 @@ export async function readDiscoveryPage(
   const { data, error } = await query;
   signal?.throwIfAborted();
   const result = data as DiscoveryResponse;
-  if (error || !result || !Array.isArray(result.rows) || result.rows.length > 20 ||
+  if (error || !result || (!(filters.skipTotal && after && result.total === null) &&
+      (!Number.isSafeInteger(result.total) || result.total < 0)) || !Array.isArray(result.rows) || result.rows.length > 20 ||
       !Array.isArray(result.stores) || result.stores.length > result.rows.length ||
       (result.cursor !== null && (!Array.isArray(result.cursor) || result.cursor.length !== 6 ||
         !result.rows.length || JSON.stringify(result.cursor) === JSON.stringify(after)))) {

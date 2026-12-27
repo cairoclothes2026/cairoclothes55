@@ -15,7 +15,8 @@ function component(name, helper) {
   const load = new Function('require', 'exports', 'fetch', outputText);
   return (hooks = {}, fetch = () => assert.fail('Unexpected network request')) => {
     const exports = {};
-    const modules = {react: hooks, 'react/jsx-runtime': jsx, '@/lib/supabase': {isSupabaseConfigured: () => true}};
+    const modules = {react: hooks, 'react/jsx-runtime': jsx, '@/lib/supabase': {isSupabaseConfigured: () => true},
+      '@/lib/use-auth-cooldown': {useAuthCooldown: () => ({waiting:false})}};
     load(id => modules[id] ?? {}, exports, fetch);
     return exports;
   };
@@ -55,15 +56,20 @@ test('admin photo diagnostics are never mounted on guest, denied or verification
 });
 
 async function photoPanel(response, cancel = false) {
-  let state = [], lastApplication, effect, request;
+  const states = [];
+  let slot = 0, effect, request;
   const {AdminPhotoAlerts} = admin({
-    useState: initial => Array.isArray(initial) ? [state, items => { state = items; }] : [lastApplication, time => { lastApplication = time; }],
+    useState: initial => {
+      const i = slot++;
+      if(i >= states.length) states[i] = initial;
+      return [states[i], next => {states[i] = typeof next === 'function' ? next(states[i]) : next;}];
+    },
     useEffect: run => { effect = run; },
   }, async (path, options) => {
     request = {path, ...options};
     return response;
   });
-  const render = locale => renderToStaticMarkup(AdminPhotoAlerts({locale}));
+  const render = locale => {slot = 0; return renderToStaticMarkup(AdminPhotoAlerts({locale}));};
   assert.equal(render('en'), '');
   const unmount = effect();
   if (cancel) unmount();
@@ -78,10 +84,15 @@ async function photoPanel(response, cancel = false) {
 
 test('empty, unauthorized, malformed or cancelled responses leave no panel', async () => {
   for (const response of [Response.json({alerts: []}), Response.json({alerts: [valid]}, {status: 403}),
-    Response.json({alerts: [null, {...valid, failedAt: 'unknown'}, {...valid, productId: 'bad'}]}), new Response('not JSON')]) {
+    Response.json({alerts: [null, {...valid, failedAt: 'unknown'}, {...valid, productId: 'bad'}]})]) {
     assert.equal((await photoPanel(response))('ar'), '');
   }
   assert.equal((await photoPanel(Response.json({alerts: [valid]}), true))('en'), '');
+});
+
+test('admin panel offers continuation and retry for incomplete reads', async () => {
+  assert.match((await photoPanel(Response.json({alerts:[],complete:false,nextCursor:'p4'})))('en'), /Load more alerts/);
+  assert.match((await photoPanel(new Response('not JSON')))('en'), /Alerts unavailable/);
 });
 
 test('admin panel renders only real photo failures, with isolated IDs and Cairo time', async () => {

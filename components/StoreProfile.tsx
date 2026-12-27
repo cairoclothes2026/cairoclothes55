@@ -10,6 +10,7 @@ import { DemoNotice } from '@/components/home/HomeSections';
 import { CatalogImage } from '@/components/CatalogImage';
 import '@/components/home/home.css';
 import { useCatalog } from '@/lib/catalog-client';
+import { CatalogRetry } from './CatalogRetry';
 import type { CatalogData, Locale } from '@/lib/catalog';
 import { formatNumber, salePrice } from '@/lib/number-format';
 
@@ -30,10 +31,7 @@ export function StoreProfile({ locale, slug, initialCatalog = null }: { locale: 
       <div className="store-page" dir={ar ? 'rtl' : 'ltr'}>
         <header className="store-page-header"><PageBrand locale={locale} /><a href={`/${locale}/stores`}>{ar ? 'دليل المحلات' : 'Store directory'}</a></header>
         {loading && <p className="cc-data-message" role="status">{ar ? 'جارٍ تحميل ملف المحل…' : 'Loading store profile…'}</p>}
-        {error && <p className="cc-data-message is-error" role="alert">
-          {ar ? 'تعذر تحميل بيانات المحل.' : 'We could not load this store.'}
-          {' '}<button type="button" className="visit-button" onClick={retry}>{ar ? 'إعادة المحاولة' : 'Retry'}</button>
-        </p>}
+        {error && <CatalogRetry ar={ar} resource="store" retry={retry} />}
         {!loading && !error && !store && <main className="directory"><h1>{ar ? 'لم نعثر على هذا المحل' : 'Store not found'}</h1><a className="visit-button" href={`/${locale}/stores`}>{ar ? 'العودة إلى دليل المحلات' : 'Back to the directory'}</a></main>}
         {store && (
           <main className="store-profile">

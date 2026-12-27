@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createSupabaseBrowserClient } from './supabase';
+import { normalize } from './discovery-state';
+import type { PreparedPage } from './use-discovery-page';
 import { readSearchSettings } from './search-settings';
 
 type Owner = { account: string | null };
@@ -12,7 +14,8 @@ type SearchState = {
   refresh?: number;
   remaining: number | null | undefined;
   balanceFailed: boolean;
-  message: 'login' | 'limit' | 'error' | null;
+  prepared?: PreparedPage;
+  message: 'long' | 'login' | 'limit' | 'error' | null;
 };
 const initial: SearchState = { owner: null, term: '', remaining: undefined, balanceFailed: false, message: null };
 
@@ -54,7 +57,7 @@ export function useWeeklySearch(account: string | null, weeklyLimit: boolean | u
     pending.current = null;
     setSubmitting(null);
     setDraft('');
-    setState(prev => ({ ...prev, term: '', requestId: undefined, refresh: undefined, message: null }));
+    setState(prev => ({ ...prev, term: '', requestId: undefined, refresh: undefined, prepared: undefined, message: null }));
   }
 
   function restoreTerm(term: string, requestId?: string) {
@@ -65,14 +68,18 @@ export function useWeeklySearch(account: string | null, weeklyLimit: boolean | u
       setSubmitting(null);
     }
     setDraft(term);
-    setState(prev => ({ ...(prev.owner === owner ? prev : initial), owner, term, requestId, refresh: undefined, message: null }));
+    setState(prev => ({ ...(prev.owner === owner ? prev : initial), owner, term, requestId, refresh: undefined, prepared: undefined, message: null }));
   }
 
-  async function submit() {
+  async function submit(prepare: (term: string) => Promise<PreparedPage>) {
     const term = draft.trim();
     if (!term) { clear(); return; }
-    if (demo) { restoreTerm(term); return; }
     if (pending.current) return;
+    if (Array.from(normalize(term)).length > 500) {
+      setState({ ...current, owner, message: 'long' });
+      return;
+    }
+    if (demo) { restoreTerm(term); return; }
     const version = ++revision.current;
     pending.current = version;
     setSubmitting(owner);
@@ -84,6 +91,10 @@ export function useWeeklySearch(account: string | null, weeklyLimit: boolean | u
         }
         return;
       }
+      // Read and validate the public page before consuming a weekly credit.
+      // Only publish the result once this account's ledger permits the search.
+      const prepared = await prepare(term);
+      if (version !== revision.current) return;
       if (attempt.current?.account !== account || attempt.current.term !== term) {
         // Recheck the server on refresh. Its UUID ledger deduplicates within
         // the current week and still applies changes to the weekly limit.
@@ -96,7 +107,7 @@ export function useWeeklySearch(account: string | null, weeklyLimit: boolean | u
       if (version === revision.current) {
         setState({
           ...current, owner, balanceFailed: false, remaining: data.remaining,
-          ...(data.allowed ? { term, requestId, refresh: version, message: null } : { message: 'limit' }),
+          ...(data.allowed ? { term, requestId, prepared, refresh: version, message: null } : { message: 'limit' }),
         });
         attempt.current = null;
       }
