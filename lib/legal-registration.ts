@@ -21,6 +21,10 @@ type RegistrationIntent = {
 
 const key = 'cc.legal.registration.';
 const intentLifetime = 2 * 60 * 60 * 1000;
+function isCurrentIntent(intent: RegistrationIntent | null, now: number): intent is RegistrationIntent {
+  return !!intent && intent.version === LEGAL_VERSION && Number.isSafeInteger(intent.createdAt)
+    && intent.createdAt <= now && now - intent.createdAt < intentLifetime;
+}
 const intentPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 async function hashIntentEmail(id: string, email: string) {
@@ -38,7 +42,7 @@ export async function saveRegistrationIntent({ email, ...intent }: Pick<Registra
       if (!storedKey?.startsWith(key)) continue;
       try {
         const item = JSON.parse(localStorage.getItem(storedKey) ?? 'null') as RegistrationIntent | null;
-        if (!item || item.version !== LEGAL_VERSION || now - item.createdAt > intentLifetime) localStorage.removeItem(storedKey);
+        if (!isCurrentIntent(item, now)) localStorage.removeItem(storedKey);
       } catch { localStorage.removeItem(storedKey); }
     }
     // Confirmation emails may open another tab. The browser keeps a short-lived
@@ -58,7 +62,7 @@ export async function readRegistrationIntent(id: string | undefined, user: { ema
     const raw = localStorage.getItem(key + id);
     if (!raw) return null;
     const intent = JSON.parse(raw) as RegistrationIntent;
-    if (intent.version !== LEGAL_VERSION || Date.now() - intent.createdAt > intentLifetime) {
+    if (!isCurrentIntent(intent, Date.now())) {
       clearRegistrationIntent(id);
       return null;
     }

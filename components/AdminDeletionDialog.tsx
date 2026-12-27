@@ -7,11 +7,12 @@ type Props = {
   locale: Locale;
   names: string[];
   kind: 'shopper' | 'store';
+  includesOwner?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 };
 
-export function AdminDeletionDialog({ locale, names, kind, onCancel, onConfirm }: Props) {
+export function AdminDeletionDialog({ locale, names, kind, includesOwner, onCancel, onConfirm }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const warningId = useId();
@@ -41,16 +42,17 @@ export function AdminDeletionDialog({ locale, names, kind, onCancel, onConfirm }
         <ul>
           {kind === 'store' ? <>
             <li>{tx('المحلات المحددة وطلباتها ومنتجاتها وصورها وعضوياتها.', 'The selected stores, their applications, products, images, and memberships.')}</li>
-            <li>{tx('حساب المالك داخل الموقع وبيانات دخوله، بما فيها صلاحية إدارة المحلات الأخرى.', 'The owner’s site account and sign-in details, including its access to manage other stores.')}</li>
+            {includesOwner && <li>{tx('حساب المالك وبيانات دخوله لكل محل مرتبط بمالك. يتوقف الحذف إذا كان المالك يمتلك محلًا آخر.', 'The owner’s account and sign-in details for each store with an owner. Deletion is blocked if the owner has another store.')}</li>}
           </> : <>
             <li>{tx('حساب المتسوق في الموقع وبياناته ومفضلته.', 'The shopper’s site account, details, and favorites.')}</li>
             <li>{tx('جلسات الدخول وارتباط طرق تسجيل الدخول بهذا الحساب.', 'Sign-in sessions and login methods linked to this site account.')}</li>
           </>}
+          {(kind === 'shopper' || includesOwner) && <li>{tx('تُحذف الإثباتات الجديدة المرتبطة بالحساب عند اكتمال الحذف، باستثناء الحد الأدنى المعزول لسبب موثّق قائم.', 'New evidence linked to the account is deleted when account deletion is complete, except for the minimum evidence set aside for a documented, ongoing reason.')}</li>}
         </ul>
         <h3>{tx('ما سيبقى', 'What will stay')}</h3>
         <ul>
+          {(kind === 'shopper' || includesOwner) && <li>{tx('تظل سجلات الإصدارات السابقة معزولة ومقيّدة مؤقتًا حتى بعد حذف الحساب، لحين تحديد مدة الاحتفاظ بها.', 'Records from earlier versions remain isolated with restricted access after account deletion pending a retention decision.')}</li>}
           <li>{tx('المحلات والحسابات الأخرى خارج نطاق الحذف.', 'Other stores and accounts outside the deletion.')}</li>
-          {kind === 'store' && <li>{tx('بيانات ومنتجات المحلات الأخرى. قد يلزم تعيين مالك جديد لها.', 'Other stores’ data and products. They may need a new owner.')}</li>}
           <li>{tx('حسابات Google وFacebook الأصلية خارج الموقع.', 'The original Google and Facebook accounts outside the site.')}</li>
         </ul>
         <p id={warningId}>{tx('لا يمكن استعادة السجل بعد هذا الحذف.', 'The deleted record cannot be restored.')}</p>

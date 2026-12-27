@@ -231,6 +231,7 @@ export function StoreAdminPanel({ locale, userId }: { locale: Locale; userId: st
         }}
       />
       {deleting && <AdminDeletionDialog locale={locale} names={deleting.map(name)} kind="store"
+        includesOwner={deleting.some(store => Boolean(store.owner_id))}
         onCancel={() => setDeleting(null)} onConfirm={() => void deleteStores(deleting)} />}
       <details className="admin-global-actions">
         <summary>{tx('إجراءات تشمل كل المحلات', 'Actions for all stores')}</summary>

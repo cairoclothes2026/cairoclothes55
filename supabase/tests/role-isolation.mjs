@@ -394,6 +394,17 @@ try {
   const { exerciseScopes } = await import('./catalog-scopes.mjs');
   await exerciseScopes({ db, query, storeId });
   console.log('PASS catalog revision isolation');
+  step = 'privacy cutover and retention';
+  const beforePrivacy = checks.length;
+  const { exercisePrivacy } = await import('./privacy.mjs');
+  const migrate = async () => {
+    step = '20261227175150_minimize_consent_evidence.sql';
+    await db.exec(await readFile(new URL(step, migrations), 'utf8'));
+  };
+  const restore = process.argv.includes('--restore')
+    ? saved => new PGlite({loadDataDir:saved,extensions:{pgcrypto}}) : undefined;
+  await exercisePrivacy({ db, query, testRole, actorId, storeId, sessionId, migrate, restore });
+  console.log(JSON.stringify({scope:'privacy cutover, deletion and retention',passed:checks.length-beforePrivacy}));
   if (process.argv.includes('--restore')) {
     step = 'offline database and media restore';
     const { restoreDrill } = await import('./restore-drill.mjs');

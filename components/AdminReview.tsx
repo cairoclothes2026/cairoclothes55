@@ -17,7 +17,7 @@ import { PageBrand } from '@/components/PageBrand';
 
 type Access = 'checking' | 'not-configured' | 'signed-out' | 'denied' | 'verify' | 'admin';
 type Notice = { kind: 'info' | 'error' | 'success'; text: string } | null;
-type AdminView = 'health' | 'search' | 'complaints' | 'stores' | 'shoppers' | 'customer' | 'merchant' | 'privacy';
+type AdminView = 'health' | 'search' | 'complaints' | 'stores' | 'shoppers' | 'legal';
 
 function translate(locale: Locale, arabic: string, english: string) {
   return locale === 'ar' ? arabic : english;
@@ -138,9 +138,7 @@ export function AdminReview({ locale }: { locale: Locale }) {
     stores: tx('حسابات المحلات', 'Store accounts'),
     complaints: tx('الرسائل والشكاوى', 'Messages and complaints'),
     shoppers: tx('حسابات المتسوقين', 'Shopper accounts'),
-    customer: tx('موافقات المتسوقين', 'Shopper acceptances'),
-    merchant: tx('موافقات المحلات', 'Store acceptances'),
-    privacy: tx('سجل إشعار الخصوصية', 'Privacy acknowledgement history'),
+    legal: tx('سجل الموافقات والإقرارات', 'Acceptances and acknowledgements'),
   };
   const section = sections[view];
   useEffect(() => {
@@ -270,7 +268,7 @@ export function AdminReview({ locale }: { locale: Locale }) {
           <button type="button" className={view === 'stores' ? 'side-link current' : 'side-link'} aria-pressed={view === 'stores'} onClick={() => setView('stores')}><Store size={17} />{tx('إدارة المحلات', 'Manage stores')}</button>
           <button type="button" className={view === 'complaints' ? 'side-link current' : 'side-link'} aria-pressed={view === 'complaints'} onClick={() => setView('complaints')}>{sections.complaints}</button>
           <button type="button" className={view === 'shoppers' ? 'side-link current' : 'side-link'} aria-pressed={view === 'shoppers'} onClick={() => setView('shoppers')}><Users size={17} />{tx('إدارة المتسوقين', 'Manage shoppers')}</button>
-          {(['merchant', 'customer', 'privacy', 'search', 'health'] as const).map((item) => <button key={item} type="button" className={view === item ? 'side-link current' : 'side-link'} aria-pressed={view === item} onClick={() => setView(item)}>{sections[item]}</button>)}
+          {(['legal', 'search', 'health'] as const).map((item) => <button key={item} type="button" className={view === item ? 'side-link current' : 'side-link'} aria-pressed={view === item} onClick={() => setView(item)}>{sections[item]}</button>)}
         </nav>}
          <a className="side-link" href={`/${locale}`}>{tx('العودة إلى الموقع', 'Back to the website')}</a>
       </aside>
@@ -332,7 +330,7 @@ export function AdminReview({ locale }: { locale: Locale }) {
               {view === 'complaints' && <ComplaintsInbox locale={locale} />}
               {view === 'health' && <AdminHealth locale={locale} />}
               {view === 'search' && <AdminSearchSettings locale={locale} />}
-              {(view === 'merchant' || view === 'customer' || view === 'privacy') && <LegalAdminPanel key={view} locale={locale} view={view} />}
+              {view === 'legal' && <LegalAdminPanel key={userId} locale={locale} />}
             </>
           )}
          </div>

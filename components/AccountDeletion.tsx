@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import type { Locale } from '@/lib/catalog';
+import { legalUrl } from '@/lib/legal';
 import { createSupabaseBrowserClient } from '@/lib/supabase';
 import './account-deletion.css';
 
@@ -113,13 +114,21 @@ export function AccountDeletion({ locale, accountType }: { locale: Locale; accou
       <>
         <p>{accountType === 'merchant'
           ? tx(
-            'يحذف الإجراء حساب الدخول وبياناتك والمتاجر اللي تملكها وحدك، بما فيها صفحاتها ومنتجاتها وصورها. إثبات قبول الشروط والاطلاع على الخصوصية يبقى في سجل محدود البيانات.',
-            'This removes your sign-in, account details, and stores you own alone, including their pages, products, and images. A limited record of terms acceptance and privacy acknowledgement is retained.',
+            'سيُحذف حساب الدخول وبيانات حسابك والمحلات التي تملكها وحدك، بما فيها صفحاتها ومنتجاتها وصورها.',
+            'This deletes your sign-in, account details and any stores you own alone, including their pages, products and images.',
           )
           : tx(
-            'يحذف الإجراء حساب الدخول وبياناتك ومفضلاتك. إثبات قبول الشروط والاطلاع على الخصوصية يبقى في سجل محدود البيانات.',
-            'This removes your sign-in, account details, and favorites. A limited record of terms acceptance and privacy acknowledgement is retained.',
+            'سيُحذف حساب الدخول وبيانات حسابك ومفضلاتك.',
+            'This deletes your sign-in, account details and favorites.',
           )}</p>
+        <p>{tx(
+          'عند اكتمال الحذف نفصل سجلات اختياراتك الجديدة عن هويتك فورًا ونحذف منها ما يمكن ربطه بك. نستثني فقط الحد الأدنى المطلوب لنزاع قائم أو التزام محدد وموثّق، ونحذفه بمجرد انتهاء السبب.',
+          'Once deletion is complete, we immediately disconnect new records of your choices from your identity and remove any evidence in them that can be linked to you. We keep only the minimum needed for an ongoing dispute or a specific, documented obligation and delete it as soon as that need ends.',
+        )}</p>
+        <p>{tx(
+          'تظل سجلات ما قبل إصدار ٢٧ ديسمبر ٢٠٢٦ محفوظة مؤقتًا بعد الحذف، منفصلة وبوصول مقيّد، لحين تحديد مدة الاحتفاظ بها. قد تشمل معرّف الحساب ونوعه والاسم والبريد وطريقة الدخول وتاريخ إنشاء الحساب وتوقيت الاختيار.',
+          'Records from before the 27 December 2026 update remain isolated with restricted access after deletion, pending a retention decision. They may include your account ID and type, name, email, sign-in method, account creation date and the time of your choice.',
+        )}{' '}<a href={legalUrl(locale, 'privacy')} target="_blank" rel="noopener noreferrer">{tx('إشعار الخصوصية', 'Privacy Notice')}</a></p>
         {!status.recent_authentication ? (
           <>
             <p>{tx('سجّل الدخول من جديد لتأكيد هويتك، وبعدها ارجع للإعدادات لإكمال الحذف.', 'Sign in again to verify your identity, then return to settings to complete deletion.')}</p>
