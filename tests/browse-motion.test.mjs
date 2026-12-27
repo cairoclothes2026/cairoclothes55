@@ -76,8 +76,8 @@ test('Bilingual visit steps, category selection and live comparison progress wor
 
 test('Independent short eye movements lead the head and end in the original resting pose',()=>{
   const hero=read('public/cc-hero-17.mjs');
-  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-17.mjs?v=3'));
-  assert.ok(hero.includes('./cc-scene-17.mjs?v=3'));
+  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-17.mjs?v=4'));
+  assert.ok(hero.includes('./cc-scene-17.mjs?v=4'));
   const counts=[0,0,0],firstGlance=[0,0,0],firstHead=[0,0,0];
   let previous=poseAt(0);
   for(let n=1;n<=4500;n++){
@@ -131,6 +131,36 @@ function checkGait(hz) {
   assert.deepEqual(steps,[50,60,50]);
   assert.ok(flat>samples&&flex>samples);
 }
+
+test('heel strike and toe-off meet the ground smoothly at a wide desktop focal length', () => {
+  const lens = 5200, dt = .001;
+  const start = poseAt(0, lens);
+  assert.deepEqual(start, poseAt(900, lens));
+  for (const [i, actor] of start.entries()) {
+    const period = 180 / actor.a.cycles;
+    for (const [j, leg] of actor.legs.entries()) {
+      const sample = frame => poseAt(frame, lens)[i].legs[j];
+      const strike = period * (1 - leg.q);
+      const push = strike + period * .60;
+      assert.ok(sample(strike).angle > 0 && sample(push).angle < 0);
+      assert.ok(sample(strike + period * .8).clearance > 0);
+      for (const frame of [strike, push]) {
+        const contact = sample(frame);
+        assert.ok(Math.abs(contact.clearance) < 1e-6);
+        // Both one-sided velocities must match the street as support changes.
+        for (const step of [-dt, dt]) {
+          const adjacent = sample(frame + step);
+          const dx = (adjacent.ax - 818) / adjacent.scale - (contact.ax - 818) / contact.scale;
+          const speed = 7920 / 900;
+          assert.ok(Math.abs(dx / step - speed * Math.cos(Math.PI / 6)) < .02);
+          assert.ok(Math.abs((adjacent.z - contact.z) / step + speed * .5) < .02);
+          assert.ok(Math.abs(adjacent.clearance / step) < .01);
+          assert.ok(Math.abs((adjacent.angle - contact.angle) / step) < .001);
+        }
+      }
+    }
+  }
+});
 
 test('current dock and menu assets match the release probe and both locales', () => {
   const probe = read('ops/silk-19/consumer.js');

@@ -34,7 +34,7 @@ export function DemoNotice({ locale, isDemo = true }: { locale: Locale; isDemo?:
 }
 
 export function Hero({ locale }: { locale: Locale }) {
-  const still = '/images/cc-walk-frame-17-2.webp';
+  const still = '/images/cc-walk-frame-17-3.webp';
   return (
     <section className="cc-hero" aria-labelledby="hero-title">
       <div className="cc-hero-copy">

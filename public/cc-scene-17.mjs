@@ -32,10 +32,10 @@ function soleHeight(a,angle){
   return h+.55;
 }
 const camD=3510,eyeY=307,cx=818;
-const p3=(x,y,z)=>[cx+(x-cx)*camD/(camD-z),eyeY+(y-eyeY)*camD/(camD-z)];
+const p3=(x,y,z,lens)=>[cx+(x-cx)*lens/(lens-z),eyeY+(y-eyeY)*lens/(lens-z)];
 function contact(a,u){
   const stride=travel/a.cycles;
-  const h = .072 * (1 - ease(0, .095, u)), push = -.27 * ease(.42, .60, u);
+  const h = .102 * (1 - ease(0, .095, u)), push = -.315 * ease(.42, .60, u);
   const angle=h+push,pivot=h>0?a.heel:-a.toe;
   return [stride*(u-.25)+pivot*(1-cos(angle))+a.sole*sin(angle),
     floorY-soleHeight(a,angle),angle];
@@ -46,33 +46,45 @@ function foot(a,u){
   // Match the ground speed at toe-off and touchdown, including across the loop.
   const d=travel/a.cycles*.40;
   const x=mix(A[0],B[0],k)+d*t*(1-t)*(1-2*t);
-  const angle=mix(A[2],B[2],ease(.015,.891,t))-.08*sin(tau*t)*(1-t);
-  const rise=sin(Math.PI*t),clear = (a.sole * .22) * rise * (1.25 - t);
-  const y=mix(A[1],B[1],k)-clear;
-  return [x,min(y,floorY-soleHeight(a,angle)-5.8*rise),angle];
+  // Lift and pitch both start and finish at zero vertical velocity. Follow
+  // the actual sole throughout the roll instead of snapping to a height cap.
+  const rise=16*t*t*(1-t)*(1-t);
+  const angle=mix(A[2],B[2],ease(.035,.99,t))-.026*sin(tau*t)*rise;
+  const clear=a.sole*.34*rise*(1.035-.07*t);
+  return [x,floorY-soleHeight(a,angle)-clear,angle];
 }
-function skeleton(a,index,seconds){
+function skeleton(a,index,seconds,lens){
   const u=cyc(seconds*a.cycles/6+a.phase),r=u*tau;
-  const reach=(a.thigh+a.shin),stride=travel/a.cycles;
-  const bob=(reach-sqrt(reach*reach-(stride*.25)**2))*(.5+.5*cos(2*r));
   const lane=(index-1)*119;
-  const origin=a.x+a.shift,baseY=floorY-soleHeight(a,0)-reach+bob+.8;
-  const [hx,hy]=p3(origin,baseY,lane),scale=camD/(camD-lane);
-  const pose={a,index,hx,hy,r,bob:bob-5,origin,lane,scale,tilt:sin(r+.2)*.010,turn:.038*cos(r+.32),legs:[]};
-  for(const side of [-1,1]){
+  const origin=a.x+a.shift;
+  const weight=sin(r-.22), sway=(index===1?6.5:9)*weight;
+  // Solve the pelvis against both leg lengths, leaving a small amount of
+  // flex under load. Smooth the handover instead of switching supports.
+  const feet=[-1,1].map(side=>{
     const q=cyc(u+(side===1?0:.5));
-    const f=foot(a,q),ax=f[0],ay=f[1],px=-side*3.2*cos(r+.2);
+    const f=foot(a,q),px=-side*3.2*cos(r+.2);
+    const minBend=6.3+4.35*sin(Math.PI*sat(q/.173))**2;
+    const reach=sqrt(a.thigh*a.thigh-minBend**2)+sqrt(a.shin*a.shin-minBend**2);
+    return {f,side,px,q,limit:f[1]-sqrt(reach*reach-(f[0]-px)**2)};
+  });
+  const [l,h]=feet.map(e=>e.limit);
+  const baseY=(l+h+hypot(l-h,.55))*.5;
+  const bob=baseY-(floorY-soleHeight(a,0)-a.thigh-a.shin)-4;
+  const [hx,hy]=p3(origin+across*sway,baseY,lane+forward*sway,lens);
+  const scale=lens/(lens-lane-forward*sway);
+  const pose={a,index,hx,hy,r,bob,origin,lane,lens,scale,tilt:sin(r+.2)*.020,turn:.068*cos(r+.32),legs:[]};
+  for(const {f,side,px,q} of feet){
+    const [ax,ay]=f;
     const dx=ax-px,dy=ay-baseY,len=hypot(dx,dy);
     const along=(a.thigh*a.thigh+len*len-a.shin*a.shin)/(2*len);
     const slack=max(0,a.thigh*a.thigh-along*along);
-    const swing=ease(.429,.584,q)*(1-ease(.821,.992,q));
-    const bend = (sqrt(slack + 36) - 6) * (0.22 + 0.78 * swing);
+    const bend=sqrt(slack);
     const kx=px+(dx*along-dy*bend)/len,ky=baseY+(dy*along+dx*bend)/len;
     const offset=side*a.width;
-    const project=(x,y,w)=>{const z=lane+forward*w-across*x;return [...p3(origin+forward*x+across*w,y,z),z]};
-    const [gx,gy,z]=project(ax,ay,offset),[k,kY]=project(kx,ky,offset*.94),[h,hY]=project(px,baseY,offset*.88);
-    const floor=p3(0,floorY,z)[1];
-    pose.legs.push({side,px:h,py:hY,kx:k,ky:kY,ax:gx,ay:gy,angle:f[2],q,floor,z,scale:camD/(camD-z),bend,clearance:floorY-ay-soleHeight(a,f[2])});
+    const project=(x,y,w)=>{const z=lane+forward*w-across*x;return [...p3(origin+forward*x+across*w,y,z,lens),z]};
+    const [gx,gy,z]=project(ax,ay,offset),[k,kY]=project(kx,ky,offset*.94+sway*.5),[hip,hY]=project(px,baseY,offset*.88+sway);
+    const floor=p3(0,floorY,z,lens)[1];
+    pose.legs.push({side,px:hip,py:hY,kx:k,ky:kY,ax:gx,ay:gy,angle:f[2],q,floor,z,scale:lens/(lens-z),bend,clearance:floorY-ay-soleHeight(a,f[2])});
   }
   return pose;
 }
@@ -96,9 +108,12 @@ function lookAt(frame,index){
   }
   return [0,0];
 }
-export function poseAt(frame){
+export function poseAt(frame,lens=camD){
+  frame=cyc(frame/900)*900;
   return people.map((a,i)=>{
-    const pose=skeleton(a,i,cyc(frame/180)*6);
+    const pose=skeleton(a,i,cyc(frame/180)*6,lens);
+    const drift=tau*(frame/900*(6+i)+.27*i);
+    pose.drift=[.37*sin(drift),.21*sin(drift*2+.42)];
     pose.gaze=lookAt(frame,i);
     pose.head=blend(lookAt(frame-2.5,i),lookAt(frame-5,i),.45);
     return pose;
@@ -169,7 +184,8 @@ if (elevation<875.) {
   paving*=1.-.119*max(aa.x,aa.y);
   float dw=slab.y+back*cs;
   float mask=.978-.18*exp(-max(0.,dw)*.009)-.19*exp(-max(0.,dw)*.055);
-  float sun=.028*cos(slab.x*.009+sin(slab.y*.015)*1.25)+.017*sin(slab.x*.01666+slab.y*.024);
+  float lightPhase=6.28318530718*slab.x/along;
+  float sun=.028*cos(11.*lightPhase+sin(slab.y*.015)*1.25)+.017*sin(21.*lightPhase+slab.y*.024);
   col=vec4(paving*(mask+sun)*vec3(1.03,1.018,1.),1.);
 }
 return;
@@ -264,10 +280,18 @@ function blink(i,t){
   return n;
 }
 const unit=(x,y)=>[x,y];
-function arm(A,B,C,S,T,amount) {
-  const flex=[mix(S[0],T[0],(B[1]-A[1])/(C[1]-A[1])),mix(S[1],T[1],(B[1]-A[1])/(C[1]-A[1]))];
-  const o=(B[1]-A[1])/(C[1]-A[1]);flex[0]+=B[0]-mix(A[0],C[0],o)+amount;
-  return skin(A,B,C,S,flex,T,25);
+function arm(A,B,C,S,T,pole,projection) {
+  // Keep the wrist at the common hand socket. Solve the elbow on its
+  // anatomical side, softening reach at extension to avoid a sudden flip.
+  const dx=T[0]-S[0],dy=T[1]-S[1],d=hypot(dx,dy);
+  const upper=hypot(B[0]-A[0],B[1]-A[1])*projection;
+  const lower=hypot(C[0]-B[0],C[1]-B[1])*projection;
+  const extra=d+1.5-upper-lower;
+  const stretch=1+(extra+hypot(extra,4))*.5/(upper+lower);
+  const along=(d*d+(upper*upper-lower*lower)*stretch*stretch)/(2*d);
+  const bend=pole*sqrt(max(0,(upper*stretch)**2-along**2));
+  const elbow=[S[0]+(dx*along+dy*bend)/d,S[1]+(dy*along-dx*bend)/d];
+  return skin(A,B,C,S,elbow,T,25);
 }
 export function makeScene(canvas,family,street,streetB,paving) {
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,depth:false,powerPreference:'low-power',preserveDrawingBuffer:true});
@@ -327,16 +351,20 @@ export function makeScene(canvas,family,street,streetB,paving) {
   }
   function ground(p){
     const shadow=(x,y,w,h,strength)=>quad(ox+sx*(x-w),oy+sy*(y-h),sx*2*w,sy*2*h,-1,-1,2,2,strength);
-    shadow(p.hx+42,p3(0,875,p.lane)[1],260,27,.142);
-    shadow(p.hx+185,p3(0,875,p.lane)[1]-14,278,24,.092);
+    const baseline=p3(0,875,p.lane,p.lens)[1];
+    shadow(p.hx+42,baseline,260,27,.142);
+    shadow(p.hx+185,baseline-14,278,24,.116);
     for(const l of p.legs){
        for(let i=0;i<7;i++){let t=i/7,x=mix(l.ax,p.hx,t);shadow(x+168*t,l.floor-11*t,81,10+t*10,.096*(1-t*.45));}
     }
     for(const l of p.legs){
-      const x=l.ax-(p.a.toe-p.a.heel)/2;
-      const height=l.clearance;
-      shadow(x,l.floor+2,90,11,.41*(1-sat(height/57)));
-      shadow(x,l.floor+1,63,5,.47*(1-sat(height/12)));
+      const height=l.clearance, span=(p.a.toe+p.a.heel)*l.scale;
+      const x=l.ax-(p.a.toe-p.a.heel)*.5*l.scale;
+      const roll=ease(-.25,.1,l.angle);
+      const contactX=x+span*(roll-.61)*.65;
+      shadow(x+21,l.floor-1,span*1.13,12,.32*(1-sat(height/60)));
+      shadow(x,l.floor+2,span*.83,9,.49*(1-sat(height/32)));
+      shadow(contactX,l.floor+1,span*(.66-.65*abs(l.angle)),4.6,.63*(1-sat(height/10)));
     }
   }
   function leg(p,l){
@@ -361,67 +389,93 @@ export function makeScene(canvas,family,street,streetB,paving) {
   function torso(p,x,y) {
     const {a,hx,hy,r,turn,index:i}=p;
     const k=ease(a.shoulder-30,a.y,y);
-    const roll=p.tilt*(1-k),depth=(x-a.x)*turn*(k*2-1)*ease(a.shoulder-55,a.shoulder,y);
-    const dx=3.2*sin(r+.5)*(1-k)+roll*(a.shoulder-y)*.33;
-    const dy=(hy-a.y)+(y-a.y)*(p.scale-1)+roll*(x-a.x)*.29;
+    const chest=ease(a.shoulder-55,a.shoulder,y);
+    const roll=p.tilt*(1-k),depth=(x-a.x)*turn*(k*2-1)*chest;
+    // Project the opposing shoulder and hip rotations into the 30° view.
+    const dx=(3.2*sin(r+.5)-3.8*sin(r-.23))*(1-k)+roll*(a.shoulder-y)*.33-depth*across;
+    const dy=(hy-a.y)+(y-a.y)*(p.scale-1)+roll*(x-a.x)*(.29+.51*chest);
     let u=hx+(x-a.x)*p.scale+dx,v=y+dy;
     const head=1-ease(a.eye[1]+32,a.shoulder-6,y);
     if(head>0){
       const [lookX,lookY]=p.head;
-      u+=head*(lookX*1.3+lookY*(y-a.eye[1])*.018);
-      v+=head*lookY*(1.5-(x-a.eye[0])*.018);
+      const pitch=.008*sin(2*r-.74)+.009*p.drift[1]+.007*lookY;
+      u+=head*(lookX*1.55+p.drift[0]-.50*dx-pitch*(y-a.eye[1]));
+      v+=head*(lookY*1.5+pitch*(x-a.eye[0])-.73*p.bob+.38*sin(2*r-.67));
     }
+    // Periodic delays keep the trailing cloth in phase across the loop.
+    const rate=tau*a.cycles/7.5;
+    const lag=r-.11*rate;
     if(i===1){
       const hem=ease(475,670,y);
-      u+=hem*(3.8*sin(r+.3)+2.0*cos(r*2+x*.016));
-      v+=hem*(2.7*cos(r*2+x*.03)-3.5*abs(cos(r)));
+      const edge=sat((x-720)/200),sweep=lag+.26*(edge-.5);
+      const knees=mix(p.legs[0].kx,p.legs[1].kx,edge)-hx;
+      u+=hem*(4.8*sin(sweep)+1.9*cos(sweep*2+x*.016)+.07*knees);
+      v+=hem*(2.6*cos(sweep*2+x*.03)-4.3*cos(sweep)**2);
+      const ruffle=ease(595,674,y);
+      v+=ruffle*2.4*sin(2*sweep-(x-818)*.041-.35*ruffle);
     }
-    if(i!==0){
+    if(i===0){
+      const crown=(1-ease(33,70,y))*ease(375,433,x);
+      v+=crown*.92*sin(2*(r-.063*rate));
+    }else{
       const hair=ease(a.eye[0]+48,a.eye[0]+(i===1?133:191),x)*(1-ease(a.shoulder+15,a.shoulder+73,y));
-      u+=hair*1.65*sin(r*2+y*.025);v+=hair*3.3*sin(r*2+x*.033);
+      const wave=r-(.048+.032*hair)*rate;
+      u+=hair*(2.4*sin(wave+y*.011)+1.6*sin(wave*2));
+      v+=hair*(2.8*sin(wave*2+x*.033)+1.3*sin(wave*2-.57));
     }
     if(i===1&&y<235)v+=1.8*sin(r)*sat((x-830)/50);
     if(i===2){
       const jacket=ease(388,515,y)*ease(1193,1281,x);
-      u+=2.2*jacket*sin(r-.7);v+=jacket*2.2*cos(2*r);
+      const swing=lag-.24*jacket;
+      u+=jacket*(3.1*sin(swing)+2.3*sin(2*swing));
+      v+=jacket*3.1*cos(2*swing);
       const scarf=ease(197,277,y)*(1-ease(273,300,y))*(1-sat(abs(x-1163)/38));
-      u+=scarf*3.2*sin(r*2+.35);
+      u+=scarf*(2.3*sin(lag)+1.4*sin(2*lag));
     }
     return [u,v,depth];
   }
   function draw(frame,mode='blue') {
-    const W=canvas.width,H=canvas.height,t=cyc(frame/180),actors=poseAt(frame);
+    const W=canvas.width,H=canvas.height,t=cyc(frame/180);
     const blue=mode==='blue';
     const size=blue?min(W/1672,H/941):min(H*.000988,W*.000550);
     const baseline=blue?H/2+(875-470.5)*size:H*.904;
     const center=blue?W*.50:W*(mode==='ar'?.324:.676);
+    const lens=blue?camD:max(camD,(W-center)/size*1.6,center/size*.96);
+    const actors=poseAt(frame,lens);
     sx=2*size/W;sy=-2*size/H;ox=2*center/W-1-sx*cx;oy=1-2*baseline/H-sy*floorY;
     gl.viewport(0,0,W,H);gl.uniform3f(lids,blink(0,t*6),blink(1,t*6),blink(2,t*6));
-    for(const actor of actors)pupils.set(actor.gaze,2*actor.index);
+    for(const actor of actors){
+      pupils[2*actor.index]=actor.gaze[0]+actor.drift[0]-1.45*actor.turn;
+      pupils[2*actor.index+1]=actor.gaze[1]+actor.drift[1]-.014*actor.bob;
+    }
     gl.uniform2fv(glance,pupils);
     if(blue){gl.clearColor(0,71/255,187/255,1);gl.clear(gl.COLOR_BUFFER_BIT)}
     else{
-      const lens=max(camD,(W-center)/size*1.6,center/size*.96);
       gl.uniform1f(focal,lens);
       gl.uniform1f(scroll, cyc(frame / 900));
       quad(-1,1,2,-2,-center/(size*lens),((floorY-eyeY)*size-baseline)/(size*lens),W/(size*lens),H/(size*lens),1);
       send(0);actors.forEach(ground);send(1);
     }
     const [p,c,m]=actors;
-    const L=[671+together*.48+4.1*sin(p.r-.1)+2*sin(c.r),511+p.bob*.36+c.bob*.33];
-    const R=[956-together*.50+4.4*sin(m.r+.6)+2*sin(c.r),521+m.bob*.36+c.bob*.33];
-    const carry=[355+together-14*cos(p.r-.16),468+p.bob*.57-3*cos(p.r)];
-    const free=[1268-together+16*cos(m.r-.19),553+m.bob*.51-5*cos(m.r)];
+    // Each pair gets one shared grip. Lag is expressed in phase so pause,
+    // frame skips and wraparound cannot accumulate spring error.
+    // At passing, lift each joined pair slightly toward the child's shoulder.
+    const give=sin(c.r-.26)**2;
+    const wristY=c.bob*.29+1.4*sin(2*c.r-.73)-3.2*give;
+    const L=[671+together*.48+5.1*sin(p.r-.41)+2.6*sin(c.r-.53)+1.6*give,511+p.bob*.27+wristY];
+    const R=[956-together*.50+5.1*sin(m.r+.21)+2.6*sin(c.r-.53)-1.6*give,521+m.bob*.27+wristY];
+    const carry=[355+together-20*cos(p.r-.29),468+p.bob*.54-3.6*cos(p.r-.29)-1.2*cos(2*p.r-.58)];
+    const free=[1268-together+26*cos(m.r-.32),553+m.bob*.51-6*cos(m.r-.32)-1.8*cos(2*m.r-.64)];
     const delta=(a,b)=>[a[0]-b[0],a[1]-b[1]];
     const shift=(a,b)=>[a[0]+b[0],a[1]+b[1]];
     const lh=delta(L,[638,493]),rh=delta(R,[1007,504]);
     const shoulder=(who,x,y,side)=>{const [u,v]=torso(who,x,y);return [u+side*6*cos(who.r+.2),v]};
-    const arm0=arm([381,209],[350,341],[268,474],shoulder(p,381,209,-1),carry,-3*cos(p.r));
-    const arm1=arm([776,348],[709,443],[652,485],shoulder(c,776,348,-1),shift([652,485],lh),2*sin(c.r));
-    const arm2=arm([1120,250],[1067,394],[1015,491],shoulder(m,1120,250,-1),shift([1015,491],rh),-12+1.5*sin(m.r));
-    const arm3=arm([537,215],[578,334],[636,478],shoulder(p,537,215,1),shift([636,478],lh),2*cos(p.r));
-    const arm4=arm([863,354],[924,449],[992,500],shoulder(c,863,354,1),shift([992,500],rh),2*sin(c.r));
-    const arm5=arm([1254,242],[1298,391],[1341,544],shoulder(m,1254,242,1),free,4*cos(m.r));
+    const arm0=arm([381,209],[350,341],[268,474],shoulder(p,381,209,-1),carry,1,.98);
+    const arm1=arm([776,348],[709,443],[652,485],shoulder(c,776,348,-1),shift([652,485],lh),-1,.936);
+    const arm2=arm([1120,250],[1067,394],[1015,491],shoulder(m,1120,250,-1),shift([1015,491],rh),-1,1.025);
+    const arm3=arm([537,215],[578,334],[636,478],shoulder(p,537,215,1),shift([636,478],lh),1,.995);
+    const arm4=arm([863,354],[924,449],[992,500],shoulder(c,863,354,1),shift([992,500],rh),1,.938);
+    const arm5=arm([1254,242],[1298,391],[1341,544],shoulder(m,1254,242,1),free,1,.99);
     for(const who of actors){leg(who,who.legs[0]);leg(who,who.legs[1])}
     surface(atlas[3][0],(x,y)=>blend(torso(p,x,y),arm0(x,y),ease(226,340,y)));surface(atlas[3][1],arm1);surface(atlas[3][2],(x,y)=>blend(torso(m,x,y),arm2(x,y),ease(232,335,y)));
     for(const who of actors){
@@ -435,7 +489,14 @@ export function makeScene(canvas,family,street,streetB,paving) {
     surface(atlas[5][0],(x,y)=>shift([x,y],lh));
     surface(atlas[5][1],(x,y)=>shift([x,y],rh));
     const grip=arm0(268,474);
-    surface(satchel,around(268,474,...grip,.032 * cos(p.r - .95) - .003));
+    const bagPhase=p.r-.29-.16*tau*p.a.cycles/7.5;
+    const pivot=around(268,474,...grip,.084*cos(bagPhase)+.009*sin(2*bagPhase)-.003);
+    const sway=sin(bagPhase-.43),load=cos(bagPhase)**2;
+    surface(satchel,(x,y)=>{
+      const lip=ease(501,526,y)*(1-ease(526,577,y));
+      const depth=ease(474,708,y);
+      return pivot(x+3.4*depth*sway-(x-262)*lip*.023*load,y+1.7*lip*load);
+    });
     surface(palm,arm0,1,(_,y)=>1-ease(484,497,y));
     send(2);
   }
