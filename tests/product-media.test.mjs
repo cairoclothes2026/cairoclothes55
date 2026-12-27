@@ -6,6 +6,7 @@ import { productImageMaxBytes } from '../lib/product-image.ts';
 
 const hooks = registerHooks({
   resolve(name, ctx, next) {
+    if (name === 'next/server') return next('next/server.js', ctx);
     if (name.startsWith('@/lib/')) return next(new URL('../' + name.slice(2) + '.ts', import.meta.url).href, ctx);
     return next(name, ctx);
   },

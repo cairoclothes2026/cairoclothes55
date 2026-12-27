@@ -18,6 +18,7 @@ const wrapper = new URL('../ops/silk-19/cc-release.js', import.meta.url).href;
 const local = code => ({ url: 'data:text/javascript,' + encodeURIComponent(code), shortCircuit: true });
 const hooks = registerHooks({
   resolve(name, ctx, next) {
+    if (name === 'next/server') return local('export const after = job => globalThis.queuePhotoWrite(job)');
     if (name.startsWith('@/lib/')) return next(new URL('../' + name.slice(2) + '.ts', import.meta.url).href, ctx);
     if (ctx.parentURL === wrapper && name === './silk-assets.js') return local('export default {}');
     if (ctx.parentURL === wrapper && name === './index.js') return local(`
@@ -34,6 +35,8 @@ const { default: worker } = await import(wrapper);
 hooks.deregister();
 
 function setup(t) {
+  globalThis.queuePhotoWrite = job => job();
+  t.after(() => { delete globalThis.queuePhotoWrite; });
   const original = globalThis.caches;
   t.after(() => {
     if (original === undefined) delete globalThis.caches;
@@ -70,6 +73,27 @@ function request(tag, method = 'GET', direct = false) {
   const headers = tag ? { 'If-None-Match': tag } : {};
   return worker.fetch(new Request(site + path, { method, headers }), {}, {});
 }
+
+test('a slow or failed edge write is tracked separately from the validated image response', async t => {
+  const s = setup(t);
+  const blocked = Promise.withResolvers();
+  let write;
+  globalThis.queuePhotoWrite = job => { write = job(); };
+  globalThis.caches.open = async () => ({
+    async match() {},
+    async put() { await blocked.promise; throw Error('cache unavailable'); },
+  });
+  const response = await request();
+  assert.ok(write instanceof Promise);
+  assert.equal(response.status, 200);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), png);
+  blocked.resolve();
+  await write;
+  s.rows = [];
+  assert.equal((await request(response.headers.get('etag'))).status, 404);
+  assert.equal(s.queries.length, 2);
+  assert.equal(s.storage.length, 1);
+});
 
 test('grid hit and 304 require a fresh public lookup and a validated photo, even after unpublishing', async t => {
   const s = setup(t);

@@ -93,3 +93,24 @@ test('Site exceptions stay private and rejected writes do not reach the applicat
   }
   assert.equal(visits,3);
 });
+
+test('edge bursts throttle only the same operation and network, after origin checks',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:500000});
+  const worker=wrapSite({fetch(){return new Response(null,{status:204})}});
+  const send=(p='/api/stores',ip='192.0.2.5',method='POST',extra={}) =>
+    worker.fetch(req(p,method,{...write,'cf-connecting-ip':ip,...extra}));
+  const batch=await Promise.all(Array.from({length:33},()=>send()));
+  assert.equal(batch.filter(r=>r.status===204).length,30);
+  const rejected=batch.filter(r=>r.status===429);
+  assert.equal(rejected.length,3);
+  assert.equal(rejected[0].headers.get('retry-after'),'60');
+  assert.equal(rejected[0].headers.get('cache-control'),'private, no-store');
+  assert.deepEqual(await rejected[0].json(),{error:'rate_limited',retry_after:60});
+  assert.equal((await send('/api/stores/?page=2')).status,429);
+  assert.equal((await send('/api/stores','192.0.2.5','POST',{origin:'null'})).status,403);
+  assert.equal((await send('/api/stores','192.0.2.6')).status,204);
+  assert.equal((await send('/api/stores','192.0.2.5','GET')).status,204);
+  assert.equal((await send('/api/merchant/store-address')).status,204);
+  t.mock.timers.tick(60000);
+  assert.equal((await send()).status,204);
+});

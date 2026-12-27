@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import * as handoff from './photo-handoff.js';
 import {adaptPerformance} from './archive/adapt-perf.mjs';
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
 const file=read('./cc-release.js');
@@ -12,7 +13,7 @@ let origin=()=>{throw Error('Unexpected origin request')};
 const app={fetch(req){calls.push(req);return origin(req)}};
 const record=(env,kind,status,start,code=0,bytes=0)=>events.push([kind,status,code,bytes]);
 const validId=s=>s===id;
-const worker=Function('app','record','validId','artwork',file.slice(file.indexOf('function staticArt')).replace('export default {','return {'))(app,record,validId,{});
+const worker=Function('app','record','validId','artwork','handoff',file.slice(file.indexOf('function staticArt')).replace('export default {','return {'))(app,record,validId,{},handoff);
 const env={PHOTO_JOBS:{send:async body=>photos.push(body)}};
 function request(route=path,method='GET',match=tag){
   const headers={'Authorization':'Bearer placeholder','Cookie':'demo=yes','Range':'bytes=0-1'};

@@ -5,7 +5,7 @@ SELECT blob1 AS operation, blob2 AS state, double2 AS response_status,
        SUM(double3 * _sample_interval) AS bytes_processed_or_saved
 FROM cc_performance_v1
 WHERE timestamp >= NOW() - INTERVAL '24' HOUR
-  AND blob1 IN ('page','catalog','grid','product-write','photos','producer','queue','notification')
+  AND blob1 IN ('page','catalog','grid','product-write','photos','producer','photo-retry','photo-alerts','queue','notification')
 GROUP BY operation, state, response_status
 ORDER BY operation, state, response_status;
 

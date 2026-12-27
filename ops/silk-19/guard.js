@@ -129,12 +129,52 @@ export async function guardResponse(request, response) {
   return new Response(body, { status:response.status, statusText:redact ? '' : response.statusText, headers });
 }
 
+// A small per-isolate burst guard supplements (never replaces) database quotas.
+// No raw addresses, account IDs or request bodies survive a request. Rotate
+// the randomly salted counters each minute and bound memory on busy edges.
+const burstLimits = new Map([
+  ['stores', 30], ['merchant/store-address', 60], ['merchant/store-location', 60],
+  ['account/delete', 15], ['admin/photo-alerts', 12], ['ui-timing', 240],
+  ['product-click', 240]
+]);
+function burstGuard() {
+  const counts = new Map();
+  let windowEnd = 0, salt;
+  return async request => {
+    if (safe.has(request.method)) return;
+    const path = new URL(request.url).pathname.replace(/^\/(?:ar\/|en\/)?api\//i,'').replace(/\/$/,'');
+    const limit = burstLimits.get(path);
+    const address = request.headers.get('cf-connecting-ip');
+    if (!limit || !address || address.length > 64) return;
+    const now = Date.now();
+    if (now >= windowEnd) {
+      windowEnd = now + 60000;
+      salt = crypto.randomUUID();
+      counts.clear();
+    }
+    const epoch = windowEnd;
+    const bytes = new TextEncoder().encode(salt + '/' + path + '/' + address);
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    if (epoch !== windowEnd) return;
+    const key = new DataView(digest).getBigUint64(0);
+    const n = counts.get(key) || 0;
+    if (n >= limit) {
+      const seconds = Math.max(1, Math.ceil((windowEnd - now) / 1000));
+      return Response.json({ error:'rate_limited', retry_after:seconds }, {
+        status:429, headers:{'Retry-After':String(seconds),'Cache-Control':privateCache}
+      });
+    }
+    if (n || counts.size < 8192) counts.set(key, n+1);
+  };
+}
+
 export function wrapSite(site) {
+  const checkBurst = burstGuard();
   return {
     ...site,
     async fetch(request,env,ctx) {
       try {
-        const response = guardRequest(request) ?? await site.fetch(request,env,ctx);
+        const response = guardRequest(request) ?? await checkBurst(request) ?? await site.fetch(request,env,ctx);
         return await guardResponse(request,response);
       } catch {
         const generic = new Response(null,{status:503});

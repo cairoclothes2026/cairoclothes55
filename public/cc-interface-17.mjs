@@ -4,7 +4,7 @@ const phone = matchMedia('(max-width: 600px)');
 let nav, auth, price;
 const loadNav = () => {
   if (phone.matches && !nav) {
-    nav = import('/cc-nav-17.mjs?v=6').then(module => module.initNav())
+    nav = import('/cc-nav-17.mjs?v=7').then(module => module.initNav())
       .catch(() => {nav = null});
   }
 };

@@ -20,7 +20,7 @@ const hooks = registerHooks({
     return next(name === 'next/server' ? 'next/server.js' : name, context);
   },
 });
-const { GET } = await import('../app/api/admin/photo-alerts/route.ts');
+const { GET, POST } = await import('../app/api/admin/photo-alerts/route.ts');
 const { default: worker } = await import(wrapper);
 hooks.deregister();
 test.afterEach(() => { delete globalThis.alertTestDb; });
@@ -121,7 +121,8 @@ function verifyWrite(writes) {
   assert.deepEqual([key,value,options],[id,'1',{expirationTtl:604800,metadata:{failedAt}}]);
 }
 
-test('producer records only failed sends for eligible published photos and never changes the save result', async () => {
+test('producer records only failed sends for eligible published photos and never changes the save result', async t => {
+  const log = t.mock.method(console, 'error', () => {});
   const writes = [], sends = [];
   const product = {id,images:['private fixture']};
   for (const [data,fail] of [[product,true],[product,false],[{...product,available:false},true],
@@ -137,7 +138,11 @@ test('producer records only failed sends for eligible published photos and never
     await Promise.all(tasks);
   }
   assert.deepEqual(sends,[{id},{id}]);
-  verifyWrite(writes);
+  assert.equal(writes.length,1);
+  const timestamp = writes[0][0].split(':')[1];
+  assert(Math.abs(Date.now()-Number(timestamp)) < 30000);
+  assert.deepEqual(writes[0],['!photo:'+timestamp+':'+id,'1',{expirationTtl:604800}]);
+  assert.deepEqual(log.mock.calls.map(c=>c.arguments),[[{event:'photo_handoff_unconfirmed',productId:id}]]);
 });
 
 test('only exhausted delivery failures are recorded, after retry, even when KV is unavailable', async t => {
@@ -188,4 +193,116 @@ test('timing endpoint accepts only anonymous bounded durations and fixed labels'
     assert.equal((await send(input)).status,400);
   assert.equal((await send({})).status,204);
   assert.deepEqual(points,[{indexes:['INP'],blobs:['INP','mobile'],doubles:[176,0,0]}]);
+});
+
+const retryRequest = (headers={}, route=path) => new Request('https://site.invalid'+route,{
+  method:'POST', headers:{origin:'https://site.invalid','content-type':'application/json',[marker]:'retry',...headers},
+  body:JSON.stringify({id:otherId,kind:'check-release',extra:'never enqueue from request'}),
+});
+function authorizeAdmin(user={}, role=true) {
+  globalThis.alertTestDb = {
+    auth:{getUser:async()=>({data:{user}})},
+    rpc:async name => ({data:name==='is_platform_admin' && role}),
+  };
+}
+
+test('retry rejects spoofed markers, alternate paths, cross-origin calls and non-admin sessions without KV access', async () => {
+  let reads=0;
+  const env = {handler:POST,PHOTO_ALERTS:{list(){ reads++; return {keys:[]}; }}};
+  for (const [user,role,status] of [[null,true,401],[{},false,403],[{},'true',403]]) {
+    authorizeAdmin(user,role);
+    check(await worker.fetch(retryRequest(),env),status);
+  }
+  authorizeAdmin();
+  for (const [headers,status] of [
+    [{origin:'https://other.invalid'},403],[{origin:'null'},403],[{'sec-fetch-site':'same-site'},403],
+    [{'sec-fetch-site':'cross-site'},403],[{'content-type':'text/plain'},415],
+  ]) check(await worker.fetch(retryRequest(headers),env),status);
+  check(await worker.fetch(retryRequest({},path+'/other'),env),204);
+  env.handler=GET;
+  check(await worker.fetch(retryRequest(),env),200);
+  env.handler=()=>new Response(null,{status:204,headers:{[marker]:'retry'}});
+  check(await worker.fetch(request(),env),204);
+  assert.equal(reads,0);
+});
+
+test('failure before enqueue is durable before returning, visible to admins, and replayed only by explicit POST', async () => {
+  authorizeAdmin();
+  let offline=true;
+  const messages=[], records=new Map(), events=[];
+  const env={
+    handler:()=>Response.json({product:{id,images:['private URL']}},{status:201}),
+    PHOTO_JOBS:{async send(body){
+      if(offline)throw Error('not for logs');
+      events.push('queue'); messages.push(body);
+    }},
+    PHOTO_ALERTS:{
+      async put(name,value,options){records.set(name,{name,value,options});},
+      async list({prefix='',limit}){return {keys:[...records.values()].filter(k=>k.name.startsWith(prefix)).slice(0,limit)};},
+      async delete(name){events.push('delete');records.delete(name);},
+    },
+  };
+  const response=await worker.fetch(request('/api/merchant/products','POST'),env);
+  assert.equal(response.status,201);
+  assert.equal(records.size,1);
+  assert(!JSON.stringify([...records]).includes('private URL'));
+  const [key] = records.keys();
+  const at = Number(key.split(':')[1]);
+  records.set(id,{name:id,metadata:{failedAt:new Date(at-1000).toISOString()}});
+  env.handler=GET;
+  const initial=await worker.fetch(request(),env);
+  check(initial,200);
+  assert.deepEqual(await initial.json(),{alerts:[
+    {productId:id,failedAt:new Date(at).toISOString(),pending:true},
+    {productId:id,failedAt:new Date(at-1000).toISOString()},
+  ]});
+  assert.deepEqual(events,[]);
+  offline=false;
+  env.handler=async req=>{
+    assert(!req.headers.has(marker));
+    const allowed=await POST(req);
+    allowed.headers.set('Set-Cookie','admin=test');
+    return allowed;
+  };
+  const retried=await worker.fetch(retryRequest(),env);
+  check(retried,200);
+  assert.equal(retried.headers.get('set-cookie'),'admin=test');
+  assert.deepEqual(await retried.json(),{queued:1,incomplete:false});
+  assert.deepEqual(messages,[{id}]);
+  assert.deepEqual(events,['queue','delete']);
+  assert.deepEqual([...records.keys()],[id]);
+  const duplicate=await worker.fetch(retryRequest(),env);
+  check(duplicate,429);
+  assert(Number(duplicate.headers.get('retry-after'))>0);
+  assert.equal(messages.length,1);
+});
+
+test('a rejected application handoff keeps only a dashboard notification',async()=>{
+  const tasks=[],writes=[];
+  const result=await worker.fetch(request('/api/stores','POST'),{
+    handler:()=>Response.json({application:{id,status:'pending',phone:'private'}},{status:201}),
+    PHOTO_JOBS:{async send(){throw Error('offline')}},
+    PHOTO_ALERTS:{put(...args){writes.push(args)}}
+  },{waitUntil:task=>tasks.push(task)});
+  await Promise.all(tasks);
+  assert.equal(result.status,201);
+  assert.equal(writes.length,1);
+  const at=writes[0][2].metadata.at;
+  assert.deepEqual(writes[0],['z:application:'+id,'1',{expiration:Math.floor(at/1000)+86400,metadata:{at}}]);
+});
+
+test('repeated faults yield a bounded, aggregate notice behind the admin check',async t=>{
+  t.mock.method(console,'error',()=>{});
+  const tasks=[],keys=[];
+  const env={handler:()=>new Response('',{status:503}),PHOTO_ALERTS:{
+    put(name,value,opts){keys.push({name,metadata:opts.metadata});assert.equal(opts.expirationTtl,3600)},
+    list(){return {keys}}
+  }};
+  for(let n=0;n<9;n++)await worker.fetch(request('/ar/stores'),env,{waitUntil:task=>tasks.push(task)});
+  await Promise.all(tasks);
+  assert.equal(keys.length,1);
+  assert.equal(keys[0].name,'!incident:page');
+  env.handler=()=>Response.json({},{headers:{[marker]:'allowed'}});
+  const r=await worker.fetch(request(),env);
+  assert.deepEqual(await r.json(),{alerts:[],incident:{kind:'page',at:keys[0].metadata.at}});
 });

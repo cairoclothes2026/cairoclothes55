@@ -21,7 +21,7 @@ function component(name, helper) {
   };
 }
 const merchant = component('StoreProductManager', 'StoreApplicationStatus');
-const admin = component('AdminReview', 'AdminPhotoAlerts');
+const admin = component('AdminReview', 'AdminPhotoAlerts, RetryPhotos');
 const valid = {productId: '11111111-1111-4111-8111-111111111111', failedAt: '2026-06-02T12:00:00Z'};
 
 test('review notice uses the selected store, active means approved and paused is distinct from rejection', () => {
@@ -55,9 +55,9 @@ test('admin photo diagnostics are never mounted on guest, denied or verification
 });
 
 async function photoPanel(response, cancel = false) {
-  let state = [], lastApplication, effect, request;
+  let state = [], lastApplication, effect, request, incident=null;
   const {AdminPhotoAlerts} = admin({
-    useState: initial => Array.isArray(initial) ? [state, items => { state = items; }] : [lastApplication, time => { lastApplication = time; }],
+    useState: initial => initial===null ? [incident,item=>{incident=item;}] : Array.isArray(initial) ? [state, items => { state = items; }] : [lastApplication, time => { lastApplication = time; }],
     useEffect: run => { effect = run; },
   }, async (path, options) => {
     request = {path, ...options};
@@ -101,4 +101,39 @@ test('a recent application has a separate admin notice without a false photo fai
   assert.doesNotMatch(render('en'), /photo processing/);
   const expired = await photoPanel(Response.json({ alerts:[], lastApplication:1 }));
   assert.equal(expired('ar'), '');
+});
+
+test('only pending entries offer a bilingual, explicit admin retry', async () => {
+  const terminal = await photoPanel(Response.json({alerts:[valid]}));
+  assert.doesNotMatch(terminal('en'), /Retry pending jobs/);
+  const pending = await photoPanel(Response.json({alerts:[{...valid,pending:true}]}));
+  assert.match(pending('en'), /Retry pending jobs/);
+  assert.match(pending('ar'), /إعادة إرسال المهام المعلّقة/);
+
+  const calls = [];
+  let busy = false, notice = null;
+  const {RetryPhotos} = admin({
+    useState: initial => initial === false ? [busy, next=>{busy=next;}] : [notice, next=>{notice=next;}],
+  }, async (path, options) => {
+    calls.push({path,...options});
+    return Response.json({queued:2,incomplete:false});
+  });
+  const render=()=>RetryPhotos({locale:'en'});
+  const button=render().props.children[0];
+  assert.equal(calls.length,0);
+  await button.props.onClick();
+  assert.deepEqual(calls,[{path:'/api/admin/photo-alerts',method:'POST',mode:'same-origin',cache:'no-store',
+    headers:{'Content-Type':'application/json'}}]);
+  assert.equal(render().props.children[0].props.disabled,true);
+  assert.match(renderToStaticMarkup(render()), /Jobs sent to the queue: 2/);
+});
+
+test('service notices are bilingual, time limited and use fixed descriptions', async () => {
+  const panel = await photoPanel(Response.json({alerts:[],incident:{kind:'page',at:Date.now()}}));
+  assert.match(panel('ar'),/عرض الصفحات/);
+  assert.match(panel('en'),/loading pages/);
+  for (const incident of [{kind:'foreign',at:Date.now()},{kind:'page',at:1}]) {
+    const render = await photoPanel(Response.json({alerts:[],incident}));
+    assert.equal(render('en'),'');
+  }
 });

@@ -27,7 +27,7 @@ import { mapCoordinates } from '@/lib/map-location';
 import { getCurrentCoordinates } from '@/lib/browser-location';
 import { Brand, DemoNotice, GoIcon, Hero, JourneyStrip, SiteFooter, VisitSection } from '@/components/home/HomeSections';
 import { SearchExampleInput } from '@/components/home/SearchExampleInput';
-import { flyToComparison, pulseHeart } from '@/components/home/product-motion';
+import { flyToComparison, pulseHeart, stopHeart } from '@/components/home/product-motion';
 import './home/home.css';
 import './home/discovery-tools.css';
 
@@ -191,6 +191,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const favoritesPath = `/${locale}/favorites`;
   const accountFavorites = useSavedPieces(catalog?.source === 'database' ? accountId : null, true);
   const saveToAccount = Boolean(accountId && catalog?.source === 'database');
+  const checkingAccount = catalog?.source === 'database' && isSupabaseConfigured() && !authReady;
 
   const nearbyRequest = useRef<AbortController | null>(null);
   useEffect(() => () => nearbyRequest.current?.abort(), []);
@@ -427,9 +428,15 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
 
   const resetFilters = () => { clearNearby(); setAttributes(emptyAttributes); setSize(''); setOrder('featured'); setAllSizesRequested(false); writeArea('all'); search.clear(); setCategory(null); setPriceText(String(MAX_PRICE)); setOnlyAvailable(false); };
   const toggleCategory = (id: Category) => setCategory((c) => (c === id ? null : id));
-  function toggleSaved(id: string, isSaved: boolean) {
-    if (saveToAccount) void accountFavorites.setSaved(id, !isSaved);
-    else setGuestSaved((items) => isSaved ? items.filter((item) => item !== id) : [...items, id]);
+  async function toggleSaved(id: string, isSaved: boolean, button: HTMLButtonElement) {
+    if (isSaved) stopHeart(button);
+    if (saveToAccount) {
+      const confirmed = await accountFavorites.setSaved(id, !isSaved);
+      if (!confirmed) return;
+    } else {
+      setGuestSaved((items) => isSaved ? items.filter((item) => item !== id) : [...items, id]);
+    }
+    if (!isSaved) pulseHeart(button);
   }
   const toggleCompare = (id: string) => {
     setComparisonNotice('');
@@ -562,7 +569,12 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         <button type="button" aria-label={t(locale, 'التصفية', 'Filters')} disabled={!filtersReady} aria-expanded={mobileFiltersOpen} aria-controls="cc-filters" onClick={() => {
           const open = !mobileFiltersOpen;
           setMobileFiltersOpen(open);
-          if (open) requestAnimationFrame(() => document.getElementById('cc-filters')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' }));
+          if (open) requestAnimationFrame(() => {
+            const panel = document.querySelector('#cc-filters.is-mobile-open');
+            if (window.matchMedia('(max-width: 600px)').matches) {
+              panel?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'nearest' });
+            }
+          });
         }}>
           <SlidersHorizontal size={19} aria-hidden="true" />
         </button>
@@ -680,7 +692,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           {nearbyLocation ? <> · {t(locale, 'في نطاق 25 كم', 'Within 25 km')}</> : area !== 'all' && <> · {areaName(area)}</>}
         </p>
 
-        {((!accountId && guestSaved.length > 0) || accountFavorites.loadError || accountFavorites.writeError) && (
+        {((!accountId && guestSaved.length > 0) || accountFavorites.loadError) && (
           <div className="cc-saved-controls">
             {!accountId && guestSaved.length > 0 && (
               <a className="cc-saved-link" href={`/${locale}/login`}>{t(locale, 'سجّل الدخول لحفظ القطع في حسابك', 'Sign in to save pieces to your account')}</a>
@@ -689,7 +701,6 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               <span role="alert">{t(locale, 'تعذر تحميل المفضلة.', 'Could not load your favourites.')}</span>
               <button className="cc-chip-clear" type="button" onClick={accountFavorites.retry}>{t(locale, 'إعادة المحاولة', 'Retry')}</button>
             </>}
-            {accountFavorites.writeError && <span role="alert">{t(locale, 'تعذر تحديث المفضلة. حاول مرة أخرى.', 'Could not update your favourites. Try again.')}</span>}
           </div>
         )}
 
@@ -699,6 +710,8 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
             {visibleProducts.map((p, position) => {
               const s = storeById(p.storeId);
               const isSaved = savedIds.has(p.id);
+              const saving = accountFavorites.pendingIds.has(p.id);
+              const saveErrorId = accountFavorites.failedIds.has(p.id) ? `cc-save-error-${p.id}` : undefined;
               const isCompared = compare.includes(p.id);
               const full = !isCompared && selectedIds.length >= MAX_COMPARE;
               const name = ar ? p.ar : p.en;
@@ -708,14 +721,21 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                     <ProductLink className="cc-product-image-link" href={`/${locale}/products/${p.id}`} aria-label={ar ? `تفاصيل ${name}` : `Details for ${name}`}><CatalogImage nearViewport={position >= 6} image={p.image} width={700} height={525} alt={name} /></ProductLink>
                     {(p.discountPercent ?? 0) > 0 && <span className="cc-discount-ribbon" data-high-discount={(p.discountPercent ?? 0) > 30 || undefined}>{ar ? `خصم ${nf.format(p.discountPercent!)}٪` : `${p.discountPercent}% OFF`}</span>}
                     {p.offer ? <span className="cc-badge cc-badge-offer" data-high-discount={isDemo && p.offer > 30 || undefined}><Tag size={12} aria-hidden="true" />{isDemo ? (ar ? `خصم ${nf.format(p.offer)}٪` : `${p.offer}% off`) : t(locale, 'عرض من المحل', 'Store offer')}</span> : null}
-                    <button type="button" className={`cc-heart ${isSaved ? 'is-saved' : ''}`} aria-pressed={isSaved} disabled={saveToAccount && (accountFavorites.loading || accountFavorites.loadError || accountFavorites.pendingIds.has(p.id))} onClick={(event) => {
-                      toggleSaved(p.id, isSaved);
-                      if (!isSaved) pulseHeart(event.currentTarget);
-                    }} aria-label={ar ? `${isSaved ? 'إزالة' : 'حفظ'} ${name} ${isSaved ? 'من المفضلة' : 'في المفضلة'}` : `${isSaved ? 'Remove' : 'Save'} ${name} ${isSaved ? 'from' : 'to'} favourites`}>
+                    <button type="button" className={`cc-heart ${isSaved ? 'is-saved' : ''}`}
+                      aria-pressed={isSaved} aria-busy={saving} aria-describedby={saveErrorId}
+                      disabled={checkingAccount || accountFavorites.loading || accountFavorites.loadError || saving}
+                      onClick={event => void toggleSaved(p.id, isSaved, event.currentTarget)}
+                      aria-label={saving ? t(locale, `جارٍ تحديث المفضلة، ${name}`, `Updating favourites for ${name}`)
+                        : ar ? `${isSaved ? 'إزالة' : 'حفظ'} ${name} ${isSaved ? 'من المفضلة' : 'في المفضلة'}` : `${isSaved ? 'Remove' : 'Save'} ${name} ${isSaved ? 'from' : 'to'} favourites`}>
                       <Heart size={18} fill={isSaved ? 'currentColor' : 'none'} aria-hidden="true" />
                     </button>
                   </div>
                   <div className="cc-card-body">
+                    {saveErrorId && <p id={saveErrorId} className="cc-save-error" role="alert">
+                      <span className="cc-sr">{name} — </span>
+                      {isSaved ? t(locale, 'تعذّرت الإزالة. حاول مجددًا.', 'Could not remove. Try again.')
+                        : t(locale, 'تعذّر الحفظ. حاول مجددًا.', 'Could not save. Try again.')}
+                    </p>}
                     <p className="cc-card-cat">{ar ? CATEGORY_LABEL[p.category].ar : CATEGORY_LABEL[p.category].en}<span className="cc-phone-area" title={areaName(s.areaId)}><MapPin size={11} aria-hidden="true" /><span>{areaName(s.areaId)}</span></span></p>
                     <div className="cc-card-title">
                       <h3>{name}</h3>

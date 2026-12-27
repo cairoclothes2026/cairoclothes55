@@ -11,6 +11,9 @@ type CouponRow = { id: string; store_id: string; product_id: string | null; titl
 
 const areaFields = 'id,name_ar,name_en';
 const storeFields = 'id,slug,name_ar,name_en,description_ar,description_en,area_id,address_ar,address_en,location_url,phone,whatsapp,latitude,longitude';
+// A to-one embed keeps the active area optional, just like the separate lookup.
+const storeDetailFields = `${storeFields},areas(${areaFields})`;
+type StoreDetail = StoreRow & { areas: AreaRow | null };
 // Discovery searches names and garment attributes. Copy and coupon codes belong on detail pages.
 const cardFields = 'id,store_id,name_ar,name_en,category,piece_type,colors,pattern,fabric,price_egp,discount_percent,sizes,images,available';
 const productFields = `${cardFields},description_ar,description_en,updated_at`;
@@ -185,30 +188,30 @@ export async function readCatalog(db: SupabaseClient, mode: 'all' | 'discovery' 
 
 /** A store page never needs another shop's products, coupon descriptions or contact details. */
 export async function readStore(db: SupabaseClient, slug: string): Promise<CatalogData> {
-  const store = await db.from('stores').select(storeFields).eq('slug', slug).eq('status', 'active').maybeSingle<StoreRow>();
+  const store = await db.from('stores').select(storeDetailFields)
+    .eq('slug', slug).eq('status', 'active').eq('areas.active', true).maybeSingle<StoreDetail>();
   if (store.error) throw new Error('store_unavailable');
   if (!store.data || !filterDemoStores([store.data]).length) return assemble([], [], [], []);
   const filter = { storeId: store.data.id };
-  const [area, products, coupons] = await Promise.all([
-    db.from('areas').select(areaFields).eq('id', store.data.area_id).eq('active', true).maybeSingle<AreaRow>(),
+  const [products, coupons] = await Promise.all([
     readProducts(db, filter),
     readCoupons(db, filter),
   ]);
-  if (area.error) throw new Error('area_unavailable');
-  return assemble(area.data ? [area.data] : [], [store.data], products, coupons);
+  const area = store.data.areas;
+  return assemble(area ? [area] : [], [store.data], products, coupons);
 }
 
 export async function readProduct(db: SupabaseClient, id: string): Promise<CatalogData> {
   const empty = () => assemble([], [], [], []);
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return empty();
-  const product = await db.from('products').select(productFields).eq('id', id).eq('active', true).maybeSingle<ProductRow>();
-  if (product.error) throw new Error('product_unavailable');
-  if (!product.data || !filterDemoProducts([product.data]).length) return empty();
-  const store = await db.from('stores').select(storeFields).eq('id', product.data.store_id).eq('status', 'active').maybeSingle<StoreRow>();
-  if (store.error) throw new Error('store_unavailable');
-  if (!store.data) return empty();
-  const area = await db.from('areas').select(areaFields).eq('id', store.data.area_id).eq('active', true).maybeSingle<AreaRow>();
-  return assemble(area.data ? [area.data] : [], [store.data], [product.data], []);
+  // One statement gives the card, shop and area the same anonymous RLS snapshot.
+  const { data, error } = await db.from('products').select(`${productFields},stores!inner(${storeDetailFields})`)
+    .eq('id', id).eq('active', true).eq('stores.status', 'active').eq('stores.areas.active', true)
+    .maybeSingle<ProductRow & { stores: StoreDetail }>();
+  if (error) throw new Error('product_unavailable');
+  if (!data?.stores || data.store_id !== data.stores.id || !filterDemoProducts([data]).length) return empty();
+  const area = data.stores.areas;
+  return assemble(area ? [area] : [], [data.stores], [data], []);
 }
 
 // Only anonymous RLS-visible cards and the stores for that page. Comparison

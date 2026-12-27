@@ -89,6 +89,35 @@ test('a concurrent edit or a failed second revision check prevents a stale cache
   }
 });
 
+test('long category filters get distinct opaque keys, and hits still check the live revision', async () => {
+  const s = fixture();
+  const filter = size => 'paged:' + JSON.stringify(['category', 'women', 'a'.repeat(100), 'X'.repeat(48) + size, 350, true, 1, 1]);
+  assert.ok(filter('L').length > 160);
+  await s.request(filter('L'));
+  await s.request(filter('L'));
+  await s.request(filter('M'));
+  assert.equal(s.reads, 2);
+  assert.equal(s.entries.size, 2);
+  for (const path of s.entries.keys()) assert.match(path, /\/paged-[a-f0-9]{64}$/);
+  s.current = second;
+  s.data = { ...catalog, products: [] };
+  assert.deepEqual(await s.request(filter('L')), s.data);
+  assert.equal(s.reads, 3);
+  assert.equal(s.writes, 2);
+});
+
+test('the current discovery scope caches verified empty pages but never hides a new listing', async () => {
+  const s = fixture();
+  s.data = { ...catalog, products: [], discovery: { total: 0 } };
+  await s.request('catalog:discovery-v2');
+  await s.request('catalog:discovery-v2');
+  assert.equal(s.reads, 1);
+  s.current = second;
+  s.data = catalog;
+  assert.deepEqual(await s.request('catalog:discovery-v2'), catalog);
+  assert.equal(s.reads, 2);
+});
+
 test('cache outages do not fail database reads', async () => {
   for (const operation of ['open', 'match', 'put']) {
     const s = fixture();

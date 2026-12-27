@@ -11,7 +11,7 @@
   html body .persistent-dock>button[popovertarget="page-more"] { display:none!important }
   html body :is(.cc-mobile-toolbar-actions,.cc-site-tools)>.ccu-trigger,
   html body .ccu-menu .ccu-close {
-    display:grid; place-items:center; flex:none; inline-size:42px; block-size:42px; border-radius:10px;
+    display:grid; place-items:center; flex:none; inline-size:44px; block-size:44px; border-radius:10px;
     padding:0; border:0; background:transparent; color:var(--paper,#fffcf2); cursor:pointer;
   }
   html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area {
@@ -337,7 +337,6 @@ html body label.cc-otp-valid::after {
   html body label.cc-otp-label .cc-otp-slots > i {
     transition: background-color .2s, box-shadow .2s, border-color .2s, transform .18s;
   }
-  html body .account-portal-card :is(.account-type-choices button,.account-social-buttons button,.primary-btn):active:not(:disabled) { transform: scale(.982) }
   html body .cc-otp-label.cc-otp-invalid .cc-otp-slots { animation: cc-retry .35s ease-out both }
   html body .cc-otp-valid::after { animation: cc-code-confirm .42s ease-out both }
 }
@@ -439,8 +438,8 @@ html body .cc-home .cc-mobile-more[hidden] { display:none }
   @keyframes cc15-shade { from { opacity:0 } }
   @keyframes cc15-row { from { opacity:.7; translate:0 -6px } }
   @keyframes cc15-lift { from { opacity:.7; translate:0 6px } }
-  @keyframes cc15-sheet { from { opacity:.4; translate:var(--cc-from,-14px) -5px } }
-  @keyframes cc15-rise { from { opacity:0; translate:0 100% } }
+  @keyframes cc15-sheet { from { opacity:.4; translate:var(--cc-from,-14px) -5px; scale:.985 } }
+  @keyframes cc15-rise { from { opacity:0; translate:0 100%; scale:.985 } }
   html body .ccu-menu[open]::backdrop {
     opacity:1; transition:opacity 220ms ease-out;
   }
@@ -450,7 +449,9 @@ html body .cc-home .cc-mobile-more[hidden] { display:none }
     html body .ccu-menu[open]::backdrop { opacity:0 }
   }
 
-  /* The home dock and native popover both rise from the bottom. */
+  /* Both desktop docks place the More button at the bottom right. */
+  html body :is(.cc-mobile-more,#page-more) { transform-origin:bottom right }
+  html body #catalog-updates { transform-origin:top right }
   html body :is(.cc-mobile-more:not([hidden]),#page-more:popover-open) {
     animation:cc15-rise 300ms var(--cc-sheet-ease) backwards;
   }
@@ -458,20 +459,20 @@ html body .cc-home .cc-mobile-more[hidden] { display:none }
   html body #catalog-updates:dir(rtl) { --cc-from:14px }
   @supports (transition-behavior:allow-discrete) {
     html body :is(.cc-mobile-more,#page-more,#catalog-updates) {
-      opacity:0; translate:0 100%; pointer-events:none;
-      transition-property:opacity,translate,display,overlay;
+      opacity:0; translate:0 100%; scale:.985; pointer-events:none;
+      transition-property:opacity,translate,scale,display,overlay;
       transition-duration:220ms;
       transition-timing-function:var(--cc-leave-ease);
       transition-behavior:allow-discrete;
     }
     html body #catalog-updates { translate:var(--cc-from,-14px) -5px }
     html body :is(.cc-mobile-more:not([hidden]),#page-more:popover-open,#catalog-updates:popover-open) {
-      opacity:1; translate:0 0; pointer-events:auto;
+      opacity:1; translate:0 0; scale:1; pointer-events:auto;
       animation:none; transition-duration:300ms; transition-timing-function:var(--cc-sheet-ease);
     }
     @starting-style {
-      html body :is(.cc-mobile-more:not([hidden]),#page-more:popover-open) { opacity:0; translate:0 100% }
-      html body #catalog-updates:popover-open { opacity:0; translate:var(--cc-from,-14px) -5px }
+      html body :is(.cc-mobile-more:not([hidden]),#page-more:popover-open) { opacity:0; translate:0 100%; scale:.985 }
+      html body #catalog-updates:popover-open { opacity:0; translate:var(--cc-from,-14px) -5px; scale:.985 }
     }
     @media screen and (width > 600px) {
       html body #page-more { background:var(--paper); color:var(--green); border:0; border-radius:14px; padding:8px }
@@ -491,26 +492,28 @@ html body .cc-home .cc-mobile-more[hidden] { display:none }
   html body .ccu-menu[open] .ccu-bottom { animation:cc15-row 160ms var(--cc-sheet-ease) 130ms backwards }
 
   @media screen and (max-width:600px) {
-    html body .cc-home .cc-filters:dir(rtl) { --cc-from:14px }
+    /* The filter trigger is the rightmost control in the LTR search row. */
+    html body .cc-home .cc-filters { --cc-from:14px; transform-origin:calc(100% - 30px) 0 }
     html body .cc-home .cc-filters.is-mobile-open { animation:cc15-sheet 270ms var(--cc-sheet-ease) backwards }
     @supports (transition-behavior:allow-discrete) {
       html body .cc-home .cc-filters {
-        opacity:0; translate:var(--cc-from,-14px) -5px; pointer-events:none; interactivity:inert;
-        transition:opacity 250ms ease-out,translate 250ms var(--cc-leave-ease),display 250ms allow-discrete;
+        opacity:0; translate:var(--cc-from) -5px; scale:.985; pointer-events:none; interactivity:inert;
+        transition:opacity 250ms ease-out,translate 250ms var(--cc-leave-ease),scale 250ms var(--cc-leave-ease),display 250ms allow-discrete;
       }
       html body .cc-home .cc-filters.is-mobile-open {
-        opacity:1; translate:0 0; pointer-events:auto; interactivity:auto;
+        opacity:1; translate:0 0; scale:1; pointer-events:auto; interactivity:auto;
         animation:none; transition-duration:270ms; transition-timing-function:var(--cc-sheet-ease);
       }
       @starting-style {
-        html body .cc-home .cc-filters.is-mobile-open { opacity:0; translate:var(--cc-from,-14px) -5px }
+        html body .cc-home .cc-filters.is-mobile-open { opacity:0; translate:var(--cc-from) -5px; scale:.985 }
       }
     }
   }
-  html body :is(.cc-compare-panel,.product-modal,.admin-deletion-dialog,.account-choice-followup,.ccu-hint) {
+  html body .cc-compare-panel { transform-origin:bottom center; animation:cc15-lift 270ms var(--cc-sheet-ease) backwards }
+  html body :is(.product-modal,.admin-deletion-dialog,.account-choice-followup,.ccu-hint) {
     animation:cc15-sheet 270ms var(--cc-sheet-ease) backwards;
   }
-  html body :is(.cc-compare-panel,.product-modal,.admin-deletion-dialog,.account-choice-followup,.ccu-hint):dir(rtl) { --cc-from:14px }
+  html body :is(.product-modal,.admin-deletion-dialog,.account-choice-followup,.ccu-hint):dir(rtl) { --cc-from:14px }
   html body :is(.modal-backdrop,.cc-compare-bar) { animation:cc15-shade 180ms ease-out }
   html body :is(.ccu-groups,.cc-visit-faq,.admin-review-details,.customer-account-details,.merchant-products-page) details[open]>:not(summary),
   html body details:is(.admin-review-details,.customer-account-details)[open]>:not(summary) {
@@ -524,27 +527,34 @@ html body .cc-home .cc-mobile-more[hidden] { display:none }
     html body :is(.ccu-groups,.cc-visit-faq) details[open]::details-content { block-size:auto }
   }
 
-  /* Keep the source card and all controls available throughout the entrance. */
+  /* A short entrance on mount only. Scrolling never rewinds product cards. */
   @keyframes cc-card-enter { from { opacity:.88; translate:0 6px } }
-  :is(.cc-grid:not(.cc-loading-cards)>.cc-card,.cc-products-grid>.cc-product-card,.simple-product-grid>.simple-product) {
+  :is(.cc-grid:not(.cc-loading-cards)>.cc-card,.cc-products-grid>.cc-product-card,.simple-product-grid>.simple-product):nth-child(-n+6) {
     animation:cc-card-enter 210ms var(--cc-sheet-ease) backwards;
+    &:nth-child(2) { animation-delay:20ms }
+    &:nth-child(3) { animation-delay:40ms }
+    &:nth-child(4) { animation-delay:60ms }
+    &:nth-child(5) { animation-delay:80ms }
+    &:nth-child(6) { animation-delay:100ms }
   }
-  @supports (animation-timeline:view()) and (animation-range:entry 0% entry 24%) {
-    :is(.cc-grid:not(.cc-loading-cards)>.cc-card,.cc-products-grid>.cc-product-card,.simple-product-grid>.simple-product) {
-      animation-duration:auto; animation-timeline:view(); animation-range:entry 0% entry 24%;
-    }
+  @media (hover:hover) and (pointer:fine) {
+    html body .cc-home .cc-grid .cc-card:hover { box-shadow:0 8px 20px rgb(37 36 34 / 9%) }
   }
-  html body :is(.cc-home button,.cc-home .cc-btn,.cc-whatsapp,.ccu-menu button,.ccu-trigger,.persistent-dock>button,.primary-btn,.outline-btn) {
-    transition:scale 150ms ease-out,transform 150ms ease-out;
+  html body :is(.cc-home button,.cc-home .cc-btn,.cc-whatsapp,.ccu-menu button,.ccu-trigger,.persistent-dock>button,.primary-btn,.outline-btn,.account-portal-card button) {
+    transition:scale 150ms var(--cc-sheet-ease),transform 150ms ease-out;
   }
-  html body :is(.cc-home button,.cc-home .cc-btn,.cc-whatsapp,.ccu-menu button,.ccu-trigger,.persistent-dock>button,.primary-btn,.outline-btn):active:not(:disabled,[aria-disabled="true"]) {
-    scale:.97; transition-duration:70ms;
+  html body :is(.cc-home button,.cc-home .cc-btn,.cc-whatsapp,.ccu-menu button,.ccu-trigger,.persistent-dock>button,.primary-btn,.outline-btn,.account-portal-card button):active:not(:disabled,[aria-disabled="true"]) {
+    scale:.98 .96; transition-duration:80ms;
   }
-  :is(.onboarding-message.success,.admin-state.is-success,.cc-saved-controls .cc-saved-link,.cc-compare-btn.is-active svg) {
+  :is(.onboarding-message.success,.admin-state.is-success,.cc-saved-controls .cc-saved-link) {
     animation:cc15-lift 190ms var(--cc-sheet-ease);
   }
-  :is(.onboarding-message.error,.admin-state.is-error,.cc-data-message.is-error,.cc-saved-controls [role="alert"],.cc-search-feedback:not(:empty),.cc-mobile-location-feedback,.cc-filters [role="status"]) {
+  :is(.onboarding-message.error,.admin-state.is-error,.cc-data-message.is-error,.cc-save-error,.cc-saved-controls [role="alert"],.cc-search-feedback:not(:empty),.cc-mobile-location-feedback,.cc-filters [role="status"]) {
     animation:cc15-row 180ms var(--cc-sheet-ease);
+  }
+  @keyframes cc-field-retry { 25% { translate:2px } 65% { translate:-2px } }
+  :is(.onboarding-form,.cc-filters,.cc-category-filters) :is(input,select,textarea):user-invalid:not([autocomplete="one-time-code"]) {
+    animation:cc-field-retry 180ms ease-out;
   }
   @keyframes cc-search-busy { from { scale:0 1 } to { scale:1 1 } }
   .cc-home .cc-submit-search[aria-busy="true"] { position:relative }

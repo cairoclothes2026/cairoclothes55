@@ -34,8 +34,9 @@ export function CatalogImage({
   // Publish an indexable photo on detail pages without routing entire grids through the Worker.
   const published = productId && productImagePath(productId, original);
   const [failedSource, setFailedSource] = useState<string>();
-  const source = failedSource === original ? IMAGE_FALLBACK
-    : published && published !== failedSource ? published : original;
+  // A failed publication check must not trigger an unchecked Storage request.
+  const candidate = published || original;
+  const source = failedSource === candidate ? IMAGE_FALLBACK : candidate;
   const responsive = source.startsWith('https://images.unsplash.com/');
 
   // Native lazy loading can start many rows in advance. Each grid request

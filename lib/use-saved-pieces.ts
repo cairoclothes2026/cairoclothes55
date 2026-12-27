@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { applySaved, createSaveQueue, type SavedChange } from './saved-pieces-state';
 import { createSupabaseBrowserClient } from '@/lib/supabase';
 
@@ -17,9 +17,10 @@ type SavedProduct = {
 
 type SavedPiece = { product_id: string; product: SavedProduct | null };
 type Owner = { profileId: string | null; attempt: number; idsOnly: boolean };
-type Snapshot = { owner: Owner; pieces: SavedPiece[]; failed: boolean };
+type Snapshot = { owner: Owner; pieces: SavedPiece[]; failed: boolean; failedIds?: ReadonlySet<string> };
 type Change = SavedChange & { owner: Owner };
 const EMPTY: SavedPiece[] = [];
+const NO_ERRORS: ReadonlySet<string> = new Set();
 
 function apply(rows: SavedPiece[], change: SavedChange) {
   return applySaved(rows, change, { product_id: change.productId, product: null });
@@ -29,11 +30,15 @@ export function useSavedPieces(profileId: string | null, idsOnly = false) {
   const [attempt, setAttempt] = useState(0);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [pending, setPending] = useState<Change[]>([]);
-  const [failedWrite, setFailedWrite] = useState<Owner | null>(null);
   const [writes] = useState(createSaveQueue);
   // Include the request's identity so A → B → A cannot revive an older A snapshot.
   const owner = useMemo(() => ({ profileId, attempt, idsOnly }), [profileId, attempt, idsOnly]);
   const current = snapshot?.owner === owner ? snapshot : undefined;
+  const activeOwner = useRef<Owner | null>(null);
+  useLayoutEffect(() => {
+    activeOwner.current = owner;
+    return () => { activeOwner.current = null; };
+  }, [owner]);
 
   useEffect(() => {
     if (!profileId) return;
@@ -70,7 +75,7 @@ export function useSavedPieces(profileId: string | null, idsOnly = false) {
   }, [profileId, idsOnly, owner, writes]);
 
   async function setSaved(productId: string, save: boolean) {
-    if (!profileId || !current || current.failed) return;
+    if (!profileId || !current || current.failed || activeOwner.current !== owner) return false;
     const task = writes.start(profileId, productId, async () => {
       const favorites = createSupabaseBrowserClient().from('favorites');
       const result = save
@@ -81,15 +86,26 @@ export function useSavedPieces(profileId: string | null, idsOnly = false) {
         : await favorites.delete().eq('profile_id', profileId).eq('product_id', productId);
       if (result.error) throw result.error;
     });
-    if (!task) return;
+    if (!task) return false;
     const change = { owner, productId, save };
     setPending(items => [...items, change]);
-    setFailedWrite(null);
+    setSnapshot(value => {
+      if (value?.owner !== owner || !value.failedIds?.has(productId)) return value;
+      const failedIds = new Set(value.failedIds);
+      failedIds.delete(productId);
+      return { ...value, failedIds };
+    });
     try {
       await task;
+      // A response for a previous account must never animate the current grid.
+      if (activeOwner.current !== owner) return false;
       setSnapshot(value => value?.owner === owner ? { ...value, pieces: apply(value.pieces, change) } : value);
+      return true;
     } catch {
-      setFailedWrite(owner);
+      setSnapshot(value => value?.owner === owner
+        ? { ...value, failedIds: new Set(value.failedIds).add(productId) }
+        : value);
+      return false;
     } finally {
       setPending(items => items.filter(item => item !== change));
     }
@@ -98,12 +114,14 @@ export function useSavedPieces(profileId: string | null, idsOnly = false) {
   // A rejected change drops out of the overlay without rolling back other saves.
   const active = pending.filter(change => change.owner === owner);
   const pieces = active.reduce(apply, current?.pieces ?? EMPTY);
+  const failedIds = current?.failedIds ?? NO_ERRORS;
 
   return {
     pieces,
     loading: Boolean(profileId && !current),
     loadError: current?.failed ?? false,
-    writeError: failedWrite === owner,
+    writeError: failedIds.size > 0,
+    failedIds,
     pendingIds: new Set(active.map(change => change.productId)),
     retry: () => setAttempt(value => value + 1),
     setSaved,

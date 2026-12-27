@@ -1,11 +1,32 @@
 const reducedMotion = '(prefers-reduced-motion: reduce)';
+const pulses = new WeakMap<HTMLButtonElement, () => void>();
+
+export function stopHeart(button: HTMLButtonElement) {
+  pulses.get(button)?.();
+}
 
 export function pulseHeart(button: HTMLButtonElement) {
-  if (window.matchMedia(reducedMotion).matches) return;
+  stopHeart(button);
+  const reduce = window.matchMedia(reducedMotion);
+  if (reduce.matches || !button.isConnected) return;
   const heart = button.querySelector('svg');
-  heart?.animate?.([
-    { transform: 'scale(1)' }, { transform: 'scale(1.16)', offset: .4 }, { transform: 'scale(1)' },
+  if (!heart?.animate) return;
+  const pulse = heart.animate([
+    { transform: 'scale(1)' },
+    { transform: 'scale(1.04,.93)', offset: .18 },
+    { transform: 'scale(1.13,1.17)', offset: .48 },
+    { transform: 'scale(.99,.98)', offset: .82 },
+    { transform: 'scale(1)' },
   ], { duration: 240, easing: 'ease-out' });
+  const clear = () => {
+    if (pulses.get(button) !== clear) return;
+    pulses.delete(button);
+    reduce.removeEventListener('change', clear);
+    pulse.cancel();
+  };
+  pulses.set(button, clear);
+  reduce.addEventListener('change', clear);
+  pulse.onfinish = pulse.oncancel = clear;
 }
 
 // Run after the selection commits so the first addition has a real target.
@@ -25,7 +46,8 @@ export function flyToComparison(button: HTMLButtonElement) {
   const size = Math.min(image.naturalWidth, image.naturalHeight);
   ctx.drawImage(image, (image.naturalWidth - size) / 2, (image.naturalHeight - size) / 2, size, size, 0, 0, 96, 96);
   const photo = image.getBoundingClientRect();
-  const start = photo.top + photo.height / 2 > 0 ? photo : button.getBoundingClientRect();
+  const center = photo.top + photo.height / 2;
+  const start = center > 0 && center < window.innerHeight ? photo : button.getBoundingClientRect();
   const end = count.getBoundingClientRect();
   const x = start.left + start.width / 2;
   const y = start.top + start.height / 2;
@@ -36,11 +58,19 @@ export function flyToComparison(button: HTMLButtonElement) {
   thumb.style.left = x - 24 + 'px';
   thumb.style.top = y - 24 + 'px';
   document.body.append(thumb);
-  const flight = thumb.animate([
-    { transform: 'translate(0,0) scale(.88)', opacity: .95 },
-    { transform: `translate(${dx * .48}px,${dy * .42 - 16}px) scale(.8)`, opacity: .9 },
-    { transform: `translate(${dx}px,${dy}px) scale(.28)`, opacity: 0 },
-  ], { duration: 380, easing: 'cubic-bezier(.25,.45,.35,1)' });
+  // Sample a shallow arc toward the middle of the viewport. The compositor
+  // runs the whole flight without frame callbacks or further layout reads.
+  const bend = Math.min(32, Math.hypot(dx, dy) * .14);
+  const side = x < window.innerWidth / 2 ? 1 : -1;
+  const path = Array.from({ length: 9 }, (_, index) => {
+    const t = index / 8;
+    const lift = 4 * t * (1 - t) * bend;
+    return {
+      transform: `translate(${dx * t + side * lift * .6}px,${dy * t - lift}px) scale(${.88 - .6 * t * t})`,
+      opacity: Math.min(.95, (1 - t) * 3),
+    };
+  });
+  const flight = thumb.animate(path, { duration: 380, easing: 'cubic-bezier(.25,.45,.35,1)' });
   const clear = () => {
     reduce.removeEventListener('change', clear);
     flight.cancel();
@@ -48,5 +78,6 @@ export function flyToComparison(button: HTMLButtonElement) {
   };
   reduce.addEventListener('change', clear);
   flight.onfinish = clear;
+  flight.oncancel = clear;
   return clear;
 }

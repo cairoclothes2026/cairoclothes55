@@ -97,7 +97,14 @@ export function initNav() {
       motion = null;
       const duration = (out ? 220 : 300) * Math.min(1, Math.abs(end - start));
       if (reduce.matches || !dialog.animate || !dialog.open || duration < 1) { done?.(); return }
-      const active = dialog.animate([start, end].map(x => ({ transform: `translateX(${x * 100}%)` })), {
+      if (!out) {
+        const origin = trigger.getBoundingClientRect();
+        dialog.style.transformOrigin = `${origin.left + origin.width / 2}px ${origin.top + origin.height / 2}px`;
+      }
+      // Only scale vertically so the measured left edge remains exact on reversal.
+      const active = dialog.animate([start, end].map(x => ({
+        transform: `translateX(${x * 100}%) scaleY(${1 - .018 * Math.abs(x)})`
+      })), {
         duration, easing: out ? "cubic-bezier(.4,0,.8,.5)" : "cubic-bezier(.22,.74,.22,1)", fill: "both"
       });
       motion = active;

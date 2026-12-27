@@ -7,6 +7,37 @@ import { logCatalogFailure, readAreaCatalog, readCatalog, readProduct, readStore
 
 const demoCatalog: CatalogData = { areas: demoAreas, stores: demoStores, products: demoProducts, source: 'demo' };
 
+// Only fixed PostgREST endpoints are tracked in this isolate. A failed revision
+// probe bypasses caching without blocking the live data endpoint or any writes.
+const publicEndpoints = new Set(['catalog_cache_revision', 'cc_scope_revision', 'cc_discovery_page',
+  'catalog_page', 'products', 'stores', 'areas', 'coupons']);
+const outages = new Map<string, { failures: number; retryAt: number }>();
+
+async function catalogFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const endpoint = new URL(input instanceof Request ? input.url : input).pathname.split('/').pop() ?? '';
+  const options = { ...init, cache: 'no-store', redirect: 'manual', credentials: 'omit' } as const;
+  if (!publicEndpoints.has(endpoint)) return fetch(input, options);
+  const state = outages.get(endpoint) ?? { failures: 0, retryAt: 0 };
+  const now = Date.now();
+  if (state.retryAt > now) return new Response(null, { status: 503 });
+  // Allow a single recovery probe during the next two-second interval.
+  if (state.retryAt) state.retryAt = now + 2_000;
+  const probe = state.retryAt;
+  outages.set(endpoint, state);
+  let failed = true;
+  try {
+    const response = await fetch(input, options);
+    failed = [502, 503, 504, 520, 521, 522, 523, 524].includes(response.status);
+    return response;
+  } finally {
+    // A late response from before the pause cannot extend it or cancel a probe.
+    if (state.retryAt === probe) {
+      if (!failed) { state.failures = 0; state.retryAt = 0; }
+      else if (++state.failures >= 3) state.retryAt = Date.now() + 2_000;
+    }
+  }
+}
+
 /** Read the public RLS-protected catalog on the server so crawlers receive real page content in the first HTML response. */
 export async function publicRead(
   scope: string,
@@ -24,11 +55,11 @@ export async function publicRead(
     let healthy = true;
     const supabase = createClient(url, key, {
       auth: { autoRefreshToken: false, persistSession: false },
-      db: { timeout: 12_000 },
+      db: { timeout: 12_000, retry: false },
       global: {
         fetch: async (input, init) => {
           try {
-            const response = await fetch(input, { ...(init ?? {}), cache: 'no-store' });
+            const response = await catalogFetch(input, init);
             if (!response.ok) healthy = false;
             return response;
           } catch (error) { healthy = false; throw error; }

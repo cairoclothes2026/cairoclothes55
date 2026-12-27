@@ -16,7 +16,7 @@ const demoCatalog: CatalogData = { areas: demoAreas, stores: demoStores, product
 export function publicReader() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     accessToken: async () => null,
-    db: { timeout: 12_000 },
+    db: { timeout: 12_000, retry: false },
   });
 }
 

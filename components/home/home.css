@@ -422,6 +422,15 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-heart { position: absolute; inset-inline-end: 8px; top: 8px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--paper); color: var(--cc-navy); box-shadow: 0 2px 8px rgba(37, 36, 34, .18); }
 .cc-heart:hover { background: var(--stone); }
 .cc-heart.is-saved { background: var(--orange); color: var(--green); }
+.cc-heart[aria-busy="true"] { cursor: progress; }
+.cc-heart[aria-busy="true"]::after {
+  content: ""; position: absolute; inset: 5px; border: 2px dotted currentColor;
+  border-radius: 50%; pointer-events: none;
+}
+.cc-save-error {
+  margin: 0; color: var(--cc-burgundy); font-size: 13px; line-height: 1.5;
+  overflow-wrap: anywhere; text-wrap: balance;
+}
 .cc-card-body { display: flex; flex-direction: column; gap: 8px; flex: 1; padding: 14px 14px 16px; }
 .cc-card-cat { font-size: 13px; font-weight: 700; color: var(--cc-burgundy); }
 .cc-card-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
@@ -697,6 +706,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-check { min-height: 36px; }
   .cc-compare { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   .cc-compare-bar ul { flex: 1 1 100%; order: 3; }
+  .cc-compare-bar li button { flex: none; width: 44px; height: 44px; }
   .cc-compare-go { flex: 1; }
 }
 @media (max-width: 380px) {
@@ -1010,8 +1020,8 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
     display: grid;
     flex: none;
     place-items: center;
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
     border: 1px solid var(--gold);
     border-radius: 11px;
     background: var(--cc-navy);
@@ -1290,6 +1300,9 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   }
   .cc-home .cc-grid .cc-heart:hover::before { background: var(--stone); }
   .cc-home .cc-grid .cc-heart.is-saved::before { background: var(--orange); }
+  .cc-home .cc-grid .cc-heart[aria-busy="true"]::after {
+    inset: auto; top: 5px; inset-inline-end: 5px; width: 26px; height: 26px;
+  }
   @layer ccInteractive {
     html:root body .cc-home .cc-grid .cc-heart:is(:hover, :active, :focus-visible) { background-color: transparent !important; }
   }
@@ -1299,8 +1312,12 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home .cc-card-title h3 { font-size: 13px; }
   .cc-home .cc-price-tag { font-size: 14px; }
   .cc-home .cc-card-sizes { font-size: 12px; }
-  .cc-home .cc-card-actions { grid-template-columns: 1fr; gap: 5px; }
-  .cc-home .cc-compare-btn,
+  /* Share the former 10px spacer between the two tap targets. */
+  .cc-home .cc-card-actions { grid-template-columns: minmax(0, 1fr); gap: 5px; padding-top: 0; }
+  .cc-home .cc-compare-btn {
+    min-width: 0; min-height: 44px; padding-inline: 2px; gap: 3px;
+    font-size: 12px; white-space: normal; overflow-wrap: anywhere;
+  }
   .cc-home .cc-store-link { min-height: 40px; font-size: 12px; }
   .cc-home > .cc-stores { display: none; }
 }
@@ -1520,7 +1537,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home .cc-store-area, .cc-home .cc-card .cc-store-link, .cc-status-full,
   .cc-contact-row .whatsapp-full-label, .cc-compare-scroll .whatsapp-full-label { display: none; }
   .cc-status-short, .cc-contact-row .whatsapp-short-label, .cc-compare-scroll .whatsapp-short-label { display: inline; }
-  .cc-home .cc-grid .cc-contact-row .cc-whatsapp { min-height: 38px; padding: 3px; gap: 2px; font-size: 12px; font-weight: 700; max-width: 100%; white-space: normal; }
+  .cc-home .cc-grid .cc-contact-row .cc-whatsapp { min-height: 44px; min-width: 0; padding: 3px; gap: 2px; font-size: 12px; font-weight: 700; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .cc-contact-row .cc-whatsapp svg { order: 1; width: 12px; height: 12px; }
   .cc-home .cc-contact-row { flex-wrap: wrap; justify-content: center; gap: 3px; }
   .cc-home .cc-grid .cc-contact-row .cc-avail { gap: 2px; font-size: 12px; }

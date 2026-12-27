@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { after } from 'next/server';
 import { filterDemoProducts } from '@/lib/demo-filter';
 import { matchesImageContent } from '@/lib/image-content';
 import { productImageMaxBytes } from '@/lib/product-image';
@@ -20,7 +21,7 @@ async function publishedPhoto(id: string) {
   if (!url || !key) return fail(503);
   const db = createClient(url, key, {
     auth: { autoRefreshToken: false, persistSession: false },
-    db: { timeout: 8_000 },
+    db: { timeout: 8_000, retry: false },
     global: { fetch: (input, init) => fetch(input, { ...init, redirect: 'manual', cache: 'no-store' }) },
   });
   const { data, error } = await db.from('products')
@@ -139,7 +140,11 @@ async function serve(ctx: Context, method: 'GET' | 'HEAD') {
     const photo = await readPhoto(res, mime);
     if (!photo) return fail(502);
     const tag = entry ? `W/"cc-grid-${crypto.randomUUID()}"` : null;
-    if (entry && tag) await cachePhoto(entry, photo, tag);
+    if (entry && tag) {
+      // A slow edge write must not delay the already validated response.
+      const write = cachePhoto(entry, photo, tag);
+      try { after(() => write); } catch { await write; }
+    }
     return respond(mime, state, photo, tag);
   } catch {
     return fail(502);

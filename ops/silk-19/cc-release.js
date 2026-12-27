@@ -1,5 +1,6 @@
 import app from "./index.js";
-import {validId,record,recordPhotoFailure} from "./metrics.js";
+import {validId,record} from "./metrics.js";
+import * as handoff from "./photo-handoff.js";
 import artwork from "./silk-assets.js";
 
 function staticArt(text,path,head){
@@ -16,28 +17,25 @@ function staticArt(text,path,head){
 }
 async function schedulePhoto(response,env){
   const start=Date.now();
-  let id;
   try{
     const {product}=await response.json();
     if(!validId(product?.id)||!Array.isArray(product.images)||!product.images.length)return;
     // Preserve older save payloads where availability was not serialized.
     // The next successful edit turning availability back on re-enqueues the image.
     if(product.available===false){record(env,"producer","unavailable",start);return}
-    id=product.id;
-    await env.PHOTO_JOBS.send({id});
-    record(env,"producer","enqueued",start)
+    await handoff.enqueuePhoto(env,product.id);
   }catch{
-    record(env,"producer","send_failed",start);
-    if(id)await recordPhotoFailure(env,id);
+    record(env,"producer","task_failed",start);
+    console.error({event:"photo_task_failed"});
   }
 }
 
 const alertPath="/api/admin/photo-alerts", alertSignal="x-cc-photo-alerts";
-async function photoAlerts(response,env,allowed){
+async function photoAlerts(response,env,allowed,retry){
   const headers=new Headers(response.headers);
   headers.delete(alertSignal);
   headers.set("Cache-Control","private, no-store");
-  if(!allowed)return new Response(response.body,{status:response.status,headers});
+  if(!allowed&&!retry)return new Response(response.body,{status:response.status,headers});
 
   // The body changes, so validators and encoding of the empty placeholder
   // cannot be reused. Keep session refresh cookies from the authenticated route.
@@ -46,10 +44,19 @@ async function photoAlerts(response,env,allowed){
   headers.set("Content-Type","application/json; charset=utf-8");
   const start=Date.now();
   try{
+    if(retry)return await handoff.retryPhotos(env,headers);
     const {keys}=await env.PHOTO_ALERTS.list({limit:100});
     const alerts=[];
-    let lastApplication;
+    let lastApplication,incident;
     for(const key of keys.slice(0,100)){
+      if(/^!incident:(page|grid|product-write)$/.test(key.name)){
+        const at=key.metadata?.at;
+        if(Number.isSafeInteger(at) && at>Date.now()-3600000 && at<=Date.now()+60000 && (!incident||at>incident.at))
+          incident={at,kind:key.name.slice(10)};
+        continue;
+      }
+      const pending=handoff.pendingPhoto(key.name);
+      if(pending){alerts.push(pending);continue}
       if(key.name.startsWith("z:application:")){
         const at=key.metadata?.at;
         if(validId(key.name.slice(14)) && Number.isSafeInteger(at) && at>Date.now()-86400000 &&
@@ -62,14 +69,14 @@ async function photoAlerts(response,env,allowed){
       alerts.push({productId:key.name,failedAt});
     }
     alerts.sort((a,b)=>Date.parse(b.failedAt)-Date.parse(a.failedAt));
-    return Response.json({alerts,lastApplication},{headers});
+    return Response.json({alerts,lastApplication,incident},{headers});
   }catch{
     record(env,"photo-alerts","read_failed",start);
     return Response.json({error:"service_unavailable"},{status:503,headers});
   }
 }
 
-function gridResponse(request,photo,env,start){
+function gridResponse(request,photo,env,start,ctx){
   const tag=photo.headers.get("etag");
   const size=Number(photo.headers.get("content-length"));
   const bytes=request.method==="GET"&&Number.isSafeInteger(size)&&size>0&&size<=5242880?size:0;
@@ -95,7 +102,7 @@ function gridResponse(request,photo,env,start){
     record(env,"grid",state,start,200,bytes);
     return new Response(photo.body,{status:200,headers})
   }
-  record(env,"grid",state,start,photo.status,photo.status===200?bytes:0);
+  record(env,"grid",state,start,photo.status,photo.status===200?bytes:0,ctx);
   return photo
 }
 // No identifiers, URLs, arbitrary labels or bodies enter the metrics dataset.
@@ -121,8 +128,16 @@ async function scheduleApplication(response,env){
   try{
     const {application}=await response.json();
     if(application?.status!=="pending" || !validId(application.id))return;
-    await env.PHOTO_JOBS.send({kind:"store-application",id:application.id,at:start});
-    record(env,"notification","queued",start);
+    try{
+      await env.PHOTO_JOBS.send({kind:"store-application",id:application.id,at:start});
+      record(env,"notification","queued",start);
+    }catch{
+      // The same key and expiry as the consumer make uncertain delivery harmless.
+      await env.PHOTO_ALERTS.put("z:application:"+application.id,"1",{
+        expiration:Math.floor(start/1000)+86400,metadata:{at:start}
+      });
+      record(env,"notification","fallback",start);
+    }
   }catch{record(env,"notification","failed",start)}
 }
 
@@ -148,8 +163,8 @@ export default {
       const target=new URL("/media/products/"+grid[1],request.url);
       try{
         const photo=await app.fetch(new Request(target,{method:request.method,redirect:"manual",signal:request.signal}),env,ctx);
-        return gridResponse(request,photo,env,start)
-      }catch(error){record(env,"grid","error",start,500);throw error}
+        return gridResponse(request,photo,env,start,ctx)
+      }catch(error){record(env,"grid","error",start,500,0,ctx);throw error}
     }
     const publicPage=read&&/^\/(?:ar|en)?\/?$|^\/(?:ar|en)\/(?:products|stores|clothes|areas|categories)(?:\/|$)/.test(path);
     if(path===alertPath&&request.headers.has(alertSignal)){
@@ -161,27 +176,35 @@ export default {
     try{response=await app.fetch(request,env,ctx)}
     catch(error){
       if(path===alertPath)return Response.json({error:"service_unavailable"},{status:503,headers:{"Cache-Control":"private, no-store"}});
-      if(publicPage)record(env,"page","error",start,500);
+      if(publicPage)record(env,"page","error",start,500,0,ctx);
       throw error;
     }
-    // Only the exact authenticated route response can authorize a KV read.
+    // Distinct route markers for a read and an explicit authenticated retry.
     if(path===alertPath||response.headers.has(alertSignal)){
-      return photoAlerts(response,env,path===alertPath&&request.method==="GET"&&
-        response.status===200&&response.headers.get(alertSignal)==="allowed");
+      const signal=response.headers.get(alertSignal);
+      return photoAlerts(response,env,
+        path===alertPath&&request.method==="GET"&&response.status===200&&signal==="allowed",
+        path===alertPath&&request.method==="POST"&&response.status===204&&signal==="retry"&&
+          request.headers.get("Origin")===new URL(request.url).origin);
     }
     if(path==="/api/merchant/products"&&["POST","PATCH","DELETE"].includes(request.method)){
       const action=request.method==="POST"?"create":request.method==="PATCH"?"update":"delete";
-      record(env,"product-write",action,start,response.status)
+      record(env,"product-write",action,start,response.status,0,ctx)
     }
     if(path==="/api/stores"&&request.method==="POST"&&response.status===201&&response.headers.get("Content-Type")?.includes("application/json")){
       try{ctx.waitUntil(scheduleApplication(response.clone(),env))}catch{record(env,"notification","failed",start)}
     }
     if(path==="/api/merchant/products" && ((request.method==="POST"&&response.status===201)||(request.method==="PATCH"&&response.status===200))
        &&response.headers.get("x-cc-photo-job")!=="skip"&&response.headers.get("Content-Type")?.includes("application/json")){
-      try{ctx.waitUntil(schedulePhoto(response.clone(),env))}catch{record(env,"producer","task_failed",start)}
+      // Await the bounded durable handoff and keep the same promise alive on disconnect.
+      try{
+        const task=schedulePhoto(response.clone(),env);
+        try{ctx?.waitUntil?.(task)}catch{}
+        await task;
+      }catch{record(env,"producer","task_failed",start)}
     }
     if(publicPage){
-      record(env,"page",response.status>=500?"error":response.status>=400?"client_error":response.status>=300?"redirect":"ok",start,response.status);
+      record(env,"page",response.status>=500?"error":response.status>=400?"client_error":response.status>=300?"redirect":"ok",start,response.status,0,ctx);
       if(response.headers.get("Content-Type")?.includes("text/html")){
         try{response.headers.append("Server-Timing","app;dur="+(Date.now()-start))}catch{}
       }

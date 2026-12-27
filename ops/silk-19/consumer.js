@@ -4,9 +4,9 @@ const finalAttempt = 1 + 3;
 
 async function checkRelease(env){
   // Only a private check-release message starts these anonymous, fixed-origin GETs.
-  const header="/cc-header-17.css?v=2",styles="/cc-interface-17.css?v=6",tools="/cc-interface-17.mjs?v=6";
+  const header="/cc-header-17.css?v=2",styles="/cc-interface-17.css?v=7",tools="/cc-interface-17.mjs?v=7";
   const hero="/cc-hero-17.mjs?v=3",scene="/cc-scene-17.mjs?v=3",strip="/cc-strip-17.css?v=4";
-  const nav="/cc-nav-17.mjs?v=6",price="/cc-price-19.mjs";
+  const nav="/cc-nav-17.mjs?v=7",price="/cc-price-19.mjs";
   const layout=[header,styles,tools,"cc-header-ink"];
   const home=[...layout,hero,strip,"cc-strip-window"];
   const checks=[

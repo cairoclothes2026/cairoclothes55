@@ -19,6 +19,7 @@ after(() => {
 });
 const hooks = registerHooks({
   resolve(name, context, next) {
+    if (name === 'next/server') return next('next/server.js', context);
     if (name === '@supabase/supabase-js') {
       const stub = 'export const createClient = () => globalThis.mediaFixture';
       return { url: 'data:text/javascript,' + encodeURIComponent(stub), shortCircuit: true };
