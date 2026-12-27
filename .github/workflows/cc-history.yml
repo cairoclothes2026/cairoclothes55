@@ -1,0 +1,44 @@
+name: Verify repository history
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check all reachable commits with redacted results
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse --is-shallow-repository)" = false
+          echo "Reachable commits: $(git rev-list --all --count)"
+          if ! curl --fail --silent --show-error --location --retry 2 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz \
+            -o "$RUNNER_TEMP/gitleaks.tar.gz"; then
+            # Same release asset via GitHub API when the browser download URL is unavailable.
+            curl --fail --silent --show-error --location --retry 2 --max-time 90 \
+              -H 'Accept: application/octet-stream' \
+              https://api.github.com/repos/gitleaks/gitleaks/releases/assets/274652672 \
+              -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          fi
+          cd "$RUNNER_TEMP"
+          echo 'a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb  gitleaks.tar.gz' | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          report=$(mktemp)
+          trap 'rm -f -- "$report"' EXIT
+          status=0
+          ./gitleaks git "$GITHUB_WORKSPACE" --log-opts="--all" --no-banner --redact=100 --exit-code=42 --report-format=json --report-path="$report" >/dev/null 2>&1 || status=$?
+          if [[ "$status" = 42 ]]; then
+            jq -c 'group_by(.RuleID)[]|{check:.[0].RuleID,count:length}' "$report"
+          fi
+          if [[ "$status" = 0 ]]; then echo "No matches in scanned history"; fi
+          exit "$status"

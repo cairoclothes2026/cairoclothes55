@@ -22,6 +22,118 @@ type AdminView = 'health' | 'search' | 'complaints' | 'stores' | 'shoppers' | 'c
 function translate(locale: Locale, arabic: string, english: string) {
   return locale === 'ar' ? arabic : english;
 }
+
+type PhotoAlert = { productId: string; failedAt: string; pending?: boolean };
+
+function isPhotoAlert(value: unknown): value is PhotoAlert {
+  if (!value || typeof value !== 'object') return false;
+  const { productId, failedAt } = value as Partial<PhotoAlert>;
+  return typeof productId === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(productId)
+    && typeof failedAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(failedAt) && Number.isFinite(Date.parse(failedAt));
+}
+
+function RetryPhotos({ locale }: { locale: Locale }) {
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const tx = (ar: string, en: string) => translate(locale, ar, en);
+
+  async function retry() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const response = await fetch('/api/admin/photo-alerts', {
+        method: 'POST', mode: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
+      });
+      if (response.status === 429) {
+        setNotice({ kind: 'info', text: tx('انتظر دقيقة قبل إعادة المحاولة.', 'Wait a minute before retrying.') });
+        return;
+      }
+      if (!response.ok) throw Error();
+      const { queued, incomplete } = await response.json();
+      if (!Number.isSafeInteger(queued) || queued < 0 || queued > 5 || typeof incomplete !== 'boolean') throw Error();
+      const count = queued.toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB');
+      setNotice({
+        kind: incomplete ? 'error' : 'success',
+        text: tx(`عدد المهام المُرسلة إلى الطابور هو ${count}. `, `Jobs sent to the queue: ${count}. `)
+          + (incomplete ? tx('لم تكتمل المحاولة. راجع سجل التشغيل.', 'Retry incomplete. Check the operations log.')
+            : tx('حدّث الصفحة بعد دقيقة لمراجعة المهام المتبقية.', 'Refresh after a minute to review outstanding jobs.')),
+      });
+    } catch {
+      setNotice({ kind: 'error', text: tx('تعذّر تأكيد الإرسال. راجع التنبيهات بعد دقيقة.', 'Could not confirm delivery. Check the alerts again in a minute.') });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <>
+    <button type="button" className="outline-btn" disabled={busy || notice?.kind === 'success'} onClick={retry}>
+      {busy ? tx('جارٍ الإرسال…', 'Sending…') : tx('إعادة إرسال المهام المعلّقة (حتى ٥)', 'Retry pending jobs (up to 5)')}
+    </button>
+    {notice && <p role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>}
+  </>;
+}
+
+function AdminPhotoAlerts({ locale }: { locale: Locale }) {
+  const [lastApplication, setLastApplication] = useState<number>();
+  const [incident, setIncident] = useState<{ kind: string; at: number } | null>(null);
+  const [alerts, setAlerts] = useState<PhotoAlert[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch('/api/admin/photo-alerts', {
+          mode: 'same-origin', cache: 'no-store', signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!controller.signal.aborted && Array.isArray(data?.alerts)) {
+          setAlerts(data.alerts.filter(isPhotoAlert));
+          const issue = data.incident;
+          if (issue && ['page','catalog','grid','product-write'].includes(issue.kind) && Number.isSafeInteger(issue.at)
+            && issue.at > Date.now() - 3600000 && issue.at <= Date.now() + 60000) setIncident(issue);
+          if (Number.isSafeInteger(data.lastApplication) && data.lastApplication > Date.now() - 86400000
+            && data.lastApplication < Date.now() + 60000) setLastApplication(data.lastApplication);
+        }
+      } catch {
+        // Unavailable or cancelled diagnostics must not block the admin dashboard.
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, []);
+
+  if (!alerts.length && !lastApplication && !incident) return null;
+  const tx = (ar: string, en: string) => translate(locale, ar, en);
+  const date = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo',
+  });
+  return <>
+    {incident && <p className="admin-state is-error" role="alert">
+      {tx('تكرّر العطل خمس مرات خلال دقيقة عند', 'Five failures in one minute while')} {' '}
+      {incident.kind === 'grid' ? tx('عرض صور المنتجات', 'loading product images')
+        : incident.kind === 'catalog' ? tx('تحميل نتائج البحث والمقارنة', 'loading search results and comparisons')
+        : incident.kind === 'page' ? tx('عرض الصفحات', 'loading pages') : tx('حفظ تغييرات المنتجات', 'saving product changes')}
+      {' · '}<time dateTime={new Date(incident.at).toISOString()}>{date.format(incident.at)}</time>
+    </p>}
+    {lastApplication && <p role="status" className="admin-state">
+      {tx('آخر طلب انضمام لمحل خلال ٢٤ ساعة', 'Latest store application in the last 24 hours')} · <time dateTime={new Date(lastApplication).toISOString()}>{date.format(lastApplication)}</time>
+    </p>}
+    {alerts.length > 0 && <section className="admin-state is-error" aria-label={tx('تنبيهات صور المنتجات', 'Product photo alerts')}>
+    <details>
+      <summary><strong>{tx('تعذّرت معالجة صور منتجات', 'Product photo processing failed')} ({alerts.length})</strong></summary>
+      <p>{tx('معرّف المنتج ووقت الفشل بتوقيت القاهرة', 'Product ID and failure time in Cairo')}</p>
+      <ul>
+        {alerts.map(({ productId, failedAt, pending }, index) => <li key={productId + failedAt + index}>
+          <bdi dir="ltr">{productId}</bdi> · <time dateTime={failedAt}>{date.format(new Date(failedAt))}</time>
+          {pending === true && <strong> · {tx('معلّقة قبل الإرسال', 'Pending queue delivery')}</strong>}
+        </li>)}
+      </ul>
+      {alerts.some(item => item.pending === true) && <RetryPhotos locale={locale} />}
+    </details>
+  </section>}
+  </>;
+}
+
 export function AdminReview({ locale }: { locale: Locale }) {
   const ar = locale === 'ar';
   const configured = isSupabaseConfigured();
@@ -235,6 +347,7 @@ export function AdminReview({ locale }: { locale: Locale }) {
           {access === 'admin' && (
             <>
               <AdminAuthenticator key={userId} locale={locale} />
+              <AdminPhotoAlerts key={'photos-' + userId} locale={locale} />
               {notice && !accountSettingsOpen && <p className={`admin-state ${notice.kind === 'error' ? 'is-error' : notice.kind === 'success' ? 'is-success' : ''}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>}
               {view === 'stores' && <StoreAdminPanel locale={locale} userId={userId} />}
               {view === 'shoppers' && <ShopperAdminPanel locale={locale} />}

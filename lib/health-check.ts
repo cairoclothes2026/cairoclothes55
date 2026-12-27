@@ -22,7 +22,8 @@ export async function runChecks(tasks: Check[], signal: AbortSignal, clock = () 
 
 export function checkDocument(id: Exclude<CheckId, 'catalog'>, content: string): 'ok' {
   const valid = id === 'sitemap'
-    ? /<urlset\b/.test(content) && /<loc>https:\/\/cairoclothes\.com\/<\/loc>/.test(content)
+    ? /<sitemapindex\b/.test(content) && content.includes('</sitemapindex>')
+      && content.includes('<loc>https://cairoclothes.com/sitemap/pages.xml</loc>')
     : /<html\b/i.test(content) && !/Internal Server Error|Application error:|تعذّر تحميل المنتجات/.test(content)
       && (id === 'home' ? content.includes('id="discover"') : content.includes('المحلات'));
   if (!valid) throw new Error('invalid_document');

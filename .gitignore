@@ -7,3 +7,9 @@ out
 /dist/
 .vinext/
 .cloudflare/
+/ops/silk-19/silk-assets.js
+.dev.vars*
+!.dev.vars.example
+.wrangler/
+.claude/settings.local.json
+.codex/config.toml

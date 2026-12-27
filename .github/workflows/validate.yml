@@ -1,5 +1,21 @@
 name: Validate website
-on: [pull_request, push]
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: 'Verified, staged web Worker version ID'
+        required: true
+        type: string
+      etag:
+        description: 'Script etag of the verified candidate'
+        required: true
+        type: string
+      base:
+        description: 'Active web Worker version ID used to prepare the candidate'
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -22,13 +38,20 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build:vinext
+      - name: Check production configuration before manual promotion
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: npm run predeploy:vinext
+        env:
+          NEXT_PUBLIC_SITE_URL: https://cairoclothes.com
+          NEXT_PUBLIC_SUPABASE_URL: https://njngevsrmxecrpwfhzdx.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
 
   deploy:
-    name: Deploy Cairo Clothes
+    name: Promote verified Cairo Clothes version
     needs: validate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     concurrency:
       group: cairo-clothes-production
       cancel-in-progress: false
@@ -37,70 +60,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Check current production branch
-        id: head
-        shell: bash
-        run: |
-          remote_ref=$(git ls-remote --exit-code origin refs/heads/main)
-          if [[ "${remote_ref%%[[:space:]]*}" == "$GITHUB_SHA" ]]; then
-            echo "current=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "A newer commit is on main. Skipping this deployment."
-          fi
-      - name: Build production Worker and assets
-        if: steps.head.outputs.current == 'true'
-        run: |
-          npm run predeploy:vinext
-          npm run build:vinext
-        env:
-          NEXT_PUBLIC_SITE_URL: https://cairoclothes.com
-          NEXT_PUBLIC_SUPABASE_URL: https://njngevsrmxecrpwfhzdx.supabase.co
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-      - name: Upload and deploy this Worker version
-        if: steps.head.outputs.current == 'true'
-        shell: bash
+      - name: Activate the verified version without rebuilding or uploading
         env:
           CLOUDFLARE_ACCOUNT_ID: 6e781d0425cd5be440d74d2bd08ae238
           CLOUDFLARE_API_TOKEN: ${{ secrets.CAIRO_CLOTHES_DEPLOY_TOKEN }}
-        run: |
-          tag="gh-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          worker="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/cairo-clothes-web"
-          read_worker() {
-            curl --fail --silent --show-error --retry 2 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$worker/$1"
-          }
-          live_version() {
-            read_worker deployments | jq -er '.result.deployments[0].versions | select(length == 1 and .[0].percentage == 100) | .[0].version_id'
-          }
-          live=$(live_version)
-          recovery=6596de83-e054-458f-9a67-60b860f5f43f
-          if [[ "$live" == "$recovery" ]]; then
-            # Only the synchronized API release needs this bridge back to CLI deployments.
-            config="$RUNNER_TEMP/wrangler.json"
-            node scripts/prebuilt-recovery.mjs > "$config"
-            read_worker versions | jq -e --arg id "$live" '.result.items[0].id == $id' > /dev/null
-            npx --no-install wrangler versions upload --config "$config" --tag "$tag" --message "$GITHUB_SHA"
-          else
-            npx --no-install cf workers versions create --prebuilt --tag "$tag" --message "$GITHUB_SHA"
-          fi
-          candidate=$(read_worker versions | jq -er --arg tag "$tag" '.result.items | select(.[0].annotations["workers/tag"] == $tag) | .[0].id')
-          if [[ "$live" == "$recovery" ]]; then
-            settings() {
-              read_worker "versions/$1" | jq -ceS '.result.resources |
-                {runtime: .script_runtime, bindings: ([.bindings[] | .type + ":" + .name] | sort)} |
-                select(.runtime != null and .bindings == ["assets:ASSETS", "secret_text:CATALOG_CLICK_KEY"])'
-            }
-            previous=$(settings "$live")
-            uploaded=$(settings "$candidate")
-            [[ "$uploaded" == "$previous" ]] || { echo "Worker configuration changed. Skipping activation."; exit 1; }
-          fi
-          traffic=$(jq -cn --arg id "$candidate" '[{version_id: $id, percentage: 100}]')
-          current_ref=$(git ls-remote --exit-code origin refs/heads/main)
-          [[ "${current_ref%%[[:space:]]*}" == "$GITHUB_SHA" && "$(live_version)" == "$live" ]] || { echo "Production changed. Skipping activation."; exit 1; }
-          npx --no-install cf workers deployments create --worker cairo-clothes-web --strategy percentage --versions "$traffic"
+          EXPECTED_BASE: ${{ inputs.base }}
+          CANDIDATE_ID: ${{ inputs.candidate }}
+          CANDIDATE_ETAG: ${{ inputs.etag }}
+        run: node ops/silk-19/promote.mjs
       - name: Verify storefront, categories, directory and sitemap
-        if: steps.head.outputs.current == 'true'
+        shell: bash
         run: |
           for page in https://cairoclothes.com/{,en,ar/men,ar/women,ar/kids,ar/stores,sitemap.xml}; do
             curl --fail --silent --show-error --location --max-time 25 --retry 2 "$page" -o /dev/null

@@ -36,10 +36,13 @@ const nextConfig: NextConfig = {
   ],
   images: {
     deviceSizes: [360, 640, 828, 1080, 1280, 1920],
+    maximumRedirects: 0,
+    dangerouslyAllowLocalIP: false,
     remotePatterns: [
       {
         protocol: 'https',
         hostname: 'images.unsplash.com',
+        port: '',
         pathname: '/**',
       },
     ],

@@ -1,18 +1,22 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { after, NextResponse, type NextRequest } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { matchesImageContent } from '@/lib/image-content';
-import { isOwnStoreImage, productImageBucket, productImageExtension, productImageMaxBytes } from '@/lib/product-image';
+import { isOwnStoreImage } from '@/lib/product-image-path';
+import { productImageBucket, productImageExtension, productImageMaxBytes } from '@/lib/product-image';
 import { countListingImages, replacePrimaryImage, storeImageLimit } from '@/lib/store-image-quota';
 
 import { attributeKeys, describeAttributes, options, type Attributes } from '@/lib/garment-attributes';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const skipPhotoJob = { 'x-cc-photo-job': 'skip' };
 const categories = new Set(['women', 'men', 'kids']);
 const productFields = 'id,store_id,name_ar,name_en,description_ar,description_en,category,piece_type,colors,pattern,fabric,price_egp,discount_percent,sizes,images,available,updated_at';
 
 type ProductInput = {
   action?: unknown;
   previous_price_egp?: unknown;
+  previous_updated_at?: unknown;
+  previous_discount_percent?: unknown;
   attributes?: unknown;
   store_id?: unknown;
   product_id?: unknown;
@@ -30,6 +34,15 @@ type ProductInput = {
 
 function text(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function isRoundedSale(price: number, discount: number) {
+  const cents = Math.round(price * 100);
+  const basis = Math.round(discount * 100);
+  if (price !== cents / 100 || discount !== basis / 100 || price < 0 || price > 10000000 ||
+      discount < 0 || discount > 100) return false;
+  const sale = Math.round(cents * (10000 - basis) / 10000);
+  return sale === 0 ? cents === 0 || basis === 10000 : sale % 1000 === 0;
 }
 
 function validPrice(value: unknown): value is number {
@@ -54,7 +67,7 @@ function parseProduct(body: ProductInput) {
   if (imageUrl) {
     try {
       const parsedUrl = new URL(imageUrl);
-      if (parsedUrl.protocol !== 'https:' || parsedUrl.username || parsedUrl.password) return null;
+      if (parsedUrl.protocol !== 'https:' || parsedUrl.username || parsedUrl.password || parsedUrl.href !== imageUrl) return null;
       normalizedImageUrl = parsedUrl.toString();
     } catch {
       return null;
@@ -142,6 +155,30 @@ async function readPayload(request: Request): Promise<ProductInput | null> {
 function checkOrigin(request: NextRequest) {
   const origin = request.headers.get('origin');
   return Boolean(origin && origin === request.nextUrl.origin);
+}
+
+// Only run after a confirmed write. The database derives the candidates from
+// the committed OLD row and rechecks all references under the Storage policy.
+async function removeDetachedImages(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, storeId: string, productId: string,
+) {
+  try {
+    const { data, error } = await supabase.rpc('list_detached_product_images', {
+      p_store_id: storeId, p_product_id: productId,
+    });
+    if (!error && Array.isArray(data)) {
+      if (!data.length) return;
+      const bucket = supabase.storage.from(productImageBucket);
+      if (data.every(path => typeof path === 'string' && isOwnStoreImage(bucket.getPublicUrl(path).data.publicUrl, storeId))) {
+        const removed = await bucket.remove(data);
+        if (!removed.error && removed.data?.length === data.length) return;
+      }
+    }
+  } catch {
+    // A missing migration or Storage outage must not turn a committed save
+    // into an apparent failure or trigger a less restricted deletion.
+  }
+  console.warn('product_image_cleanup_incomplete', { productId });
 }
 
 // Multipart parsing buffers the body. Enforce the envelope limit even when
@@ -232,6 +269,36 @@ export async function GET(request: NextRequest) {
   }
 }
 
+function refreshDiscovery() {
+  if (typeof caches === 'undefined') return;
+  try {
+    after(async () => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const { warmDiscovery } = await import('@/lib/catalog-server');
+          if (await warmDiscovery()) {
+            console.info(attempt ? 'arrivals_recovered' : 'arrivals_ready');
+            return;
+          }
+        } catch { /* retry once */ }
+        if (!attempt) await new Promise(resolve => setTimeout(resolve, 350));
+      }
+      console.warn('refresh_failed');
+    });
+  } catch { /* A cache refresh must not cancel a committed edit. */ }
+}
+
+// Neither the raw request key nor the actor ID belongs in a public URL. Bind
+// the path to the exact upload and keep the UUID shape required by cleanup.
+async function creationImageId(store: string, actor: string, key: string, image: Blob) {
+  const input = new Blob([store, '/', actor, '/', key, '/', image]);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await input.arrayBuffer()));
+  digest[6] = (digest[6] & 15) | 64;
+  digest[8] = (digest[8] & 63) | 128;
+  const hex = Array.from(digest.subarray(0, 16), byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 async function saveProduct(request: NextRequest, editing: boolean) {
   if (!checkOrigin(request)) return NextResponse.json({ error: 'invalid_origin' }, { status: 403 });
   const session = await getSignedInUser();
@@ -266,13 +333,22 @@ async function saveProduct(request: NextRequest, editing: boolean) {
     try {
       const access = await requireStoreManager(storeId, session);
       if (!('store' in access)) return access.response;
-      // Match the displayed price in the same update so a newer price wins.
+      const before = await access.supabase.from('products').select(productFields)
+        .eq('id', productId).eq('store_id', access.store.id).maybeSingle();
+      if (before.error) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
+      if (!before.data) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
+      const rate = Number(before.data.discount_percent);
+      if (body.previous_discount_percent !== undefined && body.previous_discount_percent !== rate) {
+        return NextResponse.json({ error: 'price_changed', product: before.data }, { status: 409 });
+      }
+      if (!isRoundedSale(body.price_egp, rate)) return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
+      // Match both the price and the discount that were used for validation.
       const { data, error } = await access.supabase.from('products')
-        .update({ price_egp: body.price_egp })
+        .update({ price_egp: body.price_egp }).eq('discount_percent', rate)
         .eq('id', productId).eq('store_id', access.store.id).eq('price_egp', body.previous_price_egp)
         .select(productFields).maybeSingle();
       if (error) return NextResponse.json({ error: 'product_update_failed' }, { status: 400 });
-      if (data) return NextResponse.json({ product: data });
+      if (data) { refreshDiscovery(); return NextResponse.json({ product: data }, { headers: skipPhotoJob }); }
 
       const latest = await access.supabase.from('products').select(productFields)
         .eq('id', productId).eq('store_id', access.store.id).maybeSingle();
@@ -284,6 +360,18 @@ async function saveProduct(request: NextRequest, editing: boolean) {
     }
   }
   if (!editing && !image) return NextResponse.json({ error: 'image_required' }, { status: 400 });
+  // Refuse a legacy create before it can upload or insert an untracked copy.
+  const requestId = editing ? null : request.headers.get('Idempotency-Key')?.toLowerCase();
+  if (!editing && requestId == null) return NextResponse.json({ error: 'refresh_required' }, { status: 409 });
+  if (requestId != null && !uuidPattern.test(requestId)) {
+    return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
+  }
+  // The edit token must be the exact version seen when the form was opened.
+  // Keep PostgreSQL microseconds intact. A JavaScript Date would truncate them.
+  const previousUpdatedAt = text(body.previous_updated_at);
+  if (editing && !previousUpdatedAt) {
+    return NextResponse.json({ error: 'missing_product_revision' }, { status: 400 });
+  }
   const product = parseProduct(body);
   const supplied = body.attributes;
   let metadata: { piece_type: string; colors: string[]; pattern: string; fabric: string } | undefined;
@@ -311,12 +399,34 @@ async function saveProduct(request: NextRequest, editing: boolean) {
   try {
     const access = await requireStoreManager(storeId, session);
     if (!('store' in access)) return access.response;
+    const exact = isRoundedSale(product.price_egp, product.discount_percent);
+    if (!editing && !exact) return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
+    const creation = requestId ? { p_store_id: access.store.id, p_request_id: requestId } : null;
+    const lookupCreation = (args: NonNullable<typeof creation>) =>
+      access.supabase.rpc('merchant_create_product', args).select(productFields).maybeSingle();
+    const replay = async () => {
+      if (!creation) return null;
+      const { data, error } = await lookupCreation(creation);
+      if (error?.message === 'product_deleted') return NextResponse.json({ error: 'product_deleted' }, { status: 409 });
+      if (error) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
+      return data ? NextResponse.json({ product: data }, { headers: skipPhotoJob }) : null;
+    };
+    // A committed retry succeeds even if that listing filled the last slot.
+    const existingCreation = await replay();
+    if (existingCreation) return existingCreation;
     let previousImages: string[] = [];
+    let unchangedPhoto = false;
     if (editing) {
-      const { data: existing, error } = await access.supabase.from('products').select('id,images')
+      const { data: existing, error } = await access.supabase.from('products').select('id,images,updated_at,price_egp,discount_percent,available,active')
         .eq('id', productId).eq('store_id', storeId).maybeSingle();
       if (error) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
       if (!existing) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
+      if (existing.updated_at !== previousUpdatedAt) {
+        return NextResponse.json({ error: 'product_changed' }, { status: 409 });
+      }
+      if (!exact && (Number(existing.price_egp) !== product.price_egp || Number(existing.discount_percent) !== product.discount_percent)) {
+        return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
+      }
       previousImages = existing.images ?? [];
       if (!image && !existing.images?.[0]?.trim()) return NextResponse.json({ error: 'image_required' }, { status: 400 });
       if (!image) {
@@ -325,6 +435,7 @@ async function saveProduct(request: NextRequest, editing: boolean) {
         else if (!isOwnStoreImage(kept, access.store.id)) {
           return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
         } else product.images = replacePrimaryImage(previousImages, kept);
+        unchangedPhoto = existing.active && existing.available === product.available && product.images[0] === previousImages[0];
       }
     }
     // Reject an exhausted attachment quota before spending an upload slot.
@@ -333,7 +444,7 @@ async function saveProduct(request: NextRequest, editing: boolean) {
         .eq('store_id', access.store.id).not('images', 'eq', '{}').limit(storeImageLimit);
       if (usage.error || !usage.data) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
       if (countListingImages(usage.data) >= storeImageLimit) {
-        return NextResponse.json({ error: 'store_image_limit' }, { status: 409 });
+        return await replay() ?? NextResponse.json({ error: 'store_image_limit' }, { status: 409 });
       }
     }
 
@@ -348,7 +459,7 @@ async function saveProduct(request: NextRequest, editing: boolean) {
       return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
     }
     if (wait > 0) {
-      return NextResponse.json({ error: 'product_write_rate_limit', retry_after: wait }, {
+      return await replay() ?? NextResponse.json({ error: 'product_write_rate_limit', retry_after: wait }, {
         status: 429, headers: { 'Retry-After': String(wait), 'Cache-Control': 'private, no-store' },
       });
     }
@@ -357,20 +468,46 @@ async function saveProduct(request: NextRequest, editing: boolean) {
     let uploadedPath = '';
     if (image) {
       if (!await matchesImageContent(image)) return NextResponse.json({ error: 'invalid_image' }, { status: 400 });
-      const path = `${access.store.id}/${crypto.randomUUID()}.${productImageExtension(image)}`;
+      const fileId = requestId ? await creationImageId(access.store.id, session.user.id, requestId, image) : crypto.randomUUID();
+      const path = `${access.store.id}/${fileId}.${productImageExtension(image)}`;
       const { error } = await bucket.upload(path, image, { cacheControl: '3600', contentType: image.type, upsert: false });
-      if (error) return NextResponse.json({ error: 'image_upload_failed' }, { status: 502 });
-      uploadedPath = path;
+      // Another request may already have uploaded the same bytes but not yet
+      // committed. The RPC verifies ownership and serializes both inserts.
+      const duplicate = error && creation && (error.status === 409 || error.statusCode === '409'
+        || error.statusCode === 'Duplicate' || error.statusCode === 'ResourceAlreadyExists');
+      if (error && !duplicate) {
+        return await replay() ?? NextResponse.json({ error: 'image_upload_failed' }, { status: 502 });
+      }
+      if (!error) uploadedPath = path;
       product.images = replacePrimaryImage(previousImages, bucket.getPublicUrl(path).data.publicUrl);
     }
     const products = access.supabase.from('products');
-    const { data, error, status } = editing
-      ? await products.update({ ...product, ...metadata }).eq('id', productId).eq('store_id', storeId).select(productFields).maybeSingle()
-      : await products.insert({ ...product, ...metadata, store_id: storeId }).select(productFields).single();
+    const updateProduct = () => {
+      // Do not restore a stale gallery or skip cleanup if another manager
+      // replaced a photo between reading this row and completing an upload.
+      const query = products.update({ ...product, ...metadata }).eq('id', productId)
+        .eq('store_id', storeId).eq('updated_at', previousUpdatedAt);
+      // An untouched legacy pair is allowed only while it is still the stored pair.
+      if (!exact) query.eq('price_egp', product.price_egp).eq('discount_percent', product.discount_percent);
+      return query.select(productFields).maybeSingle();
+    };
+    const write = creation
+      ? await access.supabase.rpc('merchant_create_product', { ...creation, p_product: { ...product, ...metadata } })
+        .select(productFields).maybeSingle()
+      : await updateProduct();
+    const concurrentReplay = creation && !write.error && !write.data;
+    const { data, error, status } = concurrentReplay ? await lookupCreation(creation) : write;
+    if (concurrentReplay && (error || !data)) {
+      // A failed lookup says nothing about the upload attached by the winner.
+      return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
+    }
     // An ambiguous response may arrive after a successful write. Only request
     // cleanup on an explicit rejection or an edit that matched no row.
     const rejected = error ? [400, 403, 404, 409, 422].includes(status) : editing && !data && status === 200;
-    if (uploadedPath && rejected) {
+    // A competing commit can return an existing listing with a different
+    // gallery. A claim still checks all references before releasing our upload.
+    const unused = creation && data && Array.isArray(data.images) && !data.images.includes(product.images[0]);
+    if (uploadedPath && (rejected || unused)) {
       try {
         const claim = await access.supabase.rpc('request_failed_upload_cleanup', {
           p_store_id: access.store.id, p_path: uploadedPath,
@@ -380,12 +517,26 @@ async function saveProduct(request: NextRequest, editing: boolean) {
         // Preserve the original save failure; never try a broader deletion.
       }
     }
+    if (creation && error) {
+      if (error.message === 'product_deleted') return NextResponse.json({ error: 'product_deleted' }, { status: 409 });
+      if (!rejected || error.code === '23505') {
+        return await replay() ?? NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
+      }
+    }
     if (error?.code === '23514' && error.message === 'store_image_limit') {
       return NextResponse.json({ error: 'store_image_limit' }, { status: 409 });
     }
     if (error) return NextResponse.json({ error: editing ? 'product_update_failed' : 'product_save_failed' }, { status: 400 });
+    if (editing && !data && status === 200) {
+      return NextResponse.json({ error: 'product_changed' }, { status: 409 });
+    }
     if (!data) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
-    return NextResponse.json({ product: data }, { status: editing ? 200 : 201 });
+    if (concurrentReplay) return NextResponse.json({ product: data }, { headers: skipPhotoJob });
+    if (editing && Array.isArray(data.images) && previousImages.some(url => !data.images.includes(url))) {
+      await removeDetachedImages(access.supabase, access.store.id, data.id);
+    }
+    refreshDiscovery();
+    return NextResponse.json({ product: data }, { status: editing ? 200 : 201, headers: unchangedPhoto ? skipPhotoJob : undefined });
   } catch {
     return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
   }
@@ -406,19 +557,31 @@ export async function DELETE(request: NextRequest) {
   const storeId = text(body.store_id);
   const productId = text(body.product_id);
   if (!uuidPattern.test(productId)) return NextResponse.json({ error: 'invalid_product' }, { status: 400 });
+  const previousUpdatedAt = text(body.previous_updated_at);
+  if (!previousUpdatedAt) return NextResponse.json({ error: 'missing_product_revision' }, { status: 400 });
 
   try {
     const access = await requireStoreManager(storeId);
-    if ('response' in access) return access.response;
+    if (!('store' in access)) return access.response;
     const { data, error } = await access.supabase
       .from('products')
       .delete()
       .eq('id', productId)
       .eq('store_id', storeId)
+      .eq('updated_at', previousUpdatedAt)
       .select('id')
       .maybeSingle();
     if (error) return NextResponse.json({ error: 'product_delete_failed' }, { status: 400 });
-    if (!data) return NextResponse.json({ error: 'product_not_found' }, { status: 404 });
+    if (!data) {
+      const latest = await access.supabase.from('products').select('id')
+        .eq('id', productId).eq('store_id', storeId).maybeSingle();
+      if (latest.error) return NextResponse.json({ error: 'products_unavailable' }, { status: 503 });
+      return latest.data
+        ? NextResponse.json({ error: 'product_changed' }, { status: 409 })
+        : NextResponse.json({ error: 'product_not_found' }, { status: 404 });
+    }
+    await removeDetachedImages(access.supabase, access.store.id, data.id);
+    refreshDiscovery();
     return NextResponse.json({ deleted: true });
   } catch {
     return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });

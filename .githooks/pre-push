@@ -1,0 +1,16 @@
+#!/bin/sh
+# Git supplies one old/new pair per ref. Check new commits locally, before upload.
+set -eu
+scanner=$(git rev-parse --git-path tools/gitleaks)
+if [ ! -x "$scanner" ]; then scanner=$(command -v gitleaks || true); fi
+if [ -z "$scanner" ]; then
+  echo 'Install Gitleaks to check outgoing changes.' >&2
+  exit 1
+fi
+while read -r local_ref tip remote_ref base; do
+  case "$tip" in *[!0]*) ;; *) continue ;; esac
+  case "$tip:$base" in *[!0-9a-f:]*) exit 1 ;; esac
+  range=$tip
+  if git cat-file -e "$base^{commit}" 2>/dev/null; then range=$base..$tip; fi
+  "$scanner" git . --log-opts="$range" --no-banner --redact=100 --ignore-gitleaks-allow --no-color
+done

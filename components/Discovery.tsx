@@ -1,12 +1,13 @@
 'use client';
 
+import { AreaSelect } from './AreaSelect';
 import { ProductLink } from './ProductLink';
 import { WhatsAppLink } from './WhatsAppLink';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CompareScale } from '@/components/CompareScale';
-import { Bell, Heart, Home as HomeIcon, MapPin, Menu, Search, ShoppingBag, SlidersHorizontal, Store as StoreIcon, X, Tag, Navigation, Check, LocateFixed } from 'lucide-react';
+import { Heart, Home as HomeIcon, MapPin, Menu, Search, ShoppingBag, SlidersHorizontal, Store as StoreIcon, X, Tag, Navigation, Check, LocateFixed } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { comparisonIds, COMPARE_KEY, DISPLAY_BATCH, isProductKey, MAX_COMPARE, MAX_PRICE, isPriceOrder, normalizeDigits, parseReturnState, toggleId, type PriceOrder } from '@/lib/discovery-state';
+import { comparisonIds, COMPARE_KEY, DISPLAY_BATCH, editBudget, isProductKey, MAX_COMPARE, MAX_PRICE, isPriceOrder, parseReturnState, toggleId, type PriceOrder } from '@/lib/discovery-state';
 import { CatalogPlaceholder } from './home/CatalogPlaceholder';
 import { VisitQuestions } from './home/VisitQuestions';
 import { catalogSizes, CATEGORY_IDS, CATEGORY_LABEL, orderProducts, searchCatalog } from '@/lib/discovery-results';
@@ -19,12 +20,14 @@ import { useSavedPieces } from '@/lib/use-saved-pieces';
 import { useWeeklySearch } from '@/lib/use-weekly-search';
 import { useSearchSettings } from '@/lib/search-settings';
 import { homePath } from '@/lib/home-path';
+import { publicPins, useComparisonRecords, useDiscoveryLimit, useDiscoveryPage } from '@/lib/use-discovery-page';
 import { useCatalog } from '@/lib/catalog-client';
 import { formatNumber, numberLocale, salePrice } from '@/lib/number-format';
 import { mapCoordinates } from '@/lib/map-location';
 import { getCurrentCoordinates } from '@/lib/browser-location';
 import { Brand, DemoNotice, GoIcon, Hero, JourneyStrip, SiteFooter, VisitSection } from '@/components/home/HomeSections';
 import { SearchExampleInput } from '@/components/home/SearchExampleInput';
+import { flyToComparison, pulseHeart, stopHeart } from '@/components/home/product-motion';
 import './home/home.css';
 import './home/discovery-tools.css';
 
@@ -39,15 +42,15 @@ const NEARBY_RADIUS_KM = 25;
 const EMPTY_AREAS: Area[] = [];
 const EMPTY_PRODUCTS: Product[] = [];
 const EMPTY_STORES: Store[] = [];
+const EMPTY_DISTANCES = new Map<string, number>();
 
 // Keep store rows aligned with the responsive product grid.
 function subscribeGridWidth(notify: () => void) {
-  const queries = ['(max-width: 360px)', '(max-width: 600px)', '(max-width: 860px)', '(max-width: 1100px)'].map(query => window.matchMedia(query));
+  const queries = ['(max-width: 600px)', '(max-width: 860px)', '(max-width: 1100px)'].map(query => window.matchMedia(query));
   queries.forEach(query => query.addEventListener('change', notify));
   return () => queries.forEach(query => query.removeEventListener('change', notify));
 }
 function gridColumns() {
-  if (window.matchMedia('(max-width: 360px)').matches) return 2;
   if (window.matchMedia('(max-width: 600px)').matches) return 3;
   if (window.matchMedia('(max-width: 860px)').matches) return 2;
   return window.matchMedia('(max-width: 1100px)').matches ? 3 : 5;
@@ -94,10 +97,10 @@ const serverReady = () => false;
 export function Discovery({ locale, initialArea, initialCatalog = null }: { locale: Locale; initialArea?: string; initialCatalog?: CatalogData | null }) {
   const ar = locale === 'ar';
   const filtersReady = useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
-  const { data: catalog, loading: catalogLoading, error: catalogError, loadNext, retry } = useCatalog(initialCatalog, 'discovery');
+  const { data: catalog, loading: catalogLoading, error: initialError, retry: retryInitial } = useCatalog(initialCatalog, 'discovery');
   const areas = catalog?.areas ?? EMPTY_AREAS;
-  const products = catalog?.products ?? EMPTY_PRODUCTS;
-  const stores = catalog?.stores ?? EMPTY_STORES;
+  const initialProducts = catalog?.products ?? EMPTY_PRODUCTS;
+  const initialStores = catalog?.stores ?? EMPTY_STORES;
   const isDemo = catalog?.source === 'demo';
   const nf = useMemo(() => new Intl.NumberFormat(numberLocale(locale)), [locale]);
   const money = (n: number) => `${nf.format(n)} ${ar ? 'ج.م' : 'EGP'}`;
@@ -123,17 +126,22 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const order = showSearch ? selectedOrder : 'featured';
   const [allSizesRequested, setAllSizesRequested] = useState(false);
   const [selectedIds, setCompare] = useState<string[]>([]);
+  const compareSource = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const source = compareSource.current;
+    compareSource.current = null;
+    if (source) return flyToComparison(source);
+  }, [selectedIds]);
   const [selectionReady, setSelectionReady] = useState(false);
   const [comparisonNotice, setComparisonNotice] = useState('');
   const returnOffset = useRef<number | null>(null);
   const [returnLimit, setReturnLimit] = useState<number | null>(null);
   const [compareOpen, setCompareOpen] = useState(false);
-  const [productPage, setProductPage] = useState<{ key: string; limit: number }>({ key: '', limit: DISPLAY_BATCH });
   const [guestSaved, setGuestSaved] = useState<string[]>([]);
   const [wardrobeAccount, setWardrobeAccount] = useState<string | null>(null);
   const search = useWeeklySearch(accountId, searchSettings?.weekly_limit, isDemo);
   const query = showSearch ? search.term : '';
-  const [selectedLocation, setNearbyLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [selectedLocation, setNearbyLocation] = useState<{ distances: Map<string, number> } | null>(null);
   const nearbyLocation = showSearch ? selectedLocation : null;
   const [locationAreaId, setLocationAreaId] = useState<string | null>(null);
   const [locationBusy, setLocationBusy] = useState(false);
@@ -180,35 +188,36 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const hasAccountSession = Boolean(accountId);
   const accountPath = `/${locale}/account`;
   const favoritesPath = `/${locale}/favorites`;
-  const accountFavorites = useSavedPieces(catalog?.source === 'database' ? accountId : null);
+  const accountFavorites = useSavedPieces(catalog?.source === 'database' ? accountId : null, true);
   const saveToAccount = Boolean(accountId && catalog?.source === 'database');
+  const checkingAccount = catalog?.source === 'database' && isSupabaseConfigured() && !authReady;
 
-  const storeDistances = useMemo(() => {
-    if (!nearbyLocation) return new Map<string, number>();
-    return new Map(stores.flatMap((store) => {
-      const coords = storeCoordinates(store);
-      return coords ? [[store.id, distanceKm(nearbyLocation, coords)] as const] : [];
-    }));
-  }, [nearbyLocation, stores]);
+  const nearbyRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => nearbyRequest.current?.abort(), []);
+  const storeDistances = nearbyLocation?.distances ?? EMPTY_DISTANCES;
   const nearbyStoreIds = useMemo(() => new Set(
     [...storeDistances].filter(([, distance]) => distance <= NEARBY_RADIUS_KM).map(([id]) => id),
   ), [storeDistances]);
   const showNearbyStores = useCallback(async () => {
+    nearbyRequest.current?.abort();
+    const controller = new AbortController();
+    nearbyRequest.current = controller;
     setLocationBusy(true);
     setLocationFeedback('');
     try {
       const coords = await getCurrentCoordinates();
-      setNearbyLocation(coords);
-      const nearestStore = stores
-        .map((store) => {
-          const position = storeCoordinates(store);
-          return position ? { store, distance: distanceKm(coords, position) } : null;
-        })
-        .filter((entry): entry is { store: Store; distance: number } => entry !== null)
-        .sort((a, b) => a.distance - b.distance)[0];
-      setLocationAreaId(nearestStore?.store.areaId ?? null);
-
+      controller.signal.throwIfAborted();
+      const pins = isDemo ? initialStores.flatMap(store => {
+        const position = storeCoordinates(store);
+        return position ? [{ id: store.id, areaId: store.areaId, ...position }] : [];
+      }) : await publicPins(controller.signal);
+      controller.signal.throwIfAborted();
+      const ordered = pins.map(pin => ({ ...pin, distance: distanceKm(coords, pin) }))
+        .sort((a, b) => a.distance - b.distance);
+      setNearbyLocation({ distances: new Map(ordered.map(pin => [pin.id, pin.distance])) });
+      setLocationAreaId(ordered[0]?.areaId ?? null);
     } catch (error) {
+      if (controller.signal.aborted) return;
       setNearbyLocation(null);
       const reason = error instanceof Error ? error.message : 'location_unavailable';
       setLocationFeedback(reason === 'location_denied'
@@ -217,17 +226,21 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           ? t(locale, 'تحديد الموقع غير متاح في هذا المتصفح. اختر المنطقة يدويًا أو اعرض كل المحلات.', 'Location is unavailable in this browser. Choose an area manually or view all stores.')
           : t(locale, 'تعذر تحديد موقعك الآن. اختر المنطقة يدويًا أو حاول مرة أخرى.', 'Could not determine your location. Choose an area manually or try again.'));
     } finally {
-      setLocationBusy(false);
+      if (!controller.signal.aborted) setLocationBusy(false);
     }
-  }, [locale, stores]);
+  }, [locale, isDemo, initialStores]);
 
   function clearNearby() {
+    nearbyRequest.current?.abort();
+    setLocationBusy(false);
     setNearbyLocation(null);
     setLocationAreaId(null);
     setLocationFeedback('');
   }
 
   function chooseArea(id: string) {
+    nearbyRequest.current?.abort();
+    setLocationBusy(false);
     setNearbyLocation(null);
     setLocationAreaId(null);
     setLocationFeedback('');
@@ -256,29 +269,63 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
     return () => { active = false; };
   }, [accountId]);
 
-  const storeIndex = useMemo(() => new Map(stores.map(item => [item.id, item])), [stores]);
-  const productIndex = useMemo(() => new Map(products.map(item => [item.id, item])), [products]);
   const areaIndex = useMemo(() => new Map(areas.map(item => [item.id, item])), [areas]);
-  const compare = selectedIds.filter(id => productIndex.has(id));
-  const sizes = useMemo(() => catalogSizes(products), [products]);
   const savedIds = useMemo(() => new Set(saveToAccount ? accountFavorites.pieces.map(p => p.product_id) : guestSaved), [saveToAccount, accountFavorites.pieces, guestSaved]);
   const areaName = (id: string) => {
     const a = areaIndex.get(id);
     return a ? (ar ? a.ar : a.en) : '';
   };
+
+  const columns = useSyncExternalStore(subscribeGridWidth, gridColumns, () => 5);
+  const maxPrice = max < MAX_PRICE ? max : undefined;
+  const hasActiveFilters = Boolean(category || size || maxPrice !== undefined || onlyAvailable ||
+    attributeKeys.some(k => attributes[k]) || query.trim() || nearbyLocation || area !== 'all' || order !== 'featured');
+  const productFilterKey = useMemo(() => JSON.stringify({
+    area: nearbyLocation ? 'all' : area, category, query, order, columns, size, onlyAvailable, maxPrice,
+    attributes: attributeKeys.some(k => attributes[k]) ? attributes : undefined,
+    nearby: nearbyLocation ? [...nearbyStoreIds] : undefined, metadata: !catalog?.discovery?.sizes,
+  }), [area, category, query, order, columns, size, onlyAvailable, maxPrice, attributes, nearbyLocation, nearbyStoreIds, catalog]);
+  const [pageLimit, setPageLimit] = useDiscoveryLimit(productFilterKey, search.refresh);
+  const restoring = returnLimit !== null && search.refresh === undefined;
+  const visibleProductLimit = restoring ? returnLimit : pageLimit;
+  // Column count affects only the two promoted lanes (cursor bucket 0).
+  // If both lanes fit in the first page, reuse that SSR page and its cursor.
+  const useInitial = !hasActiveFilters && !allSizesRequested && Boolean(catalog?.discovery) &&
+    (columns === 5 || catalog?.discovery?.after?.[0] !== 0);
+  const results = useDiscoveryPage(catalog, productFilterKey, useInitial, visibleProductLimit, search.refresh);
+  // Keep public SSR cards visible while loading a width-specific first page.
+  // Never show them as a response to a search or an active filter.
+  const page = results.data ?? (!hasActiveFilters && results.loading ? catalog : null);
+  const products = page?.products ?? EMPTY_PRODUCTS;
+  const stores = page?.stores ?? EMPTY_STORES;
+  const selectedMissing = catalog?.source === 'database' && !results.loading && !results.error
+    ? selectedIds.filter(id => !products.some(p => p.id === id) && !initialProducts.some(p => p.id === id))
+    : [];
+  const comparison = useComparisonRecords(selectedMissing);
+  const extra = comparison.data;
+  const storeIndex = useMemo(() => new Map([...initialStores, ...(extra?.stores ?? []), ...stores].map(item => [item.id, item])),
+    [initialStores, extra, stores]);
+  const productIndex = useMemo(() => new Map([...initialProducts, ...(extra?.products ?? []), ...products].map(item => [item.id, item])),
+    [initialProducts, extra, products]);
+  const compare = selectedIds.filter(id => productIndex.has(id));
   const storeById = (id: string) => storeIndex.get(id)!;
   const productById = (id: string) => productIndex.get(id)!;
+  const metadata = catalog?.discovery?.sizes ? catalog.discovery : results.data?.discovery;
+  const sizes = useMemo(() => catalogSizes(metadata?.sizes ? [{ sizes: metadata.sizes }] : products), [metadata, products]);
 
-  const { visible, matchingCounts, productFilterKey, hasActiveFilters } = useMemo(() =>
-    searchCatalog(products, { stores: storeIndex, areas: areaIndex }, {
+  // Isolated, offline demo fixtures retain the in-memory filter. Live rows
+  // are already filtered, sorted and counted by the anonymous database RPC.
+  const { visible, matchingCounts } = useMemo(() => {
+    if (!isDemo) return { visible: products, matchingCounts: new Map(stores.map(item => [item.id, item.products])) };
+    return searchCatalog(products, { stores: storeIndex, areas: areaIndex }, {
       area, category, attributes, query, size, order, onlyAvailable,
-      nearby: nearbyLocation ? nearbyStoreIds : null,
-      maxPrice: max < MAX_PRICE ? max : undefined,
-    }), [area, areaIndex, attributes, category, max, nearbyLocation, nearbyStoreIds, onlyAvailable, order, products, query, size, storeIndex]);
-  const visibleProductLimit = returnLimit ?? (productPage.key === productFilterKey ? productPage.limit : DISPLAY_BATCH);
-  const columns = useSyncExternalStore(subscribeGridWidth, gridColumns, () => 5);
-  const orderedProducts = useMemo(() => orderProducts(visible, stores, columns, order), [visible, stores, columns, order]);
+      nearby: nearbyLocation ? nearbyStoreIds : null, maxPrice,
+    });
+  }, [area, areaIndex, attributes, category, maxPrice, nearbyLocation, nearbyStoreIds, onlyAvailable, order, products, query, size, storeIndex, isDemo, stores]);
+  const orderedProducts = useMemo(() => results.data?.discovery && (!useInitial || columns === 5)
+    ? visible : orderProducts(visible, stores, columns, order), [visible, stores, columns, order, results.data, useInitial]);
   const visibleProducts = orderedProducts.slice(0, visibleProductLimit);
+  const total = page?.discovery?.total ?? visible.length;
 
   const relatedStores = useMemo(() => {
     const list = stores.filter((store) => nearbyLocation
@@ -289,17 +336,14 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       : list;
   }, [area, nearbyLocation, nearbyStoreIds, storeDistances, stores]);
 
-  const publishedCategories = CATEGORY_IDS.filter(id => products.some(product => product.category === id));
-  const publishedAreas = areas.filter(a => stores.some(store => store.areaId === a.id) || products.some(product => product.areaId === a.id));
-
-  const hasMore = Boolean(catalog?.nextPage);
-  const loadingMore = hasMore && !catalogError && (allSizesRequested || hasActiveFilters || selectedIds.length > compare.length || visible.length < visibleProductLimit);
-  useEffect(() => {
-    if (!loadingMore) return;
-    const controller = new AbortController();
-    void loadNext(controller.signal);
-    return () => controller.abort();
-  }, [loadingMore, loadNext]);
+  const publishedCategories = CATEGORY_IDS.filter(id =>
+    metadata?.categories?.includes(id) ?? products.some(product => product.category === id));
+  const publishedAreas = areas.filter(a =>
+    metadata?.publishedAreas?.includes(a.id) ?? stores.some(store => store.areaId === a.id));
+  const hasMore = Boolean(page?.discovery?.after);
+  const loadingMore = results.loading;
+  const catalogError = initialError || results.error;
+  const retry = initialError ? retryInitial : results.retry;
 
   // Keep public product IDs in this tab only. A deep link never drops a prior pick.
   useEffect(() => {
@@ -324,7 +368,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
 
   useEffect(() => {
     if (!selectionReady) return;
-    const valid = catalog && !hasMore && !catalogError ? selectedIds.filter(id => productIndex.has(id)) : selectedIds;
+    const valid = catalog && !loadingMore && comparison.ready && !catalogError ? selectedIds.filter(id => productIndex.has(id)) : selectedIds;
     try { sessionStorage.setItem(COMPARE_KEY, JSON.stringify(valid)); } catch { /* optional storage */ }
     if (valid.length === selectedIds.length) return;
     const frame = requestAnimationFrame(() => {
@@ -332,13 +376,13 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       setComparisonNotice(t(locale, 'بعض القطع لم تعد منشورة.', 'Some pieces are no longer listed.'));
     });
     return () => cancelAnimationFrame(frame);
-  }, [selectionReady, selectedIds, catalog, hasMore, catalogError, productIndex, locale]);
+  }, [selectionReady, selectedIds, catalog, loadingMore, comparison.ready, catalogError, productIndex, locale]);
 
-  // One history entry per visit. No navigation, network request or quota debit on return.
+  // Restore only the visible page count. Replaying the submitted filter never spends a search credit.
   const remember = useEffectEvent(() => {
     if (!catalog || nearbyLocation || returnOffset.current !== null) return;
     const ccDiscovery = { account: accountId, category, size, order, price: priceText, available: onlyAvailable,
-      attributes, limit: visibleProductLimit, offset: window.scrollY, term: query };
+      attributes, limit: visibleProductLimit, offset: window.scrollY, term: query, searchRequestId: search.requestId };
     try { history.replaceState({ ...history.state, ccDiscovery }, ''); } catch { /* private navigation */ }
   });
   useEffect(() => {
@@ -362,7 +406,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
       setAttributes(saved.attributes);
       setPriceText(saved.price);
       setOnlyAvailable(saved.available);
-      search.restoreTerm(saved.term);
+      search.restoreTerm(saved.term, saved.searchRequestId);
     }
     setReturnLimit(saved.limit);
     returnOffset.current = saved.offset;
@@ -373,21 +417,29 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
     return () => cancelAnimationFrame(frame);
   }, [accountId, authReady, searchSettings, catalog]);
   useEffect(() => {
-    if (returnLimit === null || loadingMore) return;
+    if (returnLimit === null || (restoring && loadingMore)) return;
     const frame = requestAnimationFrame(() => {
-      setProductPage({ key: productFilterKey, limit: returnLimit });
+      if (restoring) {
+        setPageLimit(returnLimit);
+        if (returnOffset.current !== null) window.scrollTo({ top: returnOffset.current, behavior: 'instant' });
+      }
       setReturnLimit(null);
-      if (returnOffset.current !== null) window.scrollTo({ top: returnOffset.current, behavior: 'instant' });
       returnOffset.current = null;
     });
     return () => cancelAnimationFrame(frame);
-  }, [loadingMore, productFilterKey, returnLimit]);
+  }, [loadingMore, restoring, returnLimit, setPageLimit]);
 
   const resetFilters = () => { clearNearby(); setAttributes(emptyAttributes); setSize(''); setOrder('featured'); setAllSizesRequested(false); writeArea('all'); search.clear(); setCategory(null); setPriceText(String(MAX_PRICE)); setOnlyAvailable(false); };
   const toggleCategory = (id: Category) => setCategory((c) => (c === id ? null : id));
-  function toggleSaved(id: string, isSaved: boolean) {
-    if (saveToAccount) void accountFavorites.setSaved(id, !isSaved);
-    else setGuestSaved((items) => isSaved ? items.filter((item) => item !== id) : [...items, id]);
+  async function toggleSaved(id: string, isSaved: boolean, button: HTMLButtonElement) {
+    if (isSaved) stopHeart(button);
+    if (saveToAccount) {
+      const confirmed = await accountFavorites.setSaved(id, !isSaved);
+      if (!confirmed) return;
+    } else {
+      setGuestSaved((items) => isSaved ? items.filter((item) => item !== id) : [...items, id]);
+    }
+    if (!isSaved) pulseHeart(button);
   }
   const toggleCompare = (id: string) => {
     setComparisonNotice('');
@@ -403,14 +455,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
     : area;
 
   const areaSelect = (id: string, className: string) => (
-    <div className={`cc-area ${className}`}>
-      <label htmlFor={id} className="cc-sr">{t(locale, 'المكان المحدد أو منطقة البحث', 'Detected place or search area')}</label>
-      <MapPin size={16} aria-hidden="true" />
-      <select id={id} value={selectedArea} onChange={(e) => chooseArea(e.target.value)}>
-        <option value="all">{t(locale, 'كل القاهرة', 'All Cairo')}</option>
-        {areas.map((a) => <option key={a.id} value={a.id}>{ar ? a.ar : a.en}</option>)}
-      </select>
-    </div>
+    <AreaSelect id={id} className={className} locale={locale} areas={areas} value={selectedArea} onChange={chooseArea} />
   );
 
   const balanceText = typeof search.remaining === 'number'
@@ -448,19 +493,20 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
             <a className={`cc-mobile-auth-link is-primary${hasAccountSession ? '' : ' cc-signup-attention'}` } href={hasAccountSession ? accountPath : `/${locale}/register`}>
               {hasAccountSession ? t(locale, 'حسابي', 'My account') : t(locale, 'إنشاء حساب', 'Create account')}
             </a>
-            <button type="button" className="cc-mobile-notifications" popoverTarget="catalog-updates" aria-label={t(locale, 'جديد المحلات', 'Store updates')}>
-              <Bell size={19} aria-hidden="true" />
+            <button type="button" className="ccu-trigger" popoverTarget="catalog-updates" aria-label={t(locale, 'القائمة', 'Menu')} aria-haspopup="dialog">
+              <Menu size={23} strokeWidth={1.7} aria-hidden="true" />
             </button>
-            <section id="catalog-updates" popover="auto" dir={ar ? 'rtl' : 'ltr'} aria-labelledby="catalog-updates-title">
+            <section id="catalog-updates" popover="auto" role="dialog" dir={ar ? 'rtl' : 'ltr'} aria-labelledby="catalog-updates-title">
               <header>
-                <h2 id="catalog-updates-title">{t(locale, 'أحدث القطع', 'Latest arrivals')}</h2>
+                <h2 id="catalog-updates-title">{t(locale, 'القائمة', 'Menu')}</h2>
                 <button type="button" popoverTarget="catalog-updates" popoverTargetAction="hide" aria-label={t(locale, 'إغلاق', 'Close')}><X size={18} /></button>
               </header>
-              {products.length > 0 ? (
-                <ul>{products.slice(0, 3).map(product => (
-                  <li key={product.id}><ProductLink href={`/${locale}/products/${encodeURIComponent(product.id)}`}>{ar ? product.ar : product.en}</ProductLink></li>
-                ))}</ul>
-              ) : <p>{catalogLoading || loadingMore ? t(locale, 'جارٍ التحميل…', 'Loading…') : catalogError ? t(locale, 'تعذر تحميل القطع.', 'Unable to load arrivals.') : t(locale, 'لا توجد قطع منشورة حاليًا.', 'No pieces have been published yet.')}</p>}
+              <nav aria-label={t(locale, 'التنقل الرئيسي', 'Main navigation')}>
+                <a href={homePath(otherLocale)} lang={otherLocale} hrefLang={otherLocale}>{ar ? 'English' : 'العربية'}</a>
+                <a href={`/${locale}/stores`}>{t(locale, 'دليل المحلات', 'Store directory')}</a>
+                <a href={favoritesPath}>{t(locale, 'المفضلة', 'Favorites')}</a>
+                <a href={`/${locale}/join-store`}>{t(locale, 'تسجيل محل', 'List your store')}</a>
+              </nav>
             </section>
           </div>
         </div>
@@ -485,7 +531,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         <div ref={navContainer} className={navPinned ? 'cc-site-navigation is-pinned' : 'cc-site-navigation'}>
           <nav className="cc-mobile-tabbar" aria-label={t(locale, 'أقسام الموقع', 'Site navigation')}>
             <a className="is-current" href={homePath(locale)} aria-current="page"><HomeIcon size={21} aria-hidden="true" /><span>{t(locale, 'الرئيسية', 'Home')}</span></a>
-            <a href="#discover" onClick={() => setMobileMoreOpen(false)}><Search size={21} aria-hidden="true" /><span>{t(locale, 'اكتشف', 'Discover')}</span></a>
+            <a href="#discover" onClick={() => setMobileMoreOpen(false)}><Search size={21} aria-hidden="true" /><span>{t(locale, 'البحث', 'Search')}</span></a>
             <a href={favoritesPath}><Heart size={21} aria-hidden="true" /><span>{t(locale, 'المفضلة', 'Favorites')}</span></a>
             <a href={`/${locale}/stores`}><StoreIcon size={21} aria-hidden="true" /><span>{t(locale, 'المحلات', 'Stores')}</span></a>
             <a href={`/${locale}/online-stores`} aria-label={t(locale, 'المتاجر الأونلاين', 'Online stores')}><ShoppingBag size={21} aria-hidden="true" /><span className="cc-nav-short">{t(locale, 'أونلاين', 'Online')}</span><span className="cc-nav-full">{t(locale, 'المتاجر الأونلاين', 'Online stores')}</span></a>
@@ -493,25 +539,22 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               <Menu size={21} aria-hidden="true" /><span>{t(locale, 'المزيد', 'More')}</span>
             </button>
           </nav>
-          {mobileMoreOpen && (
-            <nav id="cc-mobile-more" className="cc-mobile-more" aria-label={t(locale, 'المزيد من الروابط', 'More links')}>
-              {hasAccountSession
-                ? <a href={accountPath}>{t(locale, 'حسابي', 'My account')}</a>
-                : <>
-                    <a href={`/${locale}/login`}>{t(locale, 'تسجيل الدخول', 'Sign in')}</a>
-                    <a href={`/${locale}/register`}>{t(locale, 'إنشاء حساب', 'Create account')}</a>
-                  </>}
-              {accountId && wardrobeAccount === accountId && <a href={accountPath + '#wardrobe'}>{t(locale, 'دولابي', 'My wardrobe')}</a>}
-              <a href={`/${locale}/subscriptions`}>{t(locale, 'الاشتراكات', 'Subscriptions')}</a>
-              <a href={`/${locale}/join-store`}>{t(locale, 'لأصحاب المحلات', 'For store owners')}</a>
-              <a href={homePath(otherLocale)} lang={otherLocale} hrefLang={otherLocale}>{ar ? 'English' : 'العربية'}</a>
-            </nav>
-          )}
+          <nav id="cc-mobile-more" className="cc-mobile-more" hidden={!mobileMoreOpen} inert={!mobileMoreOpen} aria-label={t(locale, 'المزيد من الروابط', 'More links')}>
+            {hasAccountSession
+              ? <a href={accountPath}>{t(locale, 'حسابي', 'My account')}</a>
+              : <>
+                  <a href={`/${locale}/login`}>{t(locale, 'تسجيل الدخول', 'Sign in')}</a>
+                  <a href={`/${locale}/register`}>{t(locale, 'إنشاء حساب', 'Create account')}</a>
+                </>}
+            {accountId && wardrobeAccount === accountId && <a href={accountPath + '#wardrobe'}>{t(locale, 'دولابي', 'My wardrobe')}</a>}
+            <a href={`/${locale}/subscriptions`}>{t(locale, 'الاشتراكات', 'Subscriptions')}</a>
+            <a href={`/${locale}/join-store`}>{t(locale, 'لأصحاب المحلات', 'For store owners')}</a>
+            <a href={homePath(otherLocale)} lang={otherLocale} hrefLang={otherLocale}>{ar ? 'English' : 'العربية'}</a>
+          </nav>
         </div>
       </div>
       <Hero locale={locale} />
       <JourneyStrip locale={locale} />
-      </div>
 
       <section className="cc-mobile-categories" aria-label={t(locale, 'تصفّح حسب الفئة', 'Shop by category')}>
         {CATEGORY_IDS.map((id) => (
@@ -521,15 +564,20 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           </button>
         ))}
       </section>
-
+      </div>
 
       {showSearch && <form className="cc-mobile-search" role="search" onSubmit={(e) => { e.preventDefault(); void search.submit(); document.getElementById('discover')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}>
-        <button type="submit" className="cc-submit-search" disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
+        <button type="submit" className="cc-submit-search" aria-busy={search.busy} disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
         {searchField('cc-q-mobile')}
         <button type="button" aria-label={t(locale, 'التصفية', 'Filters')} disabled={!filtersReady} aria-expanded={mobileFiltersOpen} aria-controls="cc-filters" onClick={() => {
           const open = !mobileFiltersOpen;
           setMobileFiltersOpen(open);
-          if (open) requestAnimationFrame(() => document.getElementById('cc-filters')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' }));
+          if (open) requestAnimationFrame(() => {
+            const panel = document.querySelector('#cc-filters.is-mobile-open');
+            if (window.matchMedia('(max-width: 600px)').matches) {
+              panel?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'nearest' });
+            }
+          });
         }}>
           <SlidersHorizontal size={19} aria-hidden="true" />
         </button>
@@ -548,7 +596,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type !== 'search') e.preventDefault();
         }} onSubmit={(e) => { e.preventDefault(); void search.submit(); }}>
           <div className="cc-search">
-            <button type="submit" className="cc-submit-search" disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
+            <button type="submit" className="cc-submit-search" aria-busy={search.busy} disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
             {searchField('cc-q')}
             {(query || search.draft) && (
               <button type="button" className="cc-icon-btn" onClick={search.clear} aria-label={t(locale, 'مسح البحث', 'Clear search')}><X size={16} aria-hidden="true" /></button>
@@ -563,11 +611,15 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               <label htmlFor="cc-price-value">{t(locale, 'أقصى سعر (ج.م)', 'Max price (EGP)')}</label>
               <div className="cc-price-controls">
                 <input type="range" aria-label={t(locale, 'أقصى سعر بالجنيه', 'Maximum price in EGP')} min={0} max={MAX_PRICE} step={1} value={max} onChange={(e) => setPriceText(e.target.value)} />
-                <input id="cc-price-value" type="text" dir="ltr" inputMode="numeric" value={priceText}
+                <input id="cc-price-value" type="text" dir="ltr" inputMode="numeric" value={priceText === '' ? '' : nf.format(max)}
                   onFocus={(e) => e.target.select()}
                   onChange={(e) => {
-                    const digits = normalizeDigits(e.target.value);
-                    if (/^\d*$/.test(digits)) setPriceText(digits === '' ? '' : String(Math.min(MAX_PRICE, Number(digits))));
+                    const field = e.currentTarget;
+                    const edit = editBudget(field.value, field.selectionStart, (e.nativeEvent as InputEvent).inputType);
+                    if (!edit) return;
+                    field.value = edit.display;
+                    field.setSelectionRange(edit.caret, edit.caret);
+                    setPriceText(edit.raw);
                   }}
                   onBlur={() => { if (priceText === '') setPriceText(String(MAX_PRICE)); }} />
               </div>
@@ -606,14 +658,14 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
 
         {showSearch && (
           <div className="cc-size-row">
-            {(hasMore || sizes.length > 0 || size) && <>
-              <label htmlFor="cc-size">{t(locale, 'المقاس', 'Size')}</label>
-              <select id="cc-size" value={size} onChange={e => setSize(e.target.value)} disabled={!filtersReady}>
+            {(hasMore || sizes.length > 0 || size) && (
+              <select id="cc-size" aria-label={t(locale, 'المقاس', 'Size')}
+                value={size} onChange={e => setSize(e.target.value)} disabled={!filtersReady}>
                 <option value="">{t(locale, 'كل المقاسات', 'All sizes')}</option>
                 {size && !sizes.includes(size) && <option value={size}>{size}</option>}
-                {sizes.map(value => <option key={value} value={value}>{value}</option>)}
+                {sizes.map(value => <option key={value} value={value}>{value === '5XL+' ? t(locale, 'أكبر من 4XL', 'Over 4XL') : value}</option>)}
               </select>
-            </>}
+            )}
             <select id="cc-price-order" aria-label={t(locale, 'ترتيب القطع حسب السعر بعد الخصم', 'Sort by price after discount')}
               value={order} disabled={!filtersReady} onChange={e => {
                 if (isPriceOrder(e.target.value)) setOrder(e.target.value);
@@ -622,7 +674,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               <option value="ascending">{t(locale, 'الأقل سعرًا', 'Lowest price')}</option>
               <option value="descending">{t(locale, 'الأعلى سعرًا', 'Highest price')}</option>
             </select>
-            {hasMore && !catalogError && !loadingMore && (
+            {hasMore && !metadata?.sizes && !catalogError && !loadingMore && (
               <button type="button" className="cc-load-sizes" disabled={!filtersReady} onClick={() => setAllSizesRequested(true)}>
                 {t(locale, 'تحميل كل المقاسات', 'Load all sizes')}
               </button>
@@ -630,16 +682,23 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
             {hasActiveFilters && <button type="button" onClick={resetFilters}>{t(locale, 'مسح التصفية', 'Clear filters')}</button>}
           </div>
         )}
+        {comparison.loading && <p className="cc-data-message" role="status">
+          {t(locale, 'جارٍ تحميل قطع المقارنة…', 'Loading comparison pieces…')}
+        </p>}
+        {comparison.error && <p className="cc-data-message is-error" role="alert">
+          {t(locale, 'تعذر تحميل بعض قطع المقارنة.', 'Some comparison pieces could not load.')}
+          {' '}<button type="button" className="cc-chip-clear" onClick={comparison.retry}>{t(locale, 'إعادة المحاولة', 'Retry')}</button>
+        </p>}
         {comparisonNotice && <p className="cc-data-message" role="status">{comparisonNotice}</p>}
         <p className="cc-count" role="status" aria-live="polite">
           {!catalog ? null : loadingMore
             ? t(locale, 'جارٍ تحميل بقية النتائج…', 'Loading more results…')
-            : hasMore ? t(locale, `تم تحميل ${nf.format(visible.length)} قطعة حتى الآن`, `${formatNumber(visible.length, locale)} pieces loaded so far`)
-            : ar ? `${nf.format(visible.length)} قطعة` : `${formatNumber(visible.length, locale)} piece${visible.length === 1 ? '' : 's'}`}
+            : hasMore && !results.data?.discovery ? t(locale, `تم تحميل ${nf.format(visible.length)} قطعة حتى الآن`, `${formatNumber(visible.length, locale)} pieces loaded so far`)
+            : ar ? `${nf.format(total)} قطعة` : `${formatNumber(total, locale)} piece${total === 1 ? '' : 's'}`}
           {nearbyLocation ? <> · {t(locale, 'في نطاق 25 كم', 'Within 25 km')}</> : area !== 'all' && <> · {areaName(area)}</>}
         </p>
 
-        {((!accountId && guestSaved.length > 0) || accountFavorites.loadError || accountFavorites.writeError) && (
+        {((!accountId && guestSaved.length > 0) || accountFavorites.loadError) && (
           <div className="cc-saved-controls">
             {!accountId && guestSaved.length > 0 && (
               <a className="cc-saved-link" href={`/${locale}/login`}>{t(locale, 'سجّل الدخول لحفظ القطع في حسابك', 'Sign in to save pieces to your account')}</a>
@@ -648,30 +707,41 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               <span role="alert">{t(locale, 'تعذر تحميل المفضلة.', 'Could not load your favourites.')}</span>
               <button className="cc-chip-clear" type="button" onClick={accountFavorites.retry}>{t(locale, 'إعادة المحاولة', 'Retry')}</button>
             </>}
-            {accountFavorites.writeError && <span role="alert">{t(locale, 'تعذر تحديث المفضلة. حاول مرة أخرى.', 'Could not update your favourites. Try again.')}</span>}
           </div>
         )}
 
         {(catalogLoading || (loadingMore && !visible.length)) && <CatalogPlaceholder />}
         {visible.length > 0 ? (
           <ul className="cc-grid">
-            {visibleProducts.map((p) => {
+            {visibleProducts.map((p, position) => {
               const s = storeById(p.storeId);
               const isSaved = savedIds.has(p.id);
+              const saving = accountFavorites.pendingIds.has(p.id);
+              const saveErrorId = accountFavorites.failedIds.has(p.id) ? `cc-save-error-${p.id}` : undefined;
               const isCompared = compare.includes(p.id);
               const full = !isCompared && selectedIds.length >= MAX_COMPARE;
               const name = ar ? p.ar : p.en;
               return (
                 <li key={p.id} className="cc-card">
                   <div className="cc-card-media">
-                    <ProductLink className="cc-product-image-link" href={`/${locale}/products/${p.id}`} aria-label={ar ? `تفاصيل ${name}` : `Details for ${name}`}><CatalogImage image={p.image} width={700} height={525} alt={name} /></ProductLink>
+                    <ProductLink className="cc-product-image-link" href={`/${locale}/products/${p.id}`} aria-label={ar ? `تفاصيل ${name}` : `Details for ${name}`}><CatalogImage nearViewport={position >= 6} image={p.image} width={700} height={525} alt={name} /></ProductLink>
                     {(p.discountPercent ?? 0) > 0 && <span className="cc-discount-ribbon" data-high-discount={(p.discountPercent ?? 0) > 30 || undefined}>{ar ? `خصم ${nf.format(p.discountPercent!)}٪` : `${p.discountPercent}% OFF`}</span>}
                     {p.offer ? <span className="cc-badge cc-badge-offer" data-high-discount={isDemo && p.offer > 30 || undefined}><Tag size={12} aria-hidden="true" />{isDemo ? (ar ? `خصم ${nf.format(p.offer)}٪` : `${p.offer}% off`) : t(locale, 'عرض من المحل', 'Store offer')}</span> : null}
-                    <button type="button" className={`cc-heart ${isSaved ? 'is-saved' : ''}`} aria-pressed={isSaved} disabled={saveToAccount && (accountFavorites.loading || accountFavorites.loadError || Boolean(accountFavorites.pendingId))} onClick={() => toggleSaved(p.id, isSaved)} aria-label={ar ? `${isSaved ? 'إزالة' : 'حفظ'} ${name} ${isSaved ? 'من المفضلة' : 'في المفضلة'}` : `${isSaved ? 'Remove' : 'Save'} ${name} ${isSaved ? 'from' : 'to'} favourites`}>
+                    <button type="button" className={`cc-heart ${isSaved ? 'is-saved' : ''}`}
+                      aria-pressed={isSaved} aria-busy={saving} aria-describedby={saveErrorId}
+                      disabled={checkingAccount || accountFavorites.loading || accountFavorites.loadError || saving}
+                      onClick={event => void toggleSaved(p.id, isSaved, event.currentTarget)}
+                      aria-label={saving ? t(locale, `جارٍ تحديث المفضلة، ${name}`, `Updating favourites for ${name}`)
+                        : ar ? `${isSaved ? 'إزالة' : 'حفظ'} ${name} ${isSaved ? 'من المفضلة' : 'في المفضلة'}` : `${isSaved ? 'Remove' : 'Save'} ${name} ${isSaved ? 'from' : 'to'} favourites`}>
                       <Heart size={18} fill={isSaved ? 'currentColor' : 'none'} aria-hidden="true" />
                     </button>
                   </div>
                   <div className="cc-card-body">
+                    {saveErrorId && <p id={saveErrorId} className="cc-save-error" role="alert">
+                      <span className="cc-sr">{name} — </span>
+                      {isSaved ? t(locale, 'تعذّرت الإزالة. حاول مجددًا.', 'Could not remove. Try again.')
+                        : t(locale, 'تعذّر الحفظ. حاول مجددًا.', 'Could not save. Try again.')}
+                    </p>}
                     <p className="cc-card-cat">{ar ? CATEGORY_LABEL[p.category].ar : CATEGORY_LABEL[p.category].en}<span className="cc-phone-area" title={areaName(s.areaId)}><MapPin size={11} aria-hidden="true" /><span>{areaName(s.areaId)}</span></span></p>
                     <div className="cc-card-title">
                       <h3>{name}</h3>
@@ -694,7 +764,10 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                       <WhatsAppLink product={p} phone={s.phone} number={s.whatsapp} locale={locale} compact shortLabel={t(locale, 'راسل المحل', 'Message')} />
                     </div>
                     <div className="cc-card-actions">
-                      <button type="button" className={`cc-compare-btn ${isCompared ? 'is-active' : ''}`} aria-pressed={isCompared} disabled={full || !selectionReady} onClick={() => toggleCompare(p.id)} title={full ? t(locale, 'يمكن مقارنة ثلاث قطع كحد أقصى', 'You can compare up to three pieces') : undefined}>
+                      <button type="button" className={`cc-compare-btn ${isCompared ? 'is-active' : ''}`} aria-pressed={isCompared} disabled={full || !selectionReady} onClick={(event) => {
+                        if (!isCompared) compareSource.current = event.currentTarget;
+                        toggleCompare(p.id);
+                      }} title={full ? t(locale, 'يمكن مقارنة ثلاث قطع كحد أقصى', 'You can compare up to three pieces') : undefined}>
                         {isCompared ? <Check size={15} aria-hidden="true" /> : <CompareScale size={17} />}
                         {isCompared ? t(locale, 'ضمن المقارنة', 'Comparing') : t(locale, 'قارن', 'Compare')}
                         <span className="cc-sr"> {name}</span>
@@ -709,14 +782,14 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               );
             })}
           </ul>
-        ) : catalog && !hasMore && (
+        ) : catalog && !hasMore && !loadingMore && !catalogError && (
           <div className="cc-empty">
             <p><b>{t(locale, 'لا توجد قطع تطابق اختياراتك.', 'No pieces match your choices.')}</b></p>
             <p>{t(locale, 'جرّب منطقة أو فئة أخرى، أو ارفع حد السعر.', 'Try another area or category, or raise the price limit.')}</p>
             <button type="button" className="cc-btn cc-btn-primary" onClick={resetFilters}>{t(locale, 'عرض كل القطع', 'Show everything')}</button>
           </div>
         )}
-        {catalogError && hasMore && (
+        {catalogError && catalog && (
           <p className="cc-data-message is-error" role="alert">
             {t(locale, 'تعذر تحميل بقية النتائج.', 'Could not load the remaining results.')}
             {' '}<button type="button" className="cc-chip-clear" onClick={retry}>{t(locale, 'إعادة المحاولة', 'Retry')}</button>
@@ -728,7 +801,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               type="button"
               className="cc-btn cc-btn-ghost cc-btn-dark"
               disabled={loadingMore && visible.length <= visibleProductLimit}
-              onClick={() => setProductPage({ key: productFilterKey, limit: visibleProductLimit + DISPLAY_BATCH })}
+              onClick={() => setPageLimit(visibleProductLimit + DISPLAY_BATCH)}
             >
               {loadingMore && visible.length <= visibleProductLimit
                 ? t(locale, 'جارٍ التحميل…', 'Loading…')
@@ -752,7 +825,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         <div className="cc-mobile-store-rail">
           {relatedStores.slice(0, 6).map((store) => (
             <a key={store.id} className="cc-mobile-store-card" href={`/${locale}/stores/${store.slug}`}>
-              <CatalogImage image={store.image} width={420} height={280} alt={ar ? store.ar : store.en} />
+              <CatalogImage nearViewport image={store.image} width={420} height={280} alt={ar ? store.ar : store.en} />
               <span>{ar ? store.ar : store.en}</span>
               <small><MapPin size={12} aria-hidden="true" />{areaName(store.areaId)}</small>
             </a>
@@ -774,7 +847,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
             const address = ar ? s.addressAr : s.addressEn;
             return (
               <li key={s.id} className="cc-store-card">
-                <CatalogImage image={s.image} width={700} height={525} alt={ar ? s.ar : s.en} />
+                <CatalogImage nearViewport image={s.image} width={700} height={525} alt={ar ? s.ar : s.en} />
                 <div>
                   <p className="cc-card-cat">{areaName(s.areaId)}</p>
                   <h3><a href={`/${locale}/stores/${s.slug}`}>{ar ? s.ar : s.en}</a></h3>
@@ -827,7 +900,13 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
           )}
           <div className="cc-compare-bar">
             {compare.length === MAX_COMPARE && <small role="status">{t(locale, 'لاستبدال قطعة، احذفها من المقارنة أولًا.', 'Remove a piece to replace it.')}</small>}
-            <p className="cc-compare-title"><CompareScale size={17} /><b>{t(locale, 'المقارنة', 'Compare')}</b><span>{nf.format(compare.length)}/{nf.format(MAX_COMPARE)}</span></p>
+            <p className="cc-compare-title">
+              <CompareScale size={17} />
+              <b>{t(locale, 'المقارنة', 'Compare')}</b>
+              <span className="cc-compare-count" aria-live="polite" aria-atomic="true">
+                {nf.format(compare.length)}{t(locale, ' من ', ' of ')}{nf.format(MAX_COMPARE)}
+              </span>
+            </p>
             <ul>
               {compare.map((id) => {
                 const p = productById(id);

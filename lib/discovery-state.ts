@@ -11,6 +11,22 @@ export function normalizeDigits(value: string) {
   return value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16));
 }
 
+// Keep the home budget as ungrouped whole pounds for the slider, search and
+// navigation state. Place the caret relative to the digits on its right.
+export function editBudget(value: string, selection: number | null, inputType: string) {
+  const typed = normalizeDigits(value).replace(/٬/g, ',');
+  if (inputType === 'insertFromPaste' && !/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(typed)) return null;
+  const digits = typed.replace(/,/g, '');
+  if (!/^\d*$/.test(digits)) return null;
+  const raw = digits === '' ? '' : String(Math.min(MAX_PRICE, Number(digits)));
+  const display = raw.replace(/\B(?=(\d{3})+$)/g, ',');
+  let tail = typed.slice(selection ?? typed.length).replace(/,/g, '').length;
+  let caret = display.length;
+  while (caret && tail) if (display[--caret] !== ',') tail--;
+  if (display[caret - 1] === ',' && inputType === 'deleteContentBackward') caret--;
+  return { raw, display, caret };
+}
+
 export function normalize(value: string) {
   return normalizeDigits(value).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا')
     .replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
@@ -47,6 +63,7 @@ export type ReturnState = {
   limit: number;
   offset: number;
   term: string;
+  searchRequestId?: string;
 };
 
 // Navigation only. The term has already been submitted. Never restore coordinates or credentials.
@@ -60,5 +77,10 @@ export function parseReturnState(raw: unknown, account: string | null): ReturnSt
     s.limit < 1 || s.limit > 2000 || !Number.isFinite(s.offset) || !s.attributes) return null;
   const { color, fabric, pattern, piece_type } = s.attributes;
   if (![color, fabric, pattern, piece_type].every(v => typeof v === 'string' && v.length <= 100)) return null;
-  return { ...s, attributes: { color, fabric, pattern, piece_type } };
+  const result = { ...s, attributes: { color, fabric, pattern, piece_type } };
+  if (!account || !s.term || typeof s.searchRequestId !== 'string' ||
+    !/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(s.searchRequestId)) {
+    delete result.searchRequestId;
+  }
+  return result;
 }

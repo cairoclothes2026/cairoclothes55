@@ -1,7 +1,7 @@
 import type { CatalogData } from './catalog';
 
-// Public reads only. A page key includes the exact previous snapshot, never just the cursor.
-type ReadKey = 'discovery' | 'all' | CatalogData;
+// Public reads only. A page key always includes its complete filter and cursor.
+type ReadKey = 'discovery' | 'all' | `page:${string}` | `compare:${string}`;
 type PendingRead = {
   controller: AbortController;
   consumers: number;

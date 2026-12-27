@@ -30,7 +30,7 @@ export function CategoryProductCard({ product, locale, stores, areas }: Props) {
             width={600}
             height={750}
             alt={ar ? product.ar : product.en}
-            sizes="(max-width: 680px) 50vw, (max-width: 1000px) 33vw, 25vw"
+          sizes="(max-width: 600px) 33vw, (max-width: 680px) 50vw, (max-width: 1000px) 33vw, 25vw"
           />
           {discount > 0 && (
             <span className="cc-category-discount" data-high-discount={discount > 30 || undefined}>
@@ -55,7 +55,7 @@ export function CategoryProductCard({ product, locale, stores, areas }: Props) {
           {area && <small>{ar ? area.ar : area.en}</small>}
         </a>
       )}
-      <WhatsAppLink number={store?.whatsapp} phone={store?.phone} product={product} locale={locale} />
+      <WhatsAppLink number={store?.whatsapp} phone={store?.phone} product={product} locale={locale} compact />
     </article>
   );
 }

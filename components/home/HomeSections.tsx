@@ -34,6 +34,7 @@ export function DemoNotice({ locale, isDemo = true }: { locale: Locale; isDemo?:
 }
 
 export function Hero({ locale }: { locale: Locale }) {
+  const still = '/images/cc-walk-frame-17-2.webp';
   return (
     <section className="cc-hero" aria-labelledby="hero-title">
       <div className="cc-hero-copy">
@@ -47,19 +48,14 @@ export function Hero({ locale }: { locale: Locale }) {
           <a className="cc-btn cc-btn-ghost" href={`/${locale}/stores`}>{t(locale, 'تصفح المحلات', 'Browse stores')}</a>
         </div>
       </div>
-      <figure className="cc-hero-media">
-        <picture>
-          <source media="(max-width: 600px)" srcSet="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" />
-          <Image
-            src="/images/cairo-shopping-family.webp"
-            alt={t(locale, 'رجل وسيدة تتوسطهما طفلة بفستان برتقالي في شارع محلات ملابس بالقاهرة', 'A man and woman walking with a girl in an orange dress between them, outside Cairo clothing shops')}
-            width={2172}
-            height={724}
-            loading="eager"
-            fetchPriority="high"
-            unoptimized
-          />
-        </picture>
+      <figure className="cc-hero-media" data-cc-scene={still} role="img"
+        aria-label={t(locale, 'رجل وسيدة تتوسطهما طفلة بفستان برتقالي في شارع محلات ملابس بالقاهرة', 'A man and woman walking with a girl in an orange dress between them, outside Cairo clothing shops')}>
+        <noscript>
+          <picture>
+            <source media="(max-width: 600px)" srcSet="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" />
+            <Image src={still} alt="" width={2172} height={724} loading="eager" unoptimized />
+          </picture>
+        </noscript>
       </figure>
     </section>
   );
@@ -72,19 +68,23 @@ export function JourneyStrip({ locale }: { locale: Locale }) {
     { icon: MapPin, ar: 'اعرف المكان', en: 'Find the store', dar: 'العنوان ورقم الهاتف واللوكيشن', den: 'address, phone number and location' },
     { icon: Footprints, ar: 'زر واشترِ', en: 'Visit & buy', dar: 'الشراء يتم مباشرة من المحل', den: 'purchase happens at the store' },
   ];
+  const items = steps.map((s, i) => (
+    <li key={s.en}>
+      <span className="cc-journey-icon" aria-hidden="true"><s.icon size={20} /></span>
+      <div>
+        <b><span aria-hidden="true">{String(i + 1).padStart(2, '0')}</span> {t(locale, s.ar, s.en)}</b>
+        <span>{t(locale, s.dar, s.den)}</span>
+      </div>
+    </li>
+  ));
   return (
-    <section className="cc-journey" aria-label={t(locale, 'كيف يعمل الدليل', 'How the guide works')}>
-      <ol>
-        {steps.map((s, i) => (
-          <li key={s.en}>
-            <span className="cc-journey-icon" aria-hidden="true"><s.icon size={20} /></span>
-            <div>
-              <b><span aria-hidden="true">{String(i + 1).padStart(2, '0')}</span> {t(locale, s.ar, s.en)}</b>
-              <span>{t(locale, s.dar, s.den)}</span>
-            </div>
-          </li>
-        ))}
-      </ol>
+    <section className="cc-journey cc-strip" aria-label={t(locale, 'كيف يعمل الدليل', 'How the guide works')}>
+      <div className="cc-strip-window">
+        <div className="cc-strip-track">
+          <ol>{items}</ol>
+          <ol aria-hidden="true">{items}</ol>
+        </div>
+      </div>
     </section>
   );
 }

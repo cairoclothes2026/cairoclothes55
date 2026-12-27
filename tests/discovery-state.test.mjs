@@ -1,7 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalize, parseReturnState, toggleId, comparisonIds } from '../lib/discovery-state.ts';
-import { salePrice } from '../lib/number-format.ts';
+import { editBudget, normalize, parseReturnState, toggleId, comparisonIds } from '../lib/discovery-state.ts';
+import { formatNumber, salePrice } from '../lib/number-format.ts';
+
+test('group budget digits without leaking separators to state or jumping the caret', () => {
+  assert.deepEqual(editBudget('1000', 4, 'insertText'), { raw: '1000', display: '1,000', caret: 5 });
+  assert.deepEqual(editBudget('١٠٬٠٠٠', null, 'insertFromPaste'), { raw: '10000', display: '10,000', caret: 6 });
+  assert.deepEqual(editBudget('1,2۳0', 4, 'insertText'), { raw: '1230', display: '1,230', caret: 4 });
+  assert.equal(editBudget('1234', 1, 'deleteContentBackward').caret, 1);
+  assert.equal(editBudget('1234', 1, 'deleteContentForward').caret, 2);
+  assert.equal(editBudget('', 0, 'deleteContentBackward').raw, '');
+  assert.equal(editBudget('0', 1, 'insertText').raw, '0');
+  assert.equal(editBudget('10001', 5, 'insertText').raw, '10000');
+  assert.equal(editBudget('1,2', null, 'insertFromPaste'), null);
+  assert.equal(editBudget('12abc', null, 'insertFromPaste'), null);
+  for (const locale of ['ar', 'en']) {
+    assert.equal(formatNumber(1500, locale), '1,500');
+    assert.equal(formatNumber(salePrice(2501, 50), locale), '1,250.5');
+  }
+});
 
 test('Arabic spelling and digits are searchable without disturbing sizes', () => {
   assert.equal(normalize('  أَزْرَق ٤٢ XL '), 'ازرق 42 xl');

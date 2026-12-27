@@ -8,12 +8,14 @@ import { attributeKeys, emptyAttributes, type Attributes } from '@/lib/garment-a
 import { GarmentSelect } from '@/components/GarmentSelect';
 import { formatDate, formatNumber, salePrice } from '@/lib/number-format';
 import { getCurrentMapLocation } from '@/lib/browser-location';
-import { compressProductImage, productImageExtension } from '@/lib/product-image';
+import { compressProductImage } from '@/lib/product-image';
+import { pendingFormIntent } from '@/lib/store-application-intent';
 import { countListingImages, storeImageLimit } from '@/lib/store-image-quota';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase';
 import { AuthProviderButtons } from '@/components/AuthProviderButtons';
 import { AccountDeletion } from '@/components/AccountDeletion';
 import { legalRegistrationStatus, registrationContinuationPath } from '@/lib/legal-registration';
+import { priceStep } from '@/lib/price-step';
 import { StoreAddressForm } from '@/components/StoreAddressForm';
 import { StorePhoneForm } from '@/components/StorePhoneForm';
 import { PageBrand } from '@/components/PageBrand';
@@ -55,10 +57,41 @@ const blankDraft: Draft = {
   name_ar: '', name_en: '', description_ar: '', description_en: '',
   category: 'women', price_egp: '', discount_percent: '0', sizes: '', image_url: '', available: true,
 };
-const SIZE_OPTIONS = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
+const SIZE_OPTIONS = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL+'];
 
 function translate(locale: Locale, arabic: string, english: string) {
   return locale === 'ar' ? arabic : english;
+}
+
+function StoreApplicationStatus({ store, locale }: { store: StoreRow; locale: Locale }) {
+  const tx = (ar: string, en: string) => translate(locale, ar, en);
+  const name = locale === 'ar' ? store.name_ar || store.name_en : store.name_en || store.name_ar;
+  let heading, detail;
+  switch (store.status) {
+    case 'pending':
+      heading = tx('طلب المحل قيد المراجعة', 'Store application under review');
+      detail = tx('لن يظهر المحل للزوار قبل الموافقة على الطلب.', 'Your store will appear to visitors after approval.');
+      break;
+    case 'active':
+      heading = tx('تم اعتماد المحل', 'Store approved');
+      detail = tx('يمكنك الآن إضافة المنتجات وتحديثها.', 'You can now add and update products.');
+      break;
+    case 'rejected':
+      heading = tx('تم رفض طلب المحل', 'Store application rejected');
+      detail = tx('تواصل مع إدارة الموقع للاستفسار عن الطلب.', 'Contact site support about your application.');
+      break;
+    case 'paused':
+      heading = tx('المحل موقوف مؤقتًا', 'Store paused');
+      detail = tx('المحل مخفي عن الزوار. تواصل مع إدارة الموقع للمساعدة.', 'Your store is hidden from visitors. Contact site support for help.');
+      break;
+    default:
+      return null;
+  }
+  const state = store.status === 'active' ? ' is-success' : store.status === 'rejected' ? ' is-error' : '';
+  return <div className={'admin-state merchant-application-status' + state} role="status" aria-atomic="true">
+    <strong><bdi>{name}</bdi> · {heading}</strong>
+    <p>{detail}</p>
+  </div>;
 }
 
 function copyProduct(product: ProductRow): Draft {
@@ -82,12 +115,10 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const configured = isSupabaseConfigured();
   const [access, setAccess] = useState<'checking' | 'not-configured' | 'signed-out' | 'ready'>(() => configured ? 'checking' : 'not-configured');
   const [userEmail, setUserEmail] = useState('');
+  const [accountId, setAccountId] = useState('');
   const [connectedProviders, setConnectedProviders] = useState<string[]>([]);
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [selectedStoreId, setSelectedStoreId] = useState('');
-  const [storeNameArDraft, setStoreNameArDraft] = useState('');
-  const [storeNameEnDraft, setStoreNameEnDraft] = useState('');
-  const [savingStoreName, setSavingStoreName] = useState(false);
   const [locationDraft, setLocationDraft] = useState('');
   const [savingLocation, setSavingLocation] = useState(false);
   const [detectingLocation, setDetectingLocation] = useState(false);
@@ -97,7 +128,8 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [draft, setDraft] = useState<Draft>(blankDraft);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [editingId, setEditingId] = useState('');
+  const [editing, setEditing] = useState<{ id: string; updatedAt: string; stale?: boolean } | null>(null);
+  const editingId = editing?.id;
   const [showForm, setShowForm] = useState(false);
   const [pause, setPause] = useState<{ until: number; upload: boolean; seconds: number } | null>(null);
   const paused = pause && (!pause.upload || imageFile) ? pause.seconds : 0;
@@ -120,8 +152,8 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const priceRequest = useRef<AbortController | null>(null);
+  const pendingPhoto = useRef<{ source: File; upload: File; digest: number[] } | null>(null);
   const [savingPriceId, setSavingPriceId] = useState('');
-  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [reloadKey, setReloadKey] = useState(0);
   const [productRefresh, setProductRefresh] = useState(0);
 
@@ -130,6 +162,10 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   const activeStores = useMemo(() => stores.filter((store) => store.status === 'active'), [stores]);
   const imageCount = countListingImages(products);
   const imageLimitReached = imageCount >= storeImageLimit;
+  const imageRequirements = tx(
+    'اختر صورة JPG أو PNG أو WebP بحجم أقصاه 20 ميجابايت قبل الضغط و5 ميجابايت بعده.',
+    'Choose a JPG, PNG, or WebP image up to 20 MB before compression and 5 MB after.',
+  );
   const imageLimitMessage = tx(
     `وصل المحل إلى حدّ الصور المسموح به (${storeImageLimit} صورة). يمكنك تعديل المنتجات واستبدال صورها الحالية.`,
     `This store has reached its ${storeImageLimit}-image limit. You can still edit products and replace existing images.`,
@@ -147,6 +183,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         const legal = await legalRegistrationStatus(supabase);
         if (!active) return;
         if (legal.required) { window.location.replace(registrationContinuationPath(locale)); return; }
+        setAccountId(user.id);
         setUserEmail(user.email ?? '');
         setConnectedProviders((user.identities ?? []).map((identity) => identity.provider));
 
@@ -168,8 +205,6 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         setStores(result.stores);
         const firstStore = result.stores.find((store) => store.status === 'active') ?? result.stores[0];
         setSelectedStoreId(firstStore?.id ?? '');
-        setStoreNameArDraft(firstStore?.name_ar ?? '');
-        setStoreNameEnDraft(firstStore?.name_en ?? '');
         setLocationDraft(firstStore?.location_url ?? '');
         setAccess('ready');
       } catch {
@@ -240,6 +275,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
     setProducts([]);
     setStores([]);
     setSelectedStoreId('');
+    setAccountId('');
     setUserEmail('');
     setNotice(null);
   }
@@ -267,36 +303,6 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
     }
   }
 
-  async function saveStoreName(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedStore || selectedStore.member_role !== 'owner') return;
-    if (!storeNameArDraft.trim() && !storeNameEnDraft.trim()) {
-      setNotice({ kind: 'error', text: tx('أدخل اسم المحل بالعربية أو الإنجليزية على الأقل.', 'Enter the store name in Arabic or English.') });
-      return;
-    }
-    setSavingStoreName(true);
-    setNotice(null);
-    try {
-      const response = await fetch('/api/merchant/store-name', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ store_id: selectedStore.id, name_ar: storeNameArDraft, name_en: storeNameEnDraft }),
-      });
-      const result = await response.json() as { name_ar?: string; name_en?: string; error?: string };
-      if (!response.ok || !result.name_ar || !result.name_en) throw new Error(result.error ?? 'name_not_saved');
-      setStores((current) => current.map((store) => store.id === selectedStore.id
-        ? { ...store, name_ar: result.name_ar!, name_en: result.name_en! }
-        : store));
-      setStoreNameArDraft(result.name_ar);
-      setStoreNameEnDraft(result.name_en);
-      setNotice({ kind: 'success', text: tx('تم تحديث اسم المحل. سيظهر الاسم الجديد في صفحات عرضه.', 'Store name updated. The new name will appear on its public pages.') });
-    } catch {
-      setNotice({ kind: 'error', text: tx('تعذر تحديث اسم المحل. تحقق من الاسمين وحاول مرة أخرى.', 'Could not update the store name. Check both names and try again.') });
-    } finally {
-      setSavingStoreName(false);
-    }
-  }
-
   async function detectStoreLocation() {
     setDetectingLocation(true);
     setNotice(null);
@@ -316,7 +322,8 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   }
 
   function beginCreate() {
-    setEditingId('');
+    pendingPhoto.current = null;
+    setEditing(null);
     setDraft(blankDraft);
     setImageFile(null);
     setShowForm(true);
@@ -324,7 +331,8 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   }
 
   function beginEdit(product: ProductRow) {
-    setEditingId(product.id);
+    pendingPhoto.current = null;
+    setEditing({ id: product.id, updatedAt: product.updated_at });
     setDraft(copyProduct(product));
     setImageFile(null);
     setShowForm(true);
@@ -333,7 +341,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedStoreId || busy || paused) return;
+    if (!selectedStoreId || busy || paused || editing?.stale) return;
     if (!editingId && imageLimitReached) {
       setNotice({ kind: 'error', text: imageLimitMessage });
       return;
@@ -341,17 +349,28 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
     setBusy(true);
     setNotice(null);
     try {
-      if (imageFile && !productImageExtension(imageFile)) throw new Error('invalid_image');
-      const uploadImage = imageFile ? await compressProductImage(imageFile) : null;
       const payload = {
         ...draft,
         store_id: selectedStoreId,
-        ...(editingId ? { product_id: editingId } : {}),
+        ...(editing ? { product_id: editing.id, previous_updated_at: editing.updatedAt } : {}),
         price_egp: Number(draft.price_egp),
         discount_percent: Number(draft.discount_percent),
         sizes: draft.sizes.split(',').map((size) => size.trim()).filter(Boolean),
       };
       const json = JSON.stringify(payload);
+      // Reuse the encoded bytes across retries. Only a digest and a random
+      // key survive a tab reload, never the photo or the listing details.
+      let uploadImage = null;
+      let creation = null;
+      if (imageFile && !editing) {
+        if (pendingPhoto.current?.source !== imageFile) {
+          const upload = await compressProductImage(imageFile);
+          const hash = await crypto.subtle.digest('SHA-256', await upload.arrayBuffer());
+          pendingPhoto.current = { source: imageFile, upload, digest: Array.from(new Uint8Array(hash)) };
+        }
+        uploadImage = pendingPhoto.current.upload;
+        creation = await pendingFormIntent('product', accountId, [json, pendingPhoto.current.digest]);
+      } else if (imageFile) uploadImage = await compressProductImage(imageFile);
       const form = uploadImage ? new FormData() : null;
       if (form && uploadImage) {
         form.set('product', json);
@@ -359,7 +378,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       }
       const response = await fetch('/api/merchant/products', {
         method: editingId ? 'PATCH' : 'POST',
-        headers: form ? undefined : { 'Content-Type': 'application/json' },
+        headers: creation ? { 'Idempotency-Key': creation.id } : form ? undefined : { 'Content-Type': 'application/json' },
         body: form ?? json,
       });
       const result = await response.json() as { error?: string; retry_after?: number };
@@ -369,15 +388,43 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         setPause({ until: Date.now() + seconds * 1000, seconds, upload: Boolean(uploadImage) });
         return;
       }
-      if (!response.ok) throw new Error(result.error ?? 'save_failed');
+      if (!response.ok) {
+        // A confirmed rejection can leave the previous path claimed for cleanup.
+        if (result.error === 'product_save_failed' || result.error === 'store_image_limit' || result.error === 'product_deleted') {
+          creation?.complete();
+        }
+        throw new Error(result.error ?? 'save_failed');
+      }
+      creation?.complete();
+      pendingPhoto.current = null;
       setNotice({ kind: 'success', text: editingId ? tx('تم تحديث المنتج.', 'Product updated.') : tx('تمت إضافة المنتج.', 'Product added.') });
       setShowForm(false);
-      setEditingId('');
+      setEditing(null);
       setDraft(blankDraft);
       setImageFile(null);
       setProductRefresh((value) => value + 1);
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
+      if (!editing && code === 'product_deleted') {
+        setShowForm(false);
+        pendingPhoto.current = null;
+        setNotice({ kind: 'error', text: tx(
+          'حُذف المنتج بعد إضافته. راجع قائمة المنتجات قبل إضافة منتج جديد.',
+          'This product was deleted after it was added. Review the list before adding a new product.',
+        ) });
+        setProductRefresh(value => value + 1);
+        return;
+      }
+      if (editing && (code === 'product_changed' || code === 'missing_product_revision')) {
+        // Keep the draft for copying. Never rebase it onto the refreshed row automatically.
+        setEditing({ ...editing, stale: true });
+        setNotice({ kind: 'error', text: tx(
+          'تغيّرت بيانات المنتج. لم نحفظ تعديلاتك. انسخ ما تريد الاحتفاظ به، ثم أغلق النموذج وافتح المنتج من جديد لمراجعة آخر تحديث.',
+          'This product changed. Your edits were not saved. Copy anything you want to keep, then close the form and reopen the product to review the latest version.',
+        ) });
+        setProductRefresh(value => value + 1);
+        return;
+      }
       if (code === 'store_image_limit') {
         setNotice({ kind: 'error', text: imageLimitMessage });
         setProductRefresh((value) => value + 1);
@@ -386,7 +433,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       const message = code === 'store_not_active'
         ? tx('يمكن إضافة المنتجات بعد اعتماد المحل.', 'Products can be added after the store is approved.')
         : code === 'invalid_image'
-          ? tx('اختر صورة JPG أو PNG أو WebP لا يتجاوز حجمها 5 ميجابايت.', 'Choose a JPG, PNG, or WebP image up to 5 MB.')
+          ? imageRequirements
           : code === 'image_upload_failed'
             ? tx('تعذر رفع الصورة. حاول مرة أخرى، وإذا استمر الخطأ تواصل مع دعم الموقع.', 'Could not upload the image. Try again or contact site support.')
             : code === 'authentication_required' || code === 'store_access_denied'
@@ -398,32 +445,24 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
     }
   }
 
-  async function savePrice(product: ProductRow, value: number | string | undefined) {
-    if (value === undefined || priceRequest.current || product.store_id !== selectedStoreId || loadingProducts) return;
-    const previousPrice = Number(product.price_egp);
-    const nextPrice = value === '' ? NaN : Number(value);
-    function clearDraft() {
-      setPriceDrafts((current) => {
-        const next = { ...current };
-        delete next[product.id];
-        return next;
-      });
-    }
-    if (!Number.isFinite(nextPrice) || nextPrice < 0 || nextPrice > 10000000) {
-      clearDraft();
-      setNotice({ kind: 'error', text: tx('أدخل سعرًا من صفر إلى 10,000,000 جنيه.', 'Enter a price from 0 to 10,000,000 EGP.') });
-      return;
-    }
-    if (nextPrice === previousPrice) {
-      clearDraft();
-      return;
-    }
+  function confirmStep(product: ProductRow, direction: -1 | 1) {
+    const result = priceStep(Number(product.price_egp), Number(product.discount_percent), direction);
+    if (!result || priceRequest.current || busy) return;
+    const money = (n: number) => n.toLocaleString('en-US');
+    const prompt = tx(
+      `تغيير سعر بيع «${product.name_ar}» من ${money(result.sale)} إلى ${money(result.next)} جنيه؟ السعر قبل الخصم هيبقى ${money(result.base)} جنيه بنفس نسبة الخصم.`,
+      `Change the sale price of “${product.name_en}” from ${money(result.sale)} to ${money(result.next)} EGP? The list price will be ${money(result.base)} EGP at the same discount.`,
+    );
+    if (window.confirm(prompt)) void savePrice(product, result.base);
+  }
 
+  async function savePrice(product: ProductRow, nextPrice: number) {
+    if (priceRequest.current || product.store_id !== selectedStoreId || loadingProducts) return;
+    const previousPrice = Number(product.price_egp);
     const controller = new AbortController();
     priceRequest.current = controller;
     setSavingPriceId(product.id);
     setNotice(null);
-    setPriceDrafts((current) => ({ ...current, [product.id]: String(nextPrice) }));
     try {
       const response = await fetch('/api/merchant/products', {
         method: 'PATCH',
@@ -435,6 +474,7 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
           product_id: product.id,
           price_egp: nextPrice,
           previous_price_egp: previousPrice,
+          previous_discount_percent: Number(product.discount_percent),
         }),
       });
       const result = await response.json() as { product?: ProductRow; error?: string };
@@ -454,12 +494,12 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       }
     } finally {
       priceRequest.current = null;
-      clearDraft();
       setSavingPriceId('');
     }
   }
 
   async function deleteProduct(product: ProductRow) {
+    if (busy || loadingProducts || product.store_id !== selectedStoreId) return;
     if (!window.confirm(tx('هل تريد حذف هذا المنتج؟', 'Delete this product?'))) return;
     setBusy(true);
     setNotice(null);
@@ -467,9 +507,20 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
       const response = await fetch('/api/merchant/products', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ store_id: selectedStoreId, product_id: product.id }),
+        body: JSON.stringify({ store_id: selectedStoreId, product_id: product.id, previous_updated_at: product.updated_at }),
       });
-      if (!response.ok) throw new Error('delete_failed');
+      if (!response.ok) {
+        const { error } = await response.json() as { error?: string };
+        if (error === 'product_changed' || error === 'missing_product_revision' || error === 'product_not_found') {
+          setNotice({ kind: 'error', text: error === 'product_not_found'
+            ? tx('لم يعد المنتج موجودًا في المحل.', 'This product is no longer in the store.')
+            : tx('تغيّرت بيانات المنتج، فلم نحذفه. راجع آخر تحديث قبل محاولة الحذف مرة أخرى.',
+              'This product changed and was not deleted. Review the latest version before trying again.') });
+          setProductRefresh(value => value + 1);
+          return;
+        }
+        throw new Error('delete_failed');
+      }
       setNotice({ kind: 'success', text: tx('تم حذف المنتج.', 'Product deleted.') });
       setProductRefresh((value) => value + 1);
     } catch {
@@ -485,8 +536,16 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
   if (access === 'not-configured') return <main className="onboarding-page" dir={ar ? 'rtl' : 'ltr'}><section className="onboarding-card"><div className="onboarding-message error">{tx('إدارة المنتجات غير متاحة في النسخة التجريبية.', 'Product management is unavailable in the demo version.')}</div></section></main>;
   if (access === 'signed-out') return (
     <main className="onboarding-page" dir={ar ? 'rtl' : 'ltr'}>
-      <header className="onboarding-header"><PageBrand locale={locale} subtitle={tx('مساحة التاجر', 'MERCHANT SPACE')} /><a href={`/${locale}/join-store`}>{tx('انضم كمحل', 'Join as a store')} ↗</a></header>
-      <section className="onboarding-card"><div className="eyebrow dark"><span/> {tx('تسجيل دخول موحد', 'ONE SIGN-IN')}</div><h1>{tx('تسجيل الدخول', 'Sign in')}</h1><p>{tx('استخدم صفحة الدخول الموحدة؛ سنحوّلك تلقائيًا إلى مساحة المحل أو حساب المتسوق.', 'Use the unified sign-in page. We will direct you to the store space or shopper account.')}</p>
+      <header className="cc-merchant-bar">
+        <a href={ar ? '/' : '/en'} aria-label={tx('مساحة التاجر، العودة للرئيسية', 'Merchant space, back to home')}>{tx('مساحة التاجر', 'Merchant space')}</a>
+        <a className="cc-merchant-join" href={`/${locale}/join-store`}>{tx('انضم كمحل', 'Join as a store')} <span aria-hidden="true">{ar ? '↖' : '↗'}</span></a>
+      </header>
+      <section className="onboarding-card cc-merchant-login">
+        <div className="cc-merchant-heading">
+          <div>{tx('تسجيل دخول موحد', 'ONE SIGN-IN')}</div>
+          <h1>{tx('تسجيل الدخول', 'Sign in')}</h1>
+        </div>
+        <p>{tx('استخدم صفحة الدخول الموحدة؛ سنحوّلك تلقائيًا إلى مساحة المحل أو حساب المتسوق.', 'Use the unified sign-in page. We will direct you to the store space or shopper account.')}</p>
         <a className="primary-btn sign-in-submit" href={`/${locale}/login`}>{tx('الانتقال إلى تسجيل الدخول', 'Go to sign in')} ↗</a><a className="outline-btn new-account-link" href={`/${locale}/register`}>{tx('حساب جديد', 'Create an account')}</a>
       </section>
     </main>
@@ -511,20 +570,24 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
 
         </header>
         <div className="dash-content">
+          {selectedStore && !loadError && <StoreApplicationStatus store={selectedStore} locale={locale} />}
           {dashboardView === 'preview' ? <section className="merchant-preview-section"><div className="eyebrow dark"><span/> {tx('معاينة للعرض فقط', 'READ-ONLY PREVIEW')}</div><h1>{selectedStore ? (ar ? selectedStore.name_ar : selectedStore.name_en) : tx('معاينة صفحة المحل', 'Store page preview')}</h1><p>{tx('هكذا ستظهر المنتجات للزوار في صفحة المحل.', 'This is how the products appear to visitors on your store page.')}</p>{!products.length ? <p className="admin-state">{tx('لا توجد منتجات لعرضها بعد.', 'No products to preview yet.')}</p> : <div className="merchant-preview-grid">{products.map((product) => { const discount = Number(product.discount_percent ?? 0); const price = Number(product.price_egp); const image = product.images?.[0]; return <article className="merchant-preview-card" key={product.id}><div className="merchant-preview-photo">{image ? <div role="img" aria-label={ar ? product.name_ar : product.name_en} style={{ backgroundImage: `url("${image.replace(/["\\]/g, "")}")` }} /> : <ImagePlus size={24}/>} {discount > 0 && <span data-high-discount={discount > 30 || undefined}>{ar ? `خصم ${formatNumber(discount, locale)}٪` : `${formatNumber(discount, locale)}% OFF`}</span>}</div><div className="merchant-preview-info"><small>{tx(product.category === 'men' ? 'رجال' : product.category === 'women' ? 'نساء' : 'أطفال', product.category === 'men' ? 'Men' : product.category === 'women' ? 'Women' : 'Kids')}</small><h2>{ar ? product.name_ar : product.name_en}</h2><div className="merchant-preview-price">{discount > 0 ? <><del>{formatNumber(price, locale)} {tx('جنيه', 'EGP')}</del><b>{formatNumber(salePrice(price, discount), locale)} {tx('جنيه', 'EGP')}</b></> : <b>{formatNumber(price, locale)} {tx('جنيه', 'EGP')}</b>}</div>{product.sizes?.length > 0 && <div className="merchant-preview-sizes">{product.sizes.map((size) => <span key={size}>{size}</span>)}</div>}<span className={product.available ? 'merchant-availability' : 'merchant-availability off'}>{product.available ? tx('متاح', 'Available') : tx('غير متاح', 'Unavailable')}</span></div></article>; })}</div>}</section> : <>
           <div className="dash-title-row"><div><h1>{dashboardView === 'details' ? tx('بيانات المحل', 'Store details') : tx('إدارة المنتجات', 'Manage products')}</h1>{dashboardView === 'manage' && <p>{tx('أضف القطع المتاحة في محلك أو حدّث أسعارها ومقاساتها.', 'Add the pieces available in your store or update their prices and sizes.')}</p>}</div>
             {dashboardView === 'details' && <button className="outline-btn" type="button" onClick={() => { setNotice(null); setAccountSettingsOpen(true); }}><Settings size={16}/>{tx('تغيير كلمة مرور الحساب', 'Change account password')}</button>}
             {dashboardView === 'manage' && activeStores.length > 0 && selectedStore?.status === 'active' && <button className="primary-btn" type="button" disabled={busy || loadingProducts || Boolean(loadError) || imageLimitReached} onClick={beginCreate}><Plus size={16}/>{tx('أضف منتجًا', 'Add a product')}</button>}
           </div>
 
-          {notice && <div className={`onboarding-message ${notice.kind}`}>{notice.text}</div>}
+          {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
           {loadError && <div className="onboarding-message error" role="alert">{loadError}</div>}
           {stores.length === 0 && !loadError && <section className="admin-panel merchant-empty"><h2>{tx('لا يوجد محل مرتبط بهذا الحساب', 'No store is linked to this account')}</h2><p>{tx('استخدم بريد مالك المحل أو مديره. إذا أرسلت طلبًا للتو، سجّل الدخول بالبريد نفسه بعد تأكيده.', 'Sign in with the store owner or manager email. If you just submitted an application, use the same email after confirming it.')}</p></section>}
 
           {stores.length > 0 && <>
-            <div className="merchant-store-picker"><label htmlFor="merchant-store">{tx('المحل', 'Store')}</label><select id="merchant-store" value={selectedStoreId} onChange={(event) => { const nextId = event.target.value; const nextStore = stores.find((store) => store.id === nextId); setProducts([]); setPriceDrafts({}); setSelectedStoreId(nextId); setStoreNameArDraft(nextStore?.name_ar ?? ''); setStoreNameEnDraft(nextStore?.name_en ?? ''); setLocationDraft(nextStore?.location_url ?? ''); }}>{stores.map((store) => <option key={store.id} value={store.id}>{ar ? store.name_ar : store.name_en} · {store.status === 'active' ? tx('معتمد', 'Approved') : store.status === 'pending' ? tx('قيد المراجعة', 'Pending') : store.status === 'paused' ? tx('موقوف', 'Paused') : tx('مرفوض', 'Rejected')}</option>)}</select><button className="outline-btn" type="button" onClick={() => setReloadKey((value) => value + 1)}><RefreshCw size={14}/>{tx('تحديث', 'Refresh')}</button></div>
+            <div className="merchant-store-picker"><label htmlFor="merchant-store">{tx('المحل', 'Store')}</label><select id="merchant-store" value={selectedStoreId} onChange={(event) => { const nextId = event.target.value; const nextStore = stores.find((store) => store.id === nextId); setProducts([]); setSelectedStoreId(nextId); setLocationDraft(nextStore?.location_url ?? ''); }}>{stores.map((store) => <option key={store.id} value={store.id}>{ar ? store.name_ar : store.name_en} · {store.status === 'active' ? tx('معتمد', 'Approved') : store.status === 'pending' ? tx('قيد المراجعة', 'Pending') : store.status === 'paused' ? tx('موقوف', 'Paused') : tx('مرفوض', 'Rejected')}</option>)}</select><button className="outline-btn" type="button" onClick={() => setReloadKey((value) => value + 1)}><RefreshCw size={14}/>{tx('تحديث', 'Refresh')}</button></div>
             {dashboardView === 'details' && <>
-            {selectedStore?.member_role === 'owner' && <section className="admin-panel merchant-location-panel"><div className="panel-heading"><div><h2>{tx('اسم المحل', 'Store name')}</h2><p>{tx('يمكنك إدخال الاسم بالعربية أو الإنجليزية أو كليهما. اترك إحدى الخانتين فارغة للاحتفاظ باسمها الحالي. خيار التعديل يظهر في مساحة صاحب المحل فقط.', 'Enter the name in Arabic, English, or both. Leave either field blank to keep its current name. This editing option is only available in the store owner space.')}</p></div></div><form className="merchant-location-form" onSubmit={saveStoreName}><label htmlFor="store-name-ar">{tx('اسم المحل بالعربية (اختياري)', 'Store name in Arabic (optional)')}</label><input id="store-name-ar" type="text" maxLength={120} value={storeNameArDraft} onChange={(event) => setStoreNameArDraft(event.target.value)} /><label htmlFor="store-name-en">{tx('اسم المحل بالإنجليزية (اختياري)', 'Store name in English (optional)')}</label><input id="store-name-en" type="text" maxLength={120} value={storeNameEnDraft} onChange={(event) => setStoreNameEnDraft(event.target.value)} /><button className="primary-btn" type="submit" disabled={savingStoreName}>{savingStoreName ? tx('جارٍ الحفظ…', 'Saving…') : tx('حفظ اسم المحل', 'Save store name')}</button></form></section>}
+            {selectedStore && <div className="admin-panel merchant-location-panel">
+              <strong><bdi>{ar ? selectedStore.name_ar || selectedStore.name_en : selectedStore.name_en || selectedStore.name_ar}</bdi></strong>
+              <p>{tx('لتعديل الاسم أو الوصف تواصل مع الإدارة', 'To change the store name or description, contact the administrator')} (<a href="mailto:cairoclothes2026@gmail.com" dir="ltr">cairoclothes2026@gmail.com</a>).</p>
+            </div>}
             {selectedStore && <section className="admin-panel merchant-location-panel"><div className="panel-heading"><div><h2>LOCATION · {tx('موقع المحل', 'Store location')}</h2><p>{tx('أضف رابط Google Maps ليصل الزوار إلى موقعك مباشرة.', 'Add your Google Maps link so visitors can open your location directly.')}</p></div></div><form className="merchant-location-form" onSubmit={saveStoreLocation}><label htmlFor="store-location-url">{tx('رابط الموقع', 'Location link')}</label><input id="store-location-url" type="url" inputMode="url" placeholder="https://maps.google.com/..." maxLength={1000} value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} /><small>{tx('يمكنك تحديد الموقع من الجهاز بعد الوقوف داخل المحل، أو لصق رابط المشاركة من Google Maps. اترك الحقل فارغًا لإزالة الموقع.', 'Detect your device location while at the store, or paste a Google Maps share link. Leave it empty to remove the location.')}</small><button className="outline-btn" type="button" disabled={detectingLocation || savingLocation} onClick={() => void detectStoreLocation()}>{detectingLocation ? tx('جارٍ تحديد الموقع…', 'Finding location…') : tx('تحديد موقعي تلقائيًا', 'Detect my location')}</button><button className="primary-btn" type="submit" disabled={savingLocation || detectingLocation}>{savingLocation ? tx('جارٍ الحفظ…', 'Saving…') : tx('حفظ الموقع', 'Save location')}</button></form></section>}
             {selectedStore && <StoreAddressForm
               key={selectedStore.id}
@@ -543,9 +606,6 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
               ))}
             />}
             </>}
-            {selectedStore?.status === 'pending' && <div className="admin-state">{tx('المحل قيد المراجعة. يمكنك إدارة المنتجات بعد اعتماده، ولن تظهر المنتجات للعامة قبل اعتماد المحل.', 'The store is under review. You can manage products after approval; products stay hidden until the store is approved.')}</div>}
-            {selectedStore?.status === 'paused' && <div className="admin-state">{tx('المحل موقوف ومخفي من الموقع حاليًا. تواصل مع مدير المنصة إذا كنت تعتقد أن هذا خطأ.', 'This store is paused and currently hidden from the site. Contact the platform administrator if you think this is a mistake.')}</div>}
-            {selectedStore?.status === 'rejected' && <div className="admin-state is-error">{tx('تم رفض طلب المحل. تواصل مع مدير المنصة للمساعدة.', 'This store application was rejected. Contact the platform administrator for help.')}</div>}
             {dashboardView === 'manage' && selectedStore?.status === 'active' && <section className="admin-panel merchant-products-panel">
               <div className="panel-heading"><div><h2>{ar ? selectedStore.name_ar : selectedStore.name_en}</h2>
                 {!loadingProducts && !loadError && <p role="status">{tx(
@@ -560,8 +620,14 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
                 const image = product.images?.[0];
                 return <article className="merchant-product-card" key={product.id}>
                   <div className="merchant-product-image" style={image ? { backgroundImage: `url("${image.replace(/["\\]/g, '')}")` } : undefined}>{!image && <ImagePlus size={22}/>}</div>
-                  <div className="merchant-product-copy"><div className="merchant-product-title"><h3>{ar ? product.name_ar : product.name_en}</h3><span className={product.available ? 'merchant-availability' : 'merchant-availability off'}>{product.available ? tx('متاح', 'Available') : tx('غير متاح', 'Unavailable')}</span></div><div className="merchant-price-adjust"><button type="button" className="price-step-btn" aria-label={tx('إنقاص السعر 10 جنيهات', 'Decrease price by 10 EGP')} disabled={loadingProducts || Boolean(savingPriceId) || Number(product.price_egp) <= 0} onClick={() => void savePrice(product, Math.max(0, Number(product.price_egp) - 10))}><Minus size={14}/></button><input className="merchant-price-input" type="number" min="0" max="10000000" step="0.01" aria-label={tx('سعر المنتج بالجنيه', 'Product price in EGP')} value={priceDrafts[product.id] ?? String(product.price_egp)} disabled={loadingProducts || Boolean(savingPriceId)} onChange={(event) => setPriceDrafts((current) => ({ ...current, [product.id]: event.target.value }))} onBlur={() => void savePrice(product, priceDrafts[product.id])} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }}/><span>{tx('جنيه', 'EGP')}</span><button type="button" className="price-step-btn" aria-label={tx('زيادة السعر 10 جنيهات', 'Increase price by 10 EGP')} disabled={loadingProducts || Boolean(savingPriceId)} onClick={() => void savePrice(product, Number(product.price_egp) + 10)}><Plus size={14}/></button>{savingPriceId === product.id && <small role="status">{tx('حفظ…', 'Saving…')}</small>}</div><div className="merchant-product-size-summary"><small>{tx('المقاسات:', 'Sizes:')}</small>{(product.sizes ?? []).length ? product.sizes.map((size) => <span key={size}>{size}</span>) : <small>{tx('غير محددة', 'Not set')}</small>}</div>{selectedStore.member_role === 'owner' && <section className="product-click-count"><strong>{tx('الإحصائيات', 'Statistics')}</strong><div>{tx('عدد الضغطات على المنتج', 'Product clicks')} · {product.clicks == null ? tx('غير متاح', 'Unavailable') : formatNumber(product.clicks, locale)}</div></section>}<small>{tx('آخر تحديث', 'Updated')} · {dateText(product.updated_at)}</small></div>
-                  <div className="merchant-product-actions"><button type="button" className="outline-btn" disabled={busy || savingPriceId === product.id} onClick={() => beginEdit(product)}><Pencil size={14}/>{tx('تعديل', 'Edit')}</button><button type="button" className="outline-btn delete-product-btn" disabled={busy || savingPriceId === product.id} onClick={() => void deleteProduct(product)}><Trash2 size={14}/>{tx('حذف', 'Delete')}</button></div>
+                  <div className="merchant-product-copy"><div className="merchant-product-title"><h3>{ar ? product.name_ar : product.name_en}</h3><span className={product.available ? 'merchant-availability' : 'merchant-availability off'}>{product.available ? tx('متاح', 'Available') : tx('غير متاح', 'Unavailable')}</span></div><div className="merchant-price-adjust">
+                    <button type="button" className="price-step-btn" aria-label={tx('إنقاص سعر البيع 10 جنيهات', 'Decrease sale price by 10 EGP')} disabled={busy || loadingProducts || !!savingPriceId || !priceStep(Number(product.price_egp), Number(product.discount_percent), -1)} onClick={() => confirmStep(product, -1)}><Minus size={14}/></button>
+                    <output>{Number(product.price_egp).toLocaleString('en-US')} {tx('جنيه قبل الخصم', 'EGP before discount')}</output>
+                    <button type="button" className="price-step-btn" aria-label={tx('زيادة سعر البيع 10 جنيهات', 'Increase sale price by 10 EGP')} disabled={busy || loadingProducts || !!savingPriceId || !priceStep(Number(product.price_egp), Number(product.discount_percent), 1)} onClick={() => confirmStep(product, 1)}><Plus size={14}/></button>
+                    <button type="button" className="outline-btn" disabled={busy || !!savingPriceId} onClick={() => beginEdit(product)}>{tx('تعديل السعر', 'Edit price')}</button>
+                    {savingPriceId === product.id && <small role="status">{tx('حفظ…', 'Saving…')}</small>}
+                  </div><div className="merchant-product-size-summary"><small>{tx('المقاسات:', 'Sizes:')}</small>{(product.sizes ?? []).length ? product.sizes.map((size) => <span key={size}>{size}</span>) : <small>{tx('غير محددة', 'Not set')}</small>}</div>{selectedStore.member_role === 'owner' && <section className="product-click-count"><strong>{tx('الإحصائيات', 'Statistics')}</strong><div>{tx('عدد الضغطات على المنتج', 'Product clicks')} · {product.clicks == null ? tx('غير متاح', 'Unavailable') : formatNumber(product.clicks, locale)}</div></section>}<small>{tx('آخر تحديث', 'Updated')} · {dateText(product.updated_at)}</small></div>
+                  <div className="merchant-product-actions"><button type="button" className="outline-btn" disabled={busy || savingPriceId === product.id} onClick={() => beginEdit(product)}><Pencil size={14}/>{tx('تعديل', 'Edit')}</button><button type="button" className="outline-btn delete-product-btn" disabled={busy || loadingProducts || savingPriceId === product.id} onClick={() => void deleteProduct(product)}><Trash2 size={14}/>{tx('حذف', 'Delete')}</button></div>
                 </article>;
               })}</div>
             </section>}
@@ -579,12 +645,31 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         <button type="button" className="modal-close" aria-label={tx('إغلاق', 'Close')} onClick={() => setShowForm(false)}>×</button>
         <div className="eyebrow dark"><span/> {tx('إدارة قائمة المحل', 'MANAGE STORE LISTINGS')}</div>
         <h2>{editingId ? tx('تعديل المنتج', 'Edit product') : tx('إضافة منتج جديد', 'Add a new product')}</h2>
-        <label>{tx('صورة المنتج', 'Product image')}<input type="file" required={!draft.image_url.trim()} accept="image/jpeg,image/png,image/webp" onChange={(event) => setImageFile(event.target.files?.[0] ?? null)}/><small>{imageFile ? imageFile.name : draft.image_url ? tx('اختر صورة جديدة لاستبدال الصورة الحالية.', 'Choose a new image to replace the current one.') : tx('JPG أو PNG أو WebP · حتى 5 ميجابايت', 'JPG, PNG, or WebP · up to 5 MB')}</small></label>
+        <label>{tx('صورة المنتج', 'Product image')}
+          <input type="file" required={!draft.image_url.trim()} accept="image/jpeg,image/png,image/webp" onChange={(event) => setImageFile(event.target.files?.[0] ?? null)}/>
+          {imageFile ? <small>{imageFile.name}</small> : draft.image_url && <small>{tx('اختر صورة جديدة لاستبدال الصورة الحالية.', 'Choose a new image to replace the current one.')}</small>}
+          <small>{imageRequirements}</small>
+        </label>
         <label>{tx('اسم المنتج بالعربية', 'Product name in Arabic')}<input required maxLength={120} value={draft.name_ar} onChange={(event) => setDraft({ ...draft, name_ar: event.target.value })}/></label>
         <label>{tx('اسم المنتج بالإنجليزية', 'Product name in English')}<input required maxLength={120} value={draft.name_en} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })}/></label>
-        <div className="modal-fields"><label>{tx('السعر الأصلي بالجنيه', 'Original price in EGP')}<input type="number" min="0" max="10000000" step="0.01" required value={draft.price_egp} onChange={(event) => setDraft({ ...draft, price_egp: event.target.value })}/></label><label>{tx('نسبة الخصم ٪ (اختياري)', 'Discount percent (optional)')}<input type="number" min="0" max="100" step="0.01" value={draft.discount_percent} onChange={(event) => setDraft({ ...draft, discount_percent: event.target.value })}/><small>{tx('يظل السعر الأصلي محفوظًا، ويُحسب السعر بعد الخصم تلقائيًا.', 'The original price stays unchanged; the discounted price is calculated automatically.')}</small></label></div>
+        <div className="modal-fields"><label>{tx('السعر الأصلي بالجنيه', 'Original price in EGP')}<input type="number" min="0" max="10000000" step="0.01" required value={draft.price_egp} onChange={(event) => setDraft({ ...draft, price_egp: event.target.value })}/></label><label>{tx('نسبة الخصم ٪ (اختياري)', 'Discount percent (optional)')}<input type="number" min="0" max="100" step="0.01" value={draft.discount_percent} onChange={(event) => setDraft({ ...draft, discount_percent: event.target.value })}/><small>{tx('يُقرّب سعر البيع بعد الخصم إلى أقرب 10 جنيهات. أقل سعر موجب 10 جنيهات.', 'Sale prices are rounded to the nearest 10 EGP after discount. The minimum positive price is 10 EGP.')}</small></label></div>
         <label>{tx('الفئة', 'Category')}<select value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value as Draft['category'] })}><option value="men">{tx('رجال', 'Men')}</option><option value="women">{tx('نساء', 'Women')}</option><option value="kids">{tx('أطفال', 'Kids')}</option></select></label>
-        <fieldset className="merchant-size-picker"><legend>{tx('المقاسات المتاحة', 'Available sizes')}</legend><div>{SIZE_OPTIONS.map((size) => { const selected = draft.sizes.split(',').map((item) => item.trim()).includes(size); return <label key={size} className={selected ? 'is-selected' : ''}><input type="checkbox" checked={selected} onChange={() => { const current = draft.sizes.split(',').map((item) => item.trim()).filter(Boolean); const next = selected ? current.filter((item) => item !== size) : [...current, size]; setDraft({ ...draft, sizes: SIZE_OPTIONS.filter((item) => next.includes(item)).join(', ') }); }}/>{size}</label>; })}</div></fieldset>
+        <fieldset className="merchant-size-picker">
+          <legend>{tx('المقاسات المتاحة', 'Available sizes')}</legend>
+          <div>{SIZE_OPTIONS.map((size) => {
+            const current = draft.sizes.split(',').map(item => item.trim()).filter(Boolean);
+            const selected = current.includes(size);
+            return <label key={size} className={selected ? 'is-selected' : ''}>
+              <input type="checkbox" checked={selected} onChange={() => {
+                const next = selected ? current.filter(item => item !== size) : [...current, size];
+                // Preserve numeric or store-specific sizes on an existing product.
+                const ordered = [...SIZE_OPTIONS.filter(item => next.includes(item)), ...next.filter(item => !SIZE_OPTIONS.includes(item))];
+                setDraft({ ...draft, sizes: ordered.join(', ') });
+              }}/>
+              {size === '5XL+' ? tx('أكبر من 4XL', 'Larger than 4XL') : size}
+            </label>;
+          })}</div>
+        </fieldset>
         <div className="garment-fields">{attributeKeys.map(field => <GarmentSelect key={field} field={field} locale={locale}
           required={!editingId || Object.values(draft.attributes).some(Boolean)} value={draft.attributes[field]}
           onChange={value => setDraft({ ...draft, attributes: { ...draft.attributes, [field]: value } })} />)}</div>
@@ -593,11 +678,10 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         {paused > 0 && <p role="status" className="onboarding-message">
           {tx('وصلت إلى حدّ المحاولات خلال دقيقة. احتفظنا باختياراتك في النموذج.', 'Too many saves in one minute. Your entries are still in this form.')}
         </p>}
-        <button className="primary-btn" type="submit" disabled={busy || paused > 0}>{paused > 0
+        <button className="primary-btn" type="submit" disabled={busy || paused > 0 || editing?.stale}>{paused > 0
           ? tx(`إعادة المحاولة بعد ${formatNumber(paused, locale)} ث`, `Try again in ${paused}s`)
           : busy ? tx('جارٍ الحفظ…', 'Saving…') : <><Check size={15}/>{editingId ? tx('حفظ التعديلات', 'Save changes') : tx('إضافة المنتج', 'Add product')}</>}</button>
       </form></div>}
     </main>
   );
 }
-

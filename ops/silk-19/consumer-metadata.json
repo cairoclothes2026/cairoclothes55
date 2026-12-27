@@ -1,0 +1,35 @@
+{
+  "main_module": "consumer.js",
+  "compatibility_date": "2026-11-05",
+  "bindings": [
+    {
+      "type": "service",
+      "name": "STOREFRONT",
+      "service": "cairo-clothes-web"
+    },
+    {
+      "type": "analytics_engine",
+      "name": "CC_PERF",
+      "dataset": "cc_performance_v1"
+    },
+    {
+      "type": "kv_namespace",
+      "name": "PHOTO_ALERTS",
+      "namespace_id": "687fdd65e38940f2aaf9bc024645444e"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+      "persist": true,
+      "head_sampling_rate": 1
+    }
+  },
+  "annotations": {
+    "workers/tag": "cc-photos-19",
+    "workers/message": "Cairo Clothes | 19"
+  }
+}

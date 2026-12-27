@@ -6,8 +6,8 @@ import { CategoryProductCard } from '@/components/CategoryProductCard';
 import { JsonLd } from '@/components/JsonLd';
 import { PageBrand } from '@/components/PageBrand';
 import type { Locale, Product } from '@/lib/catalog';
-import { getCategoryCatalog } from '@/lib/catalog-server';
-import { categoryPath, categoryResults, type CategoryQuery } from '@/lib/category-filters';
+import { categoryCatalogPage } from '@/lib/paged-catalog';
+import { categoryPath, type CategoryQuery } from '@/lib/category-filters';
 import { CategoryFilters } from './CategoryFilters';
 import { homePath } from '@/lib/home-path';
 import { absoluteSiteUrl, catalogMetadata, categoryLabels, shouldIndexPage } from '@/lib/site-seo';
@@ -37,8 +37,7 @@ const categoryView = cache(async (
   category: Category, locale: Locale, rawPage: CategoryQuery['page'],
   area: CategoryQuery['area'], size: CategoryQuery['size'], max: CategoryQuery['max'], available: CategoryQuery['available'],
 ) => {
-  const catalog = await getCategoryCatalog(category);
-  const results = categoryResults(catalog?.products ?? [], catalog?.areas ?? [], { page: rawPage, area, size, max, available });
+  const { catalog, results } = await categoryCatalogPage(category, { page: rawPage, area, size, max, available });
   const { page, pages, filters, active, error } = results;
   const filtered = active || !!error;
   // A stale last page can disappear when a product is unpublished. Retain the
@@ -107,7 +106,7 @@ export async function CategoryPage({ category, ...props }: CategoryProps & { cat
       <h1>{label}</h1>
       <p className="cc-category-description">{description}</p>
       {catalog?.source === 'demo' && <p className="cc-demo-notice">{ar ? 'نسخة تجريبية.' : 'Demo version.'}</p>}
-      {catalog && catalog.products.length > 0 && (
+      {catalog && catalog.categoryTotal > 0 && (
         <CategoryFilters locale={locale} path={`/${locale}/${category}`} results={results} />
       )}
       <section className="cc-products-grid" aria-label={label}>
@@ -117,7 +116,7 @@ export async function CategoryPage({ category, ...props }: CategoryProps & { cat
           </p>
         ) : visible.length ? visible.map(product => (
           <CategoryProductCard key={product.id} product={product} locale={locale} stores={catalog.stores} areas={catalog.areas} />
-        )) : catalog.products.length === 0 ? <CategoryEmptyState locale={locale} /> : !error && active && (
+        )) : catalog.categoryTotal === 0 ? <CategoryEmptyState locale={locale} /> : !error && active && (
           <p className="cc-filter-empty">
             {ar ? 'لا توجد قطع تطابق اختياراتك. جرّب مقاسًا أو منطقة أخرى، أو ارفع الحد الأقصى للسعر.' :
               'No pieces match your filters. Try another size or area, or increase the maximum price.'}

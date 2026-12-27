@@ -1,0 +1,31 @@
+.notice {
+  position: relative;
+  z-index: 2;
+}
+
+.application {
+  padding: .85rem;
+  border-radius: 13px;
+}
+
+/* The shadow only falls outside the agreement. It cannot intercept taps,
+   the back action, form fields or links to the policies. */
+.notice::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: 0 0 0 200vmax rgb(37 36 34 / 12%);
+  opacity: 0;
+}
+
+.notice:has(> input:required:not(:checked))::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notice::after {
+    transition: opacity 160ms ease-out;
+  }
+}

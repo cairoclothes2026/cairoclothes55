@@ -15,7 +15,7 @@ const copy = {
     storesTitle: 'لأصحاب المحلات',
     stores: 'تقدر تطلب إضافة محلك للدليل. بعد قبول الطلب، يمكنك نشر بيانات المحل وتحديث المنتجات والأسعار والمقاسات المتاحة. الشراء والتواصل يتمّان مباشرةً مع المحل.',
     directory: 'تصفّح دليل المحلات',
-    join: 'أضف محلك إلى الدليل',
+    join: 'قم بإنشاء صفحة لمحلك',
   },
   en: {
     title: 'About CAIRO CLOTHES',
@@ -25,7 +25,7 @@ const copy = {
     storesTitle: 'For store owners',
     stores: 'Apply to add your clothing store to the directory. Once approved, you can publish your store details and update product listings, prices, and sizes. Shoppers contact and buy directly from the store.',
     directory: 'Browse the store directory',
-    join: 'Add your store to the directory',
+    join: 'Create a page for your store',
   },
 } as const;
 

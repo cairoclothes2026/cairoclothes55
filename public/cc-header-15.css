@@ -1,0 +1,138 @@
+/* One continuously translated field, independent of the original artwork. */
+@supports selector(:has(> .wordmark-player)) {
+  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player) {
+    --cc-ink-url: url("/cairo-signature-cream.webp");
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr);
+    place-items: center;
+    gap: 0;
+  }
+  html body :is(.brand-signature-art,.persistent-brand>a) > .wordmark-player {
+    display: none !important;
+  }
+  html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand) a:has(.wordmark-player) {
+    opacity: 1 !important;
+    transform: none !important;
+    translate: none !important;
+    transition: none !important;
+  }
+  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::before,
+  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::after {
+    content: "";
+    display: block;
+    grid-area: 1 / 1;
+    width: 71.5%;
+    pointer-events: none;
+  }
+  /* Keep the original 1200 x 304 layout height. The central 71.5% is ink.
+     Only the silhouette, including its antialiased rim, has a dark backing.
+     No rectangular patch, moving mask or filter on the surrounding bar. */
+  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::before {
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 1200 / 304;
+    padding-inline: 14.25%;
+  }
+  @supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
+    html body :is(.cc-home .cc-header .brand-signature-art,.cc-home .cc-mobile-brand .brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::before {
+      --cc-four: var(--cc-ink-url),var(--cc-ink-url),var(--cc-ink-url),var(--cc-ink-url);
+      --cc-outline: var(--cc-ink-url),var(--cc-four),var(--cc-four),var(--cc-four),var(--cc-four);
+      --cc-rim: 0 50%, -1.25px 50%, 1.25px 50%, 0 calc(50% - 1.25px), 0 calc(50% + 1.25px),
+        -1px calc(50% - 1px), 1px calc(50% - 1px),
+        -1px calc(50% + 1px), 1px calc(50% + 1px),
+        -.5px 50%, .5px 50%, 0 calc(50% - .5px), 0 calc(50% + .5px),
+        -.5px calc(50% - .5px), .5px calc(50% - .5px),
+        -.5px calc(50% + .5px), .5px calc(50% + .5px);
+      background-color: var(--green,#252422);
+      -webkit-mask-image: var(--cc-outline);
+      -webkit-mask-origin: content-box;
+      -webkit-mask-clip: content-box;
+      -webkit-mask-repeat: no-repeat;
+      -webkit-mask-size: 143.40101523% auto;
+      -webkit-mask-position: var(--cc-rim);
+      mask-image: var(--cc-outline);
+      mask-origin: content-box;
+      mask-clip: content-box;
+      mask-repeat: no-repeat;
+      mask-size: 143.40101523% auto;
+      mask-position: var(--cc-rim);
+    }
+  }
+  html body :is(.brand-signature-art,.persistent-brand>a):has(> .wordmark-player)::after {
+    aspect-ratio: 1182 / 288;
+    background: var(--cc-ink-url) left center / 143.40101523% 100% no-repeat;
+    filter: url("#cc-light-ink") drop-shadow(0 0 0 #252422) drop-shadow(0 0 0 #252422);
+  }
+
+  html body :is(.persistent-brand,.cc-home .cc-mobile-brand):has(.wordmark-player) {
+    position: relative;
+  }
+  html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player) {
+    --cc-field-period: 132px;
+    --cc-field-strength: .68;
+    isolation: isolate;
+    /* Keep vertical fly-outs visible and retain fixed-position descendants. */
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+  @media (max-width: 860px) {
+    html body .cc-home .cc-mobile-brand:has(.wordmark-player) {
+      padding-block: clamp(2px,calc(18px - 3.8vw),8px);
+      justify-content: center;
+    }
+  }
+  @media (max-width: 600px) {
+    html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player) {
+      --cc-field-period: 88px;
+    }
+    /* The fixed toolbar has its own opaque surface. Match the phase and
+       spacing of the brand row without changing its containing block. */
+    html body :is(.cc-home .cc-mobile-toolbar,.persistent-brand .cc-site-tools) {
+      --cc-field-period: 88px;
+      --cc-field-strength: .32;
+      isolation: isolate;
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+  }
+  html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player)::before,
+  html body :is(.cc-home .cc-mobile-toolbar,.persistent-brand .cc-site-tools)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background: url("/cc-silk-19a-still.svg") left top / var(--cc-field-period) 100% repeat-x;
+    opacity: var(--cc-field-strength);
+  }
+  @media (min-width: 601px), (width > 600px) {
+    html body :is(.cc-home .cc-mobile-toolbar,.persistent-brand .cc-site-tools)::before {
+      content: none;
+    }
+    /* Lower the contrast directly below desktop controls. The stripes
+       still traverse the entire surface at a single constant velocity. */
+    html body :is(.persistent-brand,.cc-home .cc-header):has(.wordmark-player)::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: linear-gradient(to right,transparent 48%,#2524228a 65%,#2524228a 94%,transparent);
+    }
+  }
+  /* Continuous interpolation lets each compositor paint at its own refresh
+     rate (including 480 Hz). No JS timer, per-frame layout or stepped clock. */
+  @keyframes cc-field-left {
+    from { transform: translate3d(0,0,0); }
+    to { transform: translate3d(calc(-1 * var(--cc-field-period)),0,0); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (overflow: clip) {
+      html body :is(.persistent-brand,.cc-home .cc-header,.cc-home .cc-mobile-brand):has(.wordmark-player)::before,
+      html body :is(.cc-home .cc-mobile-toolbar,.persistent-brand .cc-site-tools)::before {
+        right: calc(-1 * var(--cc-field-period));
+        animation: cc-field-left 8s linear infinite;
+      }
+    }
+  }
+}

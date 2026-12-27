@@ -1,0 +1,1000 @@
+@media screen and (max-width:600px) {
+  /* Keep the five phone tabs in the same physical positions in both locales. */
+  html:root body :is(.cc-home .cc-mobile-tabbar,.persistent-dock) {
+    direction: ltr;
+    grid-template-columns: repeat(5,minmax(0,1fr));
+    reading-flow: grid-rows;
+  }
+  html:root body :is(.cc-home .cc-mobile-tabbar,.persistent-dock)>a[href$="/stores"] { order: -2 }
+  html:root body :is(.cc-home .cc-mobile-tabbar,.persistent-dock)>a[href$="/online-stores"] { order: -1 }
+  html body .cc-home .cc-mobile-tabbar>button[aria-controls="cc-mobile-more"],
+  html body .persistent-dock>button[popovertarget="page-more"] { display:none!important }
+  html body :is(.cc-mobile-toolbar-actions,.cc-site-tools)>.ccu-trigger,
+  html body .ccu-menu .ccu-close {
+    display:grid; place-items:center; flex:none; inline-size:44px; block-size:44px; border-radius:10px;
+    padding:0; border:0; background:transparent; color:var(--paper,#fffcf2); cursor:pointer;
+  }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area {
+    flex:0 1 clamp(108px,35vw,166px); min-width:96px;
+  }
+  html body .cc-site-tools:has(>.ccu-trigger) { gap:4px; padding-inline:10px }
+  html body .cc-site-tools:has(>.ccu-trigger)>.cc-site-lang { display:none }
+  html body .cc-site-tools:has(>.ccu-trigger)>.cc-site-places { margin-right:auto }
+  html body .ccu-trigger svg { width:23px; height:23px }
+  html:has(.ccu-menu[open]), html body:has(.ccu-menu[open]) { overflow:hidden; overscroll-behavior:none }
+  html body .ccu-menu {
+    --ink:#252422; --surface:#fffcf2; --hairline:#25242225; --accent:#eb5e28;
+    position:fixed; inset:0; margin:0; padding:0; width:100%; height:100%; height:100dvh;
+    max-width:none; max-height:none; background:var(--surface); color:var(--ink); border:0;
+    border-radius:0; font-family:inherit; overflow:hidden; text-align:start;
+  }
+  html body .ccu-menu[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto }
+  html body .ccu-menu::backdrop { background:rgb(28 25 20 / 38%) }
+  html body .ccu-menu :is(summary,a,button) {
+    color:inherit; text-decoration:none; text-align:start; font:inherit; background:none;
+    border:0; padding:0; cursor:pointer; box-sizing:border-box; margin:0; border-radius:0;
+  }
+  html body .ccu-menu .ccu-top {
+    display:flex; align-items:center; justify-content:space-between; gap:20px;
+    padding:calc(13px + env(safe-area-inset-top,0px)) 15px 13px 20px;
+    background:var(--ink); border-bottom:2px solid var(--accent);
+  }
+  html body .ccu-menu .ccu-top>a {
+    display:flex; align-items:center; justify-content:flex-start; width:min(52vw,188px);
+    min-height:44px; --cc-interactive-surface:var(--ink); direction:ltr; overflow:hidden;
+  }
+  /* The name and emblem occupy the first 1182 of the 1695 original pixels. */
+  .ccu-top img { inline-size:143.40101523%; max-width:none; flex:none; block-size:auto; display:block }
+  html body .ccu-menu .ccu-groups {
+    display:block; overflow-y:auto; overscroll-behavior:contain; line-height:1.5;
+    width:100%; padding:8px clamp(20px,6vw,32px) 24px; box-sizing:border-box;
+  }
+  html body .ccu-groups>details {
+    border:0; margin:0; padding:0; border-radius:0; background:none; border-bottom:1px solid var(--hairline);
+  }
+  html body .ccu-groups>details>summary,
+  html body .ccu-groups>a.ccu-language {
+    min-height:clamp(52px,8dvh,70px); display:flex; gap:10px; align-items:center;
+    justify-content:space-between; font-size:18px; line-height:1.45; list-style:none; font-weight:600;
+  }
+  html body .ccu-groups summary::-webkit-details-marker { display:none }
+  html body .ccu-groups summary svg:last-child { inline-size:20px; margin-inline-start:auto; transition:transform .225s ease }
+  html body .ccu-groups>details[open]>summary svg:last-child { transform:rotate(180deg); color:#bc4217 }
+  html body .ccu-groups>details[open] { padding-block-end:12px }
+  html body .ccu-groups details :is(a,button) {
+    display:flex; align-items:center; min-height:44px; padding:7px 12px;
+    width:100%; border-radius:9px; font-size:16px; line-height:1.5; overflow-wrap:anywhere;
+  }
+  html body .ccu-groups>a.ccu-language { width:100%; justify-content:flex-start }
+  html body .ccu-menu .ccu-bottom {
+    display:flex; gap:12px; padding:16px 20px calc(16px + env(safe-area-inset-bottom,0px));
+    border-top:1px solid var(--hairline); background:var(--surface);
+  }
+  html body .ccu-menu .ccu-bottom a {
+    display:flex; flex:1; min-height:48px; align-items:center; justify-content:center; padding:8px;
+    font-size:16px; font-weight:600; text-align:center; border:1px solid var(--ink); border-radius:100px;
+  }
+  html body .ccu-menu .ccu-bottom a:last-child {
+    background:var(--accent); border-color:var(--accent); color:#211c17; font-weight:700;
+  }
+  html body .ccu-hint {
+    position:fixed; inset:calc(var(--mobile-toolbar-height,60px) + 8px) 14px auto;
+    z-index:59; padding:14px; border-radius:12px; box-shadow:0 6px 20px #0002;
+    background:#252422; color:#fffcf2; text-align:center; font:inherit; pointer-events:none;
+  }
+}
+@media screen and (max-width:370px) {
+  html body .cc-mobile-toolbar:has(.ccu-trigger) { padding-inline:8px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area { flex-basis:98px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area select { padding-inline:16px; font-size:11px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area>svg { inset-inline-start:3px; width:13px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-area::after { inset-inline-end:5px }
+  html body .cc-mobile-toolbar:has(.ccu-trigger) .cc-mobile-auth-link { padding-inline:4px }
+  html body .cc-site-tools:has(>.ccu-trigger)>.cc-site-places { display:none }
+  html body .cc-site-tools:has(>.ccu-trigger)>.ccu-trigger { margin-left:auto }
+}
+@media (prefers-reduced-motion:reduce) {
+  html body .ccu-groups summary svg:last-child { transition:none }
+}
+
+/* The account screens share a single incoming transition and a quiet
+   fabric motif behind the title. Keep all form controls in document flow. */
+html body .onboarding-page .account-portal-card,
+html body .onboarding-page .onboarding-card:has(#merchant-password-1) {
+  --cc-wave: #252422;
+  --cc-edge: clamp(18px, 4vw, 32px);
+  --cc-enter: cubic-bezier(.21,.78,.22,1);
+  width: min(100% - 32px, 36rem);
+  margin-inline: auto;
+  display: grid;
+  row-gap: 14px;
+  color: var(--green, #252422);
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > .eyebrow.dark:has(+h1) {
+  padding: 18px var(--cc-edge) 4px;
+  color: #fffcf2;
+  background: var(--cc-wave);
+  border-radius: 20px 20px 0 0;
+  line-height: 1.5;
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1 {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fffcf2;
+  background: var(--cc-wave);
+  border-radius: 20px;
+  padding: 18px var(--cc-edge) 42px;
+  margin-block-end: 0;
+  font-size: clamp(1.55rem, 5.4vw, 2.12rem);
+  text-wrap: balance;
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > .eyebrow.dark + h1 {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  margin-block-start: -14px;
+  padding-block-start: 0;
+}
+html body .onboarding-page .account-portal-card > p:not(.onboarding-message) {
+  margin-block: 0;
+  line-height: 1.7;
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::before,
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after {
+  content: "";
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  z-index: -1;
+  height: 88px;
+  width: 98%;
+  inset: auto;
+  inset-block-end: -73px;
+  inset-inline-end: -22%;
+  border-radius: 48% 53% 0 0 / 52% 78% 0 0;
+  background: #eb5e28;
+  box-shadow: 0 -7px #a44826, 0 -14px #693922;
+  transform: rotate(-4deg);
+}
+html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after {
+  inset-inline-end: auto;
+  inset-inline-start: -25%;
+  inset-block-end: -82px;
+  background: #ffb36e;
+  box-shadow: 0 -5px #f48446, 0 -10px #c35325;
+  transform: rotate(5deg);
+}
+html body .onboarding-page[dir="rtl"] .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::before,
+html body .onboarding-page[dir="rtl"] .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after { scale:-1 1 }
+html body .onboarding-page .account-portal-card:has(.account-type-choices,.account-back-button,.account-choice-followup) > h1::before {
+  inset-inline-end: -4%;
+  rotate: 6deg;
+}
+html body .onboarding-page .account-portal-card .account-type-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr));
+}
+html body .onboarding-page .account-portal-card .account-type-choices button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  text-align: start;
+}
+html body .onboarding-page .account-portal-card .account-type-choices svg {
+  grid-row: span 2;
+  padding: 9px;
+  width: 40px;
+  height: 40px;
+  box-sizing: border-box;
+}
+html body .onboarding-page .account-portal-card .onboarding-form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+html body .onboarding-page .account-portal-card .onboarding-form > :is(label,.onboarding-field) {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+html body .onboarding-page .account-portal-card .onboarding-form input:not([type=checkbox],[type=radio],.cc-code-native) {
+  font-size: max(1rem,16px);
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+html body .onboarding-page .account-portal-card .onboarding-form input:not([type=checkbox],[type=radio],.cc-code-native):focus-visible {
+  background: #fffaf1;
+  box-shadow: inset 0 -3px #eb5e28;
+}
+html body .onboarding-page .account-portal-card .sign-in-submit {
+  min-height: 50px;
+  border-radius: 14px;
+}
+html body .onboarding-page .account-portal-card .account-register-prompt {
+  text-align: center;
+  margin-block: 20px 4px;
+}
+html body .onboarding-page .account-portal-card .account-register-prompt a {
+  font-weight: 700;
+  display: inline-flex;
+  padding: 6px 15px;
+  border-radius: 12px;
+}
+/* Native input in front of empty decorative slots. Keep all 6–10 digits
+   visible with proportional layout at narrow widths and at zoom. */
+html body label.cc-otp-label {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 25rem);
+  min-width: 0;
+  margin-inline: auto;
+  text-align: center;
+  gap: 10px;
+  --cc-row: clamp(48px, 10vw, 60px);
+  --cc-space: clamp(2px, .55vw, 4px);
+  container-type: inline-size;
+}
+html body label.cc-otp-label .cc-otp-slots {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  height: var(--cc-row);
+  grid-template-columns: repeat(var(--cc-cells),minmax(0,1fr));
+  pointer-events: none;
+  z-index: 0;
+}
+html body label.cc-otp-label .cc-otp-slots > i {
+  display: block;
+  margin-inline: var(--cc-space);
+  border-radius: 12px;
+  border: 1px solid #b1aca3;
+  background: #fffdf9;
+}
+html body label.cc-otp-label .cc-otp-slots > i.marked {
+  background: #fff4e7;
+  border-color: #955134;
+}
+html body label.cc-otp-label:focus-within .cc-otp-slots > i.current {
+  border-color: #ae3a12;
+  box-shadow: 0 0 0 2px #eb5e28, inset 0 -3px #ea7338;
+}
+html body .cc-otp-label.cc-otp-invalid .cc-otp-slots > i {
+  border-color: #a42c25;
+  background: #fff4f2;
+}
+html body label.cc-otp-label > input.cc-code-native[autocomplete="one-time-code"] {
+  --cc-cell: calc(100cqi / var(--cc-cells));
+  display: block;
+  position: relative;
+  z-index: 1;
+  direction: ltr;
+  text-align: left !important;
+  box-sizing: border-box;
+  padding: 0 !important;
+  margin: 0 !important;
+  height: var(--cc-row) !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  min-width: 0;
+  max-width: none;
+  font: 600 clamp(16px,calc(var(--cc-cell)*.46),28px)/1 ui-monospace,Consolas,monospace !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: calc(var(--cc-cell) - 1ch) !important;
+  text-indent: calc((var(--cc-cell) - 1ch) / 2);
+  color: #252422;
+  caret-color: transparent;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+html body .account-portal-card button[data-cc-wait] {
+  text-decoration: none;
+  opacity: .8;
+  cursor: wait;
+}
+html body .account-portal-card button[data-cc-wait]::after {
+  content: " · " attr(data-cc-wait);
+  display: inline-block;
+  margin-inline-start: .4em;
+  font-variant-numeric: tabular-nums;
+}
+html body .cc-otp-valid::after {
+  content: "✓";
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  border-radius: 50%;
+  color: #fffdf9;
+  background: #23644a;
+  margin: 10px auto;
+  width: 46px;
+  height: 46px;
+  font: 700 28px/1 system-ui;
+}
+html body label.cc-otp-valid::after {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  margin: 0 auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::before,
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after {
+    animation: cc-unfold .85s var(--cc-enter) both;
+    transition: inset-inline-end .55s var(--cc-enter),rotate .55s var(--cc-enter);
+  }
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > h1::after { animation-delay: .07s }
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) > :is(.eyebrow,h1,p,.account-social-buttons,.account-type-choices,.account-choice-followup,.account-back-button,.legal-consent-control),
+  html body .onboarding-page .onboarding-card:is(.account-portal-card,:has(#merchant-password-1)) .onboarding-form > :is(label,.onboarding-field,button,.onboarding-message) {
+    animation: cc-enter-field .43s var(--cc-enter) both;
+  }
+  html body .onboarding-page .account-portal-card .onboarding-form > :nth-child(2){ animation-delay: .04s }
+  html body .onboarding-page .account-portal-card .onboarding-form > :nth-child(3){ animation-delay: .08s }
+  html body .onboarding-page .account-portal-card .onboarding-form > :nth-child(n+4){ animation-delay: .12s }
+  html body .onboarding-page .account-portal-card :is(input,button,.account-register-prompt a),
+  html body label.cc-otp-label .cc-otp-slots > i {
+    transition: background-color .2s, box-shadow .2s, border-color .2s, transform .18s;
+  }
+  html body .cc-otp-label.cc-otp-invalid .cc-otp-slots { animation: cc-retry .35s ease-out both }
+  html body .cc-otp-valid::after { animation: cc-code-confirm .42s ease-out both }
+}
+@media (forced-colors: active) {
+  html body label.cc-otp-label:focus-within .cc-otp-slots > i.current { outline: 3px solid Highlight }
+}
+@keyframes cc-unfold { from { translate: 4% 28px; opacity: .3 } to {translate: 0 0; opacity: 1} }
+@keyframes cc-enter-field { from { opacity: .15; transform: translateY(13px) } to { opacity: 1; transform: none } }
+@keyframes cc-retry { 0%,100% {transform: translateX(0)} 23%,70% {transform: translateX(4px)} 44%,85% {transform: translateX(-4px)} }
+@keyframes cc-code-confirm { from { opacity: 0; transform: scale(.65) } 65% { transform: scale(1.08) } to { opacity: 1; transform: scale(1) } }
+
+.merchant-products-page .cc-price-review {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  color: #292622;
+  background: #fff6e9;
+  border: 1px solid #e4d6c4;
+  border-inline-start: 3px solid #dd612d;
+  border-radius: 10px;
+  line-height: 1.5;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.merchant-products-page .cc-price-review [role="status"] {
+  flex: 1 1 230px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.merchant-products-page .cc-price-review strong { display: block; }
+.merchant-products-page .cc-price-review strong + strong { color: #92390f; }
+.merchant-products-page .cc-price-review [role="status"] > div {
+  margin-block-start: 4px;
+  font-size: 14px;
+}
+.merchant-products-page .cc-price-review button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #292622;
+  border-radius: 8px;
+  background: #292622;
+  color: #fffaf0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.merchant-products-page .cc-price-review button:focus-visible {
+  outline: 3px solid #a84414;
+  outline-offset: 3px;
+}
+.merchant-products-page .cc-price-review button:hover:not(:disabled) { background: #594331; }
+.merchant-products-page .cc-price-review[hidden],
+.merchant-products-page .cc-price-review [hidden] { display: none; }
+
+/* Both docks keep More in the physical rightmost column, even in Arabic. */
+@media screen and (min-width:601px), screen and (width > 600px) {
+  html body :is(.cc-home .cc-mobile-more,#page-more,#page-more:popover-open) {
+    position:fixed;
+    inset:auto clamp(4px,2vw,22px) calc(var(--cc-dock-height,var(--cc-bottom,58px)) + 6px) auto;
+    margin:0;
+    box-sizing:border-box;
+    min-width:200px;
+    max-width:calc(100% - 44px);
+    max-height:calc(100vh - var(--cc-dock-height,var(--cc-bottom,58px)) - 18px);
+    max-height:calc(100dvh - var(--cc-dock-height,var(--cc-bottom,58px)) - 18px);
+    overflow:auto;
+    overscroll-behavior:contain;
+  }
+}
+/* At browser zoom levels between the two legacy breakpoints there is no
+   mobile menu and the original desktop positioning rules do not match. */
+@media screen and (600px < width < 601px) {
+  html body .cc-home .cc-site-navigation { position:fixed; inset:auto 0 0; z-index:45 }
+  html body .cc-home .cc-mobile-more:not([hidden]) {
+    display:grid; padding:7px; border:1px solid var(--line);
+    border-radius:10px; background:var(--paper); box-shadow:0 10px 28px #25242229;
+  }
+  html body .cc-home .cc-mobile-more a { padding:10px 14px }
+}
+
+/* A mounted but inert menu can reverse direction without cloning its links. */
+html body .cc-home .cc-mobile-more[hidden] { display:none }
+@media screen and (max-width:600px) {
+  html body .cc-home .cc-mobile-more { display:none }
+}
+.cc-compare-thumb {
+  position:fixed; z-index:60; width:48px; height:48px; border-radius:10px;
+  border:2px solid var(--paper); box-shadow:0 3px 10px rgb(37 36 34 / 20%); pointer-events:none;
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  :root {
+    --cc-sheet-ease:cubic-bezier(.22,.74,.22,1);
+    --cc-leave-ease:cubic-bezier(.4,0,.8,.5);
+  }
+  @keyframes cc15-shade { from { opacity:0 } }
+  @keyframes cc15-row { from { opacity:.7; translate:0 -6px } }
+  @keyframes cc15-lift { from { opacity:.7; translate:0 6px } }
+  @keyframes cc15-sheet { from { opacity:.4; translate:var(--cc-from,-14px) -5px; scale:.985 } }
+  @keyframes cc15-rise { from { opacity:0; translate:0 100%; scale:.985 } }
+  html body .ccu-menu[open]::backdrop {
+    opacity:1; transition:opacity 220ms ease-out;
+  }
+  html body .ccu-menu[data-leaving]::backdrop { opacity:0 }
+  html body .ccu-menu[data-leaving] { pointer-events:none }
+  @starting-style {
+    html body .ccu-menu[open]::backdrop { opacity:0 }
+  }
+
+  /* Both desktop docks place the More button at the bottom right. */
+  html body :is(.cc-mobile-more,#page-more) { transform-origin:bottom right }
+  html body #catalog-updates { transform-origin:top right }
+  html body :is(.cc-mobile-more:not([hidden]),#page-more:popover-open) {
+    animation:cc15-rise 300ms var(--cc-sheet-ease) backwards;
+  }
+  html body #catalog-updates:popover-open { animation:cc15-sheet 300ms var(--cc-sheet-ease) backwards }
+  html body #catalog-updates:dir(rtl) { --cc-from:14px }
+  @supports (transition-behavior:allow-discrete) {
+    html body :is(.cc-mobile-more,#page-more,#catalog-updates) {
+      opacity:0; translate:0 100%; scale:.985; pointer-events:none;
+      transition-property:opacity,translate,scale,display,overlay;
+      transition-duration:220ms;
+      transition-timing-function:var(--cc-leave-ease);
+      transition-behavior:allow-discrete;
+    }
+    html body #catalog-updates { translate:var(--cc-from,-14px) -5px }
+    html body :is(.cc-mobile-more:not([hidden]),#page-more:popover-open,#catalog-updates:popover-open) {
+      opacity:1; translate:0 0; scale:1; pointer-events:auto;
+      animation:none; transition-duration:300ms; transition-timing-function:var(--cc-sheet-ease);
+    }
+    @starting-style {
+      html body :is(.cc-mobile-more:not([hidden]),#page-more:popover-open) { opacity:0; translate:0 100%; scale:.985 }
+      html body #catalog-updates:popover-open { opacity:0; translate:var(--cc-from,-14px) -5px; scale:.985 }
+    }
+    @media screen and (width > 600px) {
+      html body #page-more { background:var(--paper); color:var(--green); border:0; border-radius:14px; padding:8px }
+      html body #page-more a { min-block-size:42px }
+    }
+  }
+  html body :is(.ccu-menu[open] .ccu-groups>:is(details,a.ccu-language),.cc-mobile-more:not([hidden])>a,#page-more:popover-open>a,#catalog-updates:popover-open nav>a) {
+    animation:cc15-row 160ms var(--cc-sheet-ease) calc(20ms + 16ms * var(--cc-row,0)) backwards;
+  }
+  html body :is(.cc-mobile-more:not([hidden])>a,#page-more:popover-open>a) { animation-name:cc15-lift }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more,#catalog-updates nav)>:nth-child(2) { --cc-row:1 }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more,#catalog-updates nav)>:nth-child(3) { --cc-row:2 }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more,#catalog-updates nav)>:nth-child(4) { --cc-row:3 }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(5) { --cc-row:4 }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(6) { --cc-row:5 }
+  html body :is(.ccu-groups,.cc-mobile-more,#page-more)>:nth-child(7) { --cc-row:6 }
+  html body .ccu-menu[open] .ccu-bottom { animation:cc15-row 160ms var(--cc-sheet-ease) 130ms backwards }
+
+  @media screen and (max-width:600px) {
+    /* The filter trigger is the rightmost control in the LTR search row. */
+    html body .cc-home .cc-filters { --cc-from:14px; transform-origin:calc(100% - 30px) 0 }
+    html body .cc-home .cc-filters.is-mobile-open { animation:cc15-sheet 270ms var(--cc-sheet-ease) backwards }
+    @supports (transition-behavior:allow-discrete) {
+      html body .cc-home .cc-filters {
+        opacity:0; translate:var(--cc-from) -5px; scale:.985; pointer-events:none; interactivity:inert;
+        transition:opacity 250ms ease-out,translate 250ms var(--cc-leave-ease),scale 250ms var(--cc-leave-ease),display 250ms allow-discrete;
+      }
+      html body .cc-home .cc-filters.is-mobile-open {
+        opacity:1; translate:0 0; scale:1; pointer-events:auto; interactivity:auto;
+        animation:none; transition-duration:270ms; transition-timing-function:var(--cc-sheet-ease);
+      }
+      @starting-style {
+        html body .cc-home .cc-filters.is-mobile-open { opacity:0; translate:var(--cc-from) -5px; scale:.985 }
+      }
+    }
+  }
+  html body .cc-compare-panel { transform-origin:bottom center; animation:cc15-lift 270ms var(--cc-sheet-ease) backwards }
+  html body :is(.product-modal,.admin-deletion-dialog,.account-choice-followup,.ccu-hint) {
+    animation:cc15-sheet 270ms var(--cc-sheet-ease) backwards;
+  }
+  html body :is(.product-modal,.admin-deletion-dialog,.account-choice-followup,.ccu-hint):dir(rtl) { --cc-from:14px }
+  html body :is(.modal-backdrop,.cc-compare-bar) { animation:cc15-shade 180ms ease-out }
+  html body :is(.ccu-groups,.cc-visit-faq,.admin-review-details,.customer-account-details,.merchant-products-page) details[open]>:not(summary),
+  html body details:is(.admin-review-details,.customer-account-details)[open]>:not(summary) {
+    animation:cc15-row 180ms var(--cc-sheet-ease) backwards;
+  }
+  @supports (interpolate-size:allow-keywords) and (transition-behavior:allow-discrete) {
+    html body :is(.ccu-groups,.cc-visit-faq) details::details-content {
+      interpolate-size:allow-keywords; block-size:0; overflow:clip;
+      transition:block-size 240ms var(--cc-sheet-ease),content-visibility 240ms allow-discrete;
+    }
+    html body :is(.ccu-groups,.cc-visit-faq) details[open]::details-content { block-size:auto }
+  }
+
+  /* A short entrance on mount only. Scrolling never rewinds product cards. */
+  @keyframes cc-card-enter { from { opacity:.88; translate:0 6px } }
+  :is(.cc-grid:not(.cc-loading-cards)>.cc-card,.cc-products-grid>.cc-product-card,.simple-product-grid>.simple-product):nth-child(-n+6) {
+    animation:cc-card-enter 210ms var(--cc-sheet-ease) backwards;
+    &:nth-child(2) { animation-delay:20ms }
+    &:nth-child(3) { animation-delay:40ms }
+    &:nth-child(4) { animation-delay:60ms }
+    &:nth-child(5) { animation-delay:80ms }
+    &:nth-child(6) { animation-delay:100ms }
+  }
+  @media (hover:hover) and (pointer:fine) {
+    html body .cc-home .cc-grid .cc-card:hover { box-shadow:0 8px 20px rgb(37 36 34 / 9%) }
+  }
+  html body :is(.cc-home button,.cc-home .cc-btn,.cc-whatsapp,.ccu-menu button,.ccu-trigger,.persistent-dock>button,.primary-btn,.outline-btn,.account-portal-card button) {
+    transition:scale 150ms var(--cc-sheet-ease),transform 150ms ease-out;
+  }
+  html body :is(.cc-home button,.cc-home .cc-btn,.cc-whatsapp,.ccu-menu button,.ccu-trigger,.persistent-dock>button,.primary-btn,.outline-btn,.account-portal-card button):active:not(:disabled,[aria-disabled="true"]) {
+    scale:.98 .96; transition-duration:80ms;
+  }
+  :is(.onboarding-message.success,.admin-state.is-success,.cc-saved-controls .cc-saved-link) {
+    animation:cc15-lift 190ms var(--cc-sheet-ease);
+  }
+  :is(.onboarding-message.error,.admin-state.is-error,.cc-data-message.is-error,.cc-save-error,.cc-saved-controls [role="alert"],.cc-search-feedback:not(:empty),.cc-mobile-location-feedback,.cc-filters [role="status"]) {
+    animation:cc15-row 180ms var(--cc-sheet-ease);
+  }
+  @keyframes cc-field-retry { 25% { translate:2px } 65% { translate:-2px } }
+  :is(.onboarding-form,.cc-filters,.cc-category-filters) :is(input,select,textarea):user-invalid:not([autocomplete="one-time-code"]) {
+    animation:cc-field-retry 180ms ease-out;
+  }
+  @keyframes cc-search-busy { from { scale:0 1 } to { scale:1 1 } }
+  .cc-home .cc-submit-search[aria-busy="true"] { position:relative }
+  .cc-home .cc-submit-search[aria-busy="true"]::after {
+    content:""; position:absolute; inset:auto 12% 4px; height:2px; background:currentColor;
+    animation:cc-search-busy 700ms ease-in-out alternate infinite;
+  }
+}
+
+html body .merchant-products-page .merchant-price-adjust.cc-price-checked {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px; width:100%; max-width:100%;
+}
+.cc-price-checked .price-step-btn { display:none!important }
+html body .cc-price-checked .merchant-price-input[readonly] {
+  appearance:textfield; pointer-events:none; border:0; background:none; color:inherit;
+  font-weight:700; width:10ch; padding:0; text-align:start;
+}
+.cc-price-checked input::-webkit-inner-spin-button { appearance:none }
+html body .cc-price-checked .cc-price-change {
+  display:inline-flex; align-items:center; justify-content:center; min-height:40px; max-width:100%;
+  padding:7px 12px; font:inherit; font-size:14px; font-weight:600; color:#252422;
+  background:#fff6e9; border:1px solid #d58b5f; border-radius:9px; cursor:pointer;
+}
+.cc-price-checked .cc-price-change:focus-visible {outline:3px solid #a84414;outline-offset:2px}
+.cc-price-checked .cc-price-change:disabled {opacity:.6;cursor:wait}
+
+/* Keep the component's own link colors, including previously visited links.
+   The shared active state provides feedback in place of WebKit's blue flash. */
+:where(a:any-link) { color: inherit }
+:where(button) { border-color: var(--green) }
+:where(a,button,input,textarea,select,summary,label,[role],[tabindex],[contenteditable]) {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(input,textarea,[contenteditable]) { caret-color: currentColor }
+:where(input[type=checkbox],input[type=radio],input[type=range]) { accent-color: var(--green) }
+
+/* Absorb differences in titles, sizes and shop names above both actions. */
+.cc-home .cc-card .cc-contact-row {
+  display: flex;
+  flex-flow: column nowrap;
+  margin-top: auto;
+}
+.cc-home .cc-card .cc-contact-row .cc-whatsapp { align-self: stretch; flex: none; }
+.cc-home .cc-card .cc-card-actions { margin-top: 0; }
+/* A two-line comparison label must fit its existing button below the link. */
+@media (max-width: 600px) {
+  .cc-home .cc-card .cc-compare-btn { line-height: 1.35; }
+}
+@media (min-width: 601px) {
+  .cc-home .cc-card .cc-contact-row { gap: inherit; }
+}
+
+/* Cached storefront sheets also apply the interaction variables after release.
+   Supply valid palette values for this state until those sheets age out. The
+   rules deliberately exclude active presses and keyboard focus. */
+@media (hover: none), (pointer: coarse) {
+  .cc-home .cc-grid .cc-card:hover { transform: none; }
+  :where(a[href],button,[role],summary,select,input,label,[tabindex]):hover:not(:active,:focus-visible,[aria-controls=cc-filters]) {
+    --cc-interactive-ink: currentColor;
+    --cc-interactive-surface: transparent;
+  }
+  :is(button,select,input):hover:not(:active,:focus-visible,[aria-controls=cc-filters]) {
+    --cc-interactive-ink: var(--green);
+    --cc-interactive-surface: var(--paper);
+  }
+  :is(.cc-footer,.cc-legal-site-footer,.cc-header,.cc-mobile-toolbar,.cc-site-tools,.ccu-top,.cc-mobile-tabbar,.persistent-dock)
+  :is(a,button,select):hover:not(:active,:focus-visible) {
+    --cc-interactive-ink: var(--paper);
+    --cc-interactive-surface: transparent;
+  }
+  :is(.cc-mobile-tabbar,.persistent-dock)>:is(a,button):hover:not(:active,:focus-visible):is(.is-current,[aria-current=page],[aria-expanded=true]),
+  :is(.cc-home,.cc-site-tools) :is(.cc-btn-primary,.cc-dashboard-link,.cc-mobile-auth-link.is-primary,.cc-submit-search,.cc-site-action,.cc-heart.is-saved,.cc-nearby-button):hover:not(:active,:focus-visible) {
+    --cc-interactive-ink: var(--green);
+    --cc-interactive-surface: var(--orange);
+  }
+  :is(.cc-mobile-categories,.cc-chips) button:hover:not(:active,:focus-visible) {
+    --cc-interactive-surface: var(--cream);
+  }
+  .cc-contact-row .cc-whatsapp:hover:not(:active,:focus-visible),
+  .cc-compare-panel .cc-whatsapp:hover:not(:active,:focus-visible),
+  :is(.cc-compare-btn,.cc-chips button).is-active:hover:not(:active,:focus-visible) {
+    --cc-interactive-ink: var(--paper);
+    --cc-interactive-surface: var(--green);
+  }
+  @layer ccInteractive {
+    html:root body .cc-home .cc-compare-btn:hover:not(:active,:focus-visible,:disabled) {
+      border-color: var(--green) !important;
+    }
+    html:root body :is(.cc-home .cc-mobile-tabbar,.persistent-dock)>:is(a,button):hover:not(:active,:focus-visible) {
+      border-color: transparent !important;
+    }
+    html body .cc-home .cc-mobile-categories button.is-active:hover:not(:active,:focus-visible) {
+      outline: 2px solid var(--orange) !important;
+      outline-offset: 1px !important;
+    }
+  }
+}
+
+/* Safari can keep :hover after a tap. Match the shared interaction layer so
+   a released filter uses its original palette, even when it retains focus. */
+@layer ccInteractive {
+  @media (max-width: 600px) {
+    html body .cc-home .cc-mobile-search > button[type="button"][aria-controls="cc-filters"]:enabled {
+      -webkit-appearance: none;
+      appearance: none;
+      -webkit-tap-highlight-color: transparent;
+      --cc-interactive-ink: var(--paper);
+      --cc-interactive-surface: var(--cc-navy);
+      color: var(--paper) !important;
+      background-color: var(--cc-navy) !important;
+      border-color: var(--gold) !important;
+    }
+    html body .cc-home .cc-mobile-search > button[type="button"][aria-controls="cc-filters"]:enabled > svg {
+      color: inherit !important;
+    }
+    html body .cc-home .cc-mobile-search > button[type="button"][aria-controls="cc-filters"]:enabled:active {
+      background-color: var(--burgundy) !important;
+    }
+    html body .cc-home .cc-mobile-search:has(> button[aria-controls="cc-filters"]:focus:not(:focus-visible)) {
+      outline: none;
+    }
+  }
+}
+
+/* Shared secondary links on the directory, about and online stores pages. */
+html body :is(main.cc-about > a[href], .online-market .online-wrap > a.online-back, main.directory > a.back-home) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: start;
+  width: fit-content;
+  min-height: 44px;
+  gap: 8px;
+  padding: 8px 14px;
+  margin: 0 0 14px;
+  border-radius: 12px;
+  background: #25242210;
+  color: #252422;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 600;
+  text-decoration: none;
+  --cc-interactive-surface: #2524221a;
+}
+html body :is(main.cc-about > a[href], .online-wrap > a.online-back)::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M3 10 12 2 21 10V21H15V14H9V21H3Z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+html body main.cc-about > section:last-of-type { padding-block-end: 0; margin-block-end: 0; }
+html body main.cc-about section > a[href$="/join-store"] {
+  border-radius: 12px;
+  padding: 10px 18px;
+  margin: 6px 0 0;
+  background: var(--orange);
+  color: #252422;
+  font-weight: 700;
+  text-decoration: none;
+}
+html body .online-market .online-wrap p.online-notice {
+  background-color: #f0ede5;
+  color: #252422;
+  border-inline-start: 3px solid var(--orange);
+  line-height: 1.7;
+}
+html body .cc-site-foot .cc-foot-meta a.cc-site-lang {
+  background-color: rgb(255 252 242 / 9%);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgb(255 252 242 / 10%);
+  padding-inline: 14px;
+  justify-content: center;
+  min-block-size: 44px;
+  text-decoration: none;
+  --cc-interactive-surface: rgb(255 252 242 / 16%);
+  --cc-interactive-ink: var(--paper);
+}
+@media (max-width: 600px) {
+  html body .ccu-menu .ccu-groups details > :is(a,button) {
+    display: flex;
+    justify-content: flex-start;
+    text-align: start;
+    align-items: center;
+    padding: 7px 10px;
+    margin: 0;
+    gap: 10px;
+    font: inherit;
+    font-size: 16px;
+    text-decoration: none;
+    min-height: 44px;
+  }
+  .ccu-account > :is(a,button) svg { width: 19px; height: 19px; flex: none; }
+}
+
+/* Store directory: mirrors the storefront's paper, charcoal and orange. */
+.directory .cc-directory-filter {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 32rem;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--cream);
+}
+.directory .cc-directory-filter button {
+  --cc-interactive-surface: var(--paper);
+  --cc-interactive-ink: var(--green);
+  min-height: 44px;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  font-size: clamp(13px, 3.8vw, 16px);
+  font-weight: 700;
+}
+.directory .cc-directory-filter button[aria-pressed="true"] {
+  --cc-interactive-surface: var(--orange);
+  background: var(--orange);
+  color: var(--green);
+}
+.directory .cc-directory-filter button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.directory .directory-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(10px, 1.6vw, 18px);
+  margin-top: 16px;
+}
+.directory .directory-card > img { aspect-ratio: 4 / 3; object-position: 50% 36%; }
+.directory .directory-card > div {
+  padding: clamp(10px, 1.5vw, 14px);
+  gap: 5px;
+  align-items: stretch;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.directory .directory-card h2 {
+  margin: 0;
+  font-size: clamp(16px, 3.9vw, 19px);
+  line-height: 1.35;
+}
+.directory .directory-card p {
+  margin: 0;
+  font-size: clamp(13px, 3.2vw, 14px);
+  line-height: 1.45;
+}
+.directory .directory-card .cc-directory-address {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--green);
+}
+.cc-directory-address svg { flex-shrink: 0; margin-top: 2px; }
+.directory .directory-card b {
+  margin-top: auto;
+  padding-top: 5px;
+  font-size: 13px;
+  color: var(--green);
+}
+@media (max-width: 1100px) {
+  .directory .directory-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 880px) {
+  .directory .directory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .directory .directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+}
+@media (max-width: 299px) {
+  .directory .directory-grid { grid-template-columns: 1fr; }
+  .directory .cc-directory-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* The signed-out dashboard already has a full-size wordmark above this row. */
+.onboarding-page .cc-merchant-bar {
+  width: min(100% - 32px, 39rem);
+  margin: clamp(10px, 2.6vw, 24px) auto 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.onboarding-page .cc-merchant-bar a[href] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: clamp(15px, 4vw, 17px);
+  font-weight: 700;
+  line-height: 1.35;
+  border-radius: 12px;
+  color: var(--green);
+  text-decoration: none;
+}
+.onboarding-page .cc-merchant-bar a.cc-merchant-join {
+  --cc-interactive-surface: var(--orange);
+  --cc-interactive-ink: var(--green);
+  background: var(--green);
+  color: var(--paper);
+  font-size: 14px;
+  padding-inline: 16px;
+}
+.cc-merchant-join span { color: var(--orange); font-size: 18px; }
+.onboarding-page .cc-merchant-login .cc-merchant-heading {
+  position: relative;
+  background: var(--green);
+  color: var(--paper);
+  border-radius: 19px;
+  padding: 18px clamp(17px, 4vw, 32px) 21px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.cc-merchant-heading > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.cc-merchant-heading > div::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+.onboarding-page .cc-merchant-heading h1 {
+  margin: 4px 0 0;
+  font-size: clamp(25px, 4.2vw, 38px);
+  line-height: 1.45;
+  color: inherit;
+}
+.cc-merchant-heading::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: clamp(17px, 4vw, 32px);
+  bottom: -2px;
+  width: 39px;
+  height: 5px;
+  border-radius: 8px;
+  background: var(--orange);
+}
+html body .onboarding-page .cc-merchant-login > p { margin-block: 2px; }
+
+/* Keep the heading joined while the merchant form switches to review. */
+html body .onboarding-page .onboarding-card.cc-join-card {
+  row-gap: 14px;
+}
+html body .onboarding-page .onboarding-card.cc-join-card > .eyebrow.dark + h1 {
+  margin-block: -14px 0;
+}
+html body .onboarding-page .onboarding-card.cc-join-card > p,
+html body .onboarding-page .account-choice-followup > p { margin-block: 0; }
+
+/* Registration progress follows the locale's inline direction. */
+.onboarding-page .cc-merchant-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+}
+.cc-merchant-steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(13px, 3.5vw, 15px);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--slate);
+}
+.cc-merchant-steps li + li::before {
+  content: "";
+  position: absolute;
+  inset-inline-end: calc(50% + 20px);
+  top: 14px;
+  width: calc(100% - 40px);
+  height: 2px;
+  background: var(--stone);
+}
+.cc-merchant-steps b {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--cream);
+  color: var(--green);
+  font-size: 15px;
+}
+.cc-merchant-steps [aria-current="step"] { color: var(--green); font-weight: 700; }
+.cc-merchant-steps [aria-current="step"] b,
+.cc-merchant-steps [aria-current="step"]::before,
+.cc-merchant-steps li:has(~ [aria-current="step"])::before { background: var(--orange); }
+.cc-merchant-steps li:has(~ [aria-current="step"]) b {
+  background: var(--green);
+  color: var(--paper);
+}
+
+/* Preserve native focus and press feedback while keeping the selection visible. */
+html body .cc-home :is(.cc-mobile-categories,.cc-chips) button[aria-pressed="true"]:not(:active,:focus-visible) {
+  outline: 2px solid var(--orange);
+  outline-offset: 1px;
+}
+.cc-home .cc-visit-faq .cc-visit-steps {
+  max-width: 72ch;
+  padding: 0 0 16px;
+  padding-inline-start: 2em;
+  margin: 0;
+  list-style: decimal;
+  line-height: 1.7;
+}
+.cc-visit-steps li + li { margin-top: 8px; }
+.cc-visit-steps li::marker { color: var(--green); font-weight: 700; }
+.cc-home .cc-compare-title .cc-compare-count {
+  padding: 3px 9px;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+  background: var(--orange);
+}
+@media (max-width: 440px) {
+  .cc-home .cc-compare-bar { gap: 6px; padding: 8px; }
+  .cc-home .cc-compare-title { gap: 4px; font-size: 13px; }
+  .cc-home .cc-compare-go { padding-inline: 6px; }
+}
+@media (max-width: 350px) {
+  .cc-home[lang="en"] .cc-compare-title svg { display: none; }
+  .cc-home[lang="en"] .cc-compare-go { font-size: 13px; padding-inline: 4px; }
+}

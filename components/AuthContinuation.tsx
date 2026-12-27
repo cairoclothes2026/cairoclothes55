@@ -177,6 +177,7 @@ export function AuthContinuation({ locale, emailOtpProvider, requestedAccountTyp
       const { data: { user }, error } = await createSupabaseBrowserClient().auth.verifyOtp({ email, token: code, type: 'email' });
       if (error) throw error;
       if (!user) throw new Error('invalid_email_code');
+      window.dispatchEvent(new Event('cc:otp-verified'));
       window.history.replaceState(window.history.state, '', registrationContinuationPath(locale, requestedAccountType, intentId));
       await continueToAccount();
     } catch (error) {

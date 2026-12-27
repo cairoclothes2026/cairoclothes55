@@ -315,6 +315,85 @@ try {
   await exerciseCleanup();
   console.log(JSON.stringify({scope:'local synthetic PGlite through 0040',applied:applied+2,passed:checks.length,
     through0038:baseline,cleanup:checks.length-baseline,inventoryThrough0038:scope,inventory:await inventory(),checks},null,2));
+  const beforeDetached = checks.length;
+  for (const file of ['20261221201500_require_sale_multiple_50.sql', '20261221230755_detached_product_images.sql', '20261224143800_sale_multiple_ten.sql', '20261226000000_tighten_merchant_direct_writes.sql']) {
+    step = file;
+    await db.exec(await readFile(new URL(file, migrations), 'utf8'));
+  }
+  const { exerciseDetachedImages } = await import('./detached-images.mjs');
+  await exerciseDetachedImages({ db, query, testRole, actorId, storeId, sessionId, photoPrefix });
+  console.log(JSON.stringify({scope:'local synthetic PGlite detached images',passed:checks.length-beforeDetached,
+    checks:checks.slice(beforeDetached)},null,2));
+  const beforeMerchant = checks.length;
+  await testRole('fixed store identity', 1, 'aal1', async expect => {
+    for (const field of ['name_ar', 'name_en', 'description_ar', 'description_en']) {
+      await expect('owner cannot update ' + field, "update public.stores set " + field + "='Edited' where id=$1", [storeId(1)], '42501');
+    }
+    await expect('owner can still update address', "update public.stores set address_en='New address' where id=$1 returning id", [storeId(1)], [{id:storeId(1)}]);
+  });
+  await testRole('server-owned merchant fields', 1, 'aal1', async expect => {
+    const args = [storeId(1), photoPrefix + storeId(1) + '/sample.webp'];
+    const insert = "insert into public.products(store_id,name_ar,name_en,category,price_egp,images";
+    const values = " values ($1,'عينة','Sample','women',300,array[$2::text]";
+    for (const field of ['created_at', 'updated_at']) {
+      await expect('reject explicit ' + field, insert + ',' + field + ')' + values + ",now()+interval '1 day')", args, '42501');
+      await expect('cannot change ' + field, 'update public.products set ' + field + '=now() where store_id=$1', [storeId(1)], '42501');
+    }
+    await expect('ordinary listing still inserts', insert + ')' + values + ') returning store_id as store', args, [{store:storeId(1)}]);
+    await expect('price can still change', 'update public.products set price_egp=300 where store_id=$1 and active returning store_id as store', [storeId(1)], [{store:storeId(1)}]);
+    await expect('reject coupon creation', "insert into public.coupons(store_id,title_ar,title_en,code,discount_percent) values ($1,'عينة','Sample','CLOSED',12)", [storeId(1)], '42501');
+    await expect('reject coupon edits', 'update public.coupons set discount_percent=10 where store_id=$1', [storeId(1)], '42501');
+  });
+  console.log(JSON.stringify({scope:'merchant writes',passed:checks.length-beforeMerchant,checks:checks.slice(beforeMerchant)}));
+  await db.exec(await readFile(new URL('20261227000100_merchant_product_creation.sql', migrations), 'utf8'));
+  const { exerciseMerchantCreation } = await import('./merchant-creation.mjs');
+  await exerciseMerchantCreation({ db, query, testRole, actorId, storeId, sessionId, photoPrefix });
+  console.log('PASS merchant product creation and replay');
+  const beforeCapacity = checks.length;
+  step = 'storage capacity';
+  await db.exec(await readFile(new URL('20261225225220_bound_store_storage_objects.sql', migrations), 'utf8'));
+  const folder = storeId(1) + '/';
+  const [{ total }] = await query("select count(*)::int as total from storage.objects where bucket_id='product-images' and name like $1", [folder+'%']);
+  await query("insert into storage.objects(bucket_id,name) select 'product-images',$1||i||'.webp' from generate_series(1,20-$2::int) i", [folder,total]);
+  const upload = "insert into storage.objects(bucket_id,name) values ('product-images',$1)";
+  await testRole('storage reserve',1,'aal1',async expect => {
+    await expect('two replacement slots available',upload+",('product-images',$2)",[folder+'new.webp',folder+'next.webp'],[]);
+    await expect('bulk uploads respect the bound',upload+",('product-images',$2),('product-images',$3)",[folder+'a.webp',folder+'b.webp',folder+'c.webp'],'42501');
+    await expect('reserve is not permission to upload elsewhere',upload,[storeId(2)+'/other.webp'],'42501');
+  });
+  await query(upload+",('product-images',$2)",[folder+'a.webp',folder+'b.webp']);
+  await testRole('full folder',1,'aal1',async expect => {
+    await expect('unattached upload denied',upload,[folder+'orphan.webp'],'42501');
+    await expect('nested upload denied',upload,[folder+'nested/orphan.webp'],'42501');
+  });
+  await testRole('other folder',2,'aal1',async expect => {
+    await expect('independent capacity',upload,[storeId(2)+'/own.webp'],[]);
+  });
+  console.log(JSON.stringify({scope:'storage capacity',passed:checks.length-beforeCapacity}));
+  step = 'catalog pagination and facets';
+  await db.exec(await readFile(new URL('20261225225925_paged_catalog.sql', migrations), 'utf8'));
+  await db.exec(await readFile(new URL('20261226083712_directory_area.sql', migrations), 'utf8'));
+  const { exerciseCatalogPages } = await import('./catalog-page.mjs');
+  await exerciseCatalogPages({ db, query, photoPrefix });
+  console.log('PASS catalog pagination and facets');
+  step = 'discovery cursor and filters';
+  await db.exec(await readFile(new URL('20261225230017_discovery_cursor.sql', migrations), 'utf8'));
+  await db.exec(await readFile(new URL('20261225231110_optimize_discovery_and_favorites.sql', migrations), 'utf8'));
+  const { exerciseDiscovery } = await import('./discovery-pages.mjs');
+  await exerciseDiscovery({ db, query, testRole, storeId });
+  console.log('PASS discovery cursor and filters');
+  step = 'sitemap dates and partitions';
+  await db.exec(await readFile(new URL('20261225230218_projected_catalog_sitemap.sql', migrations), 'utf8'));
+  const { exerciseSitemap } = await import('./sitemap.mjs');
+  await exerciseSitemap({ db, query, photoPrefix });
+  console.log('PASS sitemap dates and partitions');
+  const { exerciseApplicationRetries } = await import('./application-retries.mjs');
+  await exerciseApplicationRetries({ db, query, testRole, actorId });
+  console.log('PASS application and search retries');
+  await db.exec(await readFile(new URL('20261227000200_catalog_scopes.sql', migrations), 'utf8'));
+  const { exerciseScopes } = await import('./catalog-scopes.mjs');
+  await exerciseScopes({ db, query, storeId });
+  console.log('PASS catalog revision isolation');
 } catch (error) {
   console.error(step, error.code, error.message, error.actual, error.expected);
   process.exitCode=1;

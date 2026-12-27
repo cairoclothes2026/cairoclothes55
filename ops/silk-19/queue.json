@@ -1,0 +1,17 @@
+{
+  "queue_name": "cairo-clothes-photos-v1",
+  "settings": {
+    "message_retention_period": 86400
+  },
+  "consumer": {
+    "type": "worker",
+    "script_name": "cairo-clothes-photo-jobs",
+    "settings": {
+      "batch_size": 3,
+      "max_concurrency": 1,
+      "max_retries": 3,
+      "max_wait_time_ms": 2000,
+      "retry_delay": 15
+    }
+  }
+}

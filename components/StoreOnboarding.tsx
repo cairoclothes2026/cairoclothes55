@@ -1,6 +1,7 @@
 'use client';
 
 import { storeContactNumber } from '@/lib/whatsapp';
+import { storeApplicationIntent } from '@/lib/store-application-intent';
 import { PageBrand } from '@/components/PageBrand';
 
 import { EmailPreference } from './EmailPreference';
@@ -14,9 +15,10 @@ import { AuthProviderButtons } from '@/components/AuthProviderButtons';
 import { LegalConsentControl } from '@/components/LegalConsentControl';
 import { AccountDeletion } from '@/components/AccountDeletion';
 import { clearRegistrationIntent, legalRegistrationStatus, registrationContinuationPath, saveRegistrationIntent } from '@/lib/legal-registration';
+import styles from './Consent.module.css';
 
 type Notice = { kind: 'info' | 'error' | 'success'; text: string } | null;
-type SavedApplication = { slug: string; locationSaved?: boolean };
+type SavedApplication = { slug: string; status: string; locationSaved?: boolean };
 
 export function StoreOnboarding({ locale }: { locale: Locale }) {
   const ar = locale === 'ar';
@@ -36,7 +38,9 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
   const [savingApplication, setSavingApplication] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [legalAccepted, setLegalAccepted] = useState(false);
+  const [applicationConsent, setApplicationConsent] = useState(false);
   const [savedApplication, setSavedApplication] = useState<SavedApplication | null>(null);
+  const registrationStep = savedApplication ? 3 : user ? 2 : 1;
   const tx = (arabic: string, english: string) => ar ? arabic : english;
 
   async function detectStoreLocation() {
@@ -87,6 +91,8 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
+        setApplicationConsent(false);
+        setLegalAccepted(false);
         setUser(null);
         setAccountType(null);
         setAuthLoading(false);
@@ -153,10 +159,12 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
 
   async function submitApplication(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!user || !applicationConsent || savingApplication) return;
     setSavingApplication(true);
     setNotice(null);
     const formData = new FormData(event.currentTarget);
-    if (!storeContactNumber(String(formData.get('phone') ?? ''))) {
+    const phone = storeContactNumber(String(formData.get('phone') ?? ''));
+    if (!phone) {
       setSavingApplication(false);
       setNotice({ kind: 'error', text: tx('أدخل رقم هاتف صحيحًا، مثل 01012345678.', 'Enter a valid phone number, for example 01012345678.') });
       return;
@@ -166,7 +174,7 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
       name_ar: String(formData.get('name_ar') ?? ''),
       name_en: String(formData.get('name_en') ?? ''),
       area_id: String(formData.get('area_id') ?? ''),
-      phone: String(formData.get('phone') ?? ''),
+      phone,
       address_ar: String(formData.get('address_ar') ?? ''),
       address_en: String(formData.get('address_en') ?? ''),
       location_url: String(formData.get('location_url') ?? ''),
@@ -176,28 +184,33 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
     };
 
     try {
+      const intent = await storeApplicationIntent(user.id, payload);
       const response = await fetch('/api/stores', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, request_id: intent.id }),
       });
       const result = await response.json() as { error?: string; application?: SavedApplication; locationSaved?: boolean };
-      if (!response.ok || !result.application) {
+      if (!response.ok || !result.application?.slug) {
         if (response.status === 401) throw new Error('authentication_required');
+        if (result.error === 'refresh_required') throw new Error('refresh_required');
         if (result.error === 'invalid_area') throw new Error('invalid_area');
         if (result.error === 'account_type_conflict') throw new Error('account_type_conflict');
         throw new Error('application_not_saved');
       }
+      intent.complete();
       setSavedApplication({ ...result.application, locationSaved: result.locationSaved });
       setNotice({ kind: result.locationSaved === false ? 'error' : 'success', text: result.locationSaved === false
         ? tx('تم حفظ الطلب، لكن لم يُحفظ رابط الموقع. يمكنك إضافته من لوحة المحل بعد ذلك.', 'Your application was saved, but the location link was not. You can add it later from the store dashboard.')
-        : tx('تم حفظ طلبك بنجاح، وحالته الآن قيد المراجعة.', 'Your application was saved and is now pending review.') });
+        : tx('تم حفظ طلبك بنجاح.', 'Your application was saved.') });
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
       const text = code === 'account_type_conflict'
         ? tx('هذا الحساب مسجل كحساب متسوق. سجّل الخروج واختر «حساب محل» لإنشاء حساب منفصل.', 'This account is registered as a shopper. Sign out and choose “Store account” to create a separate account.')
         : code === 'authentication_required'
         ? tx('انتهت جلسة الدخول. أعد تسجيل الدخول بالبريد ثم أرسل الطلب.', 'Your sign-in session expired. Sign in by email again, then submit the application.')
+        : code === 'refresh_required'
+          ? tx('حدّث الصفحة ثم أعد إرسال طلب المحل.', 'Refresh the page and submit your application again.')
         : code === 'invalid_area'
           ? tx('المنطقة المختارة غير متاحة. حدّث الصفحة واختر منطقة أخرى.', 'That area is unavailable. Refresh the page and choose another area.')
           : tx('تعذر حفظ الطلب الآن. تحقق من اتصالك وحاول مرة أخرى.', 'We could not save the application. Check your connection and try again.');
@@ -219,9 +232,16 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
         <PageBrand locale={locale} />
         {user ? <button className="outline-btn account-sign-out" type="button" onClick={signOut}>{tx('تسجيل الخروج', 'Sign out')}</button> : <a href={`/${locale}/stores`}>{tx('تصفح دليل المحلات', 'Browse the store directory')} ↗</a>}
       </header>
-      <section className="onboarding-card">
+      <section className="onboarding-card cc-join-card">
         <div className="eyebrow dark"><span/> {tx('انضم إلى دليل القاهرة', 'JOIN THE CAIRO DIRECTORY')}</div>
         <h1>{tx('خلّي محلك أقرب للاكتشاف.', 'Make your store easier to discover.')}</h1>
+        {configured && !authLoading && (!user || accountType === 'merchant') && (
+          <ol className="cc-merchant-steps" role="list" aria-label={tx('خطوات تسجيل المحل', 'Store registration steps')}>
+            <li aria-current={registrationStep === 1 ? 'step' : undefined}><b aria-hidden="true">1</b>{tx('إنشاء الحساب', 'Create account')}</li>
+            <li aria-current={registrationStep === 2 ? 'step' : undefined}><b aria-hidden="true">2</b>{tx('بيانات المحل', 'Store details')}</li>
+            <li aria-current={registrationStep === 3 ? 'step' : undefined}><b aria-hidden="true">3</b>{tx('مراجعة الطلب', 'Review')}</li>
+          </ol>
+        )}
         <p>{tx('اعرض منتجاتك ومعلومات محلك، وساعد العملاء على اختيار وجهتهم التالية. الشراء والزيارة يظلان مباشرة من المحل.', 'Share your pieces and store details so shoppers can plan a visit. Purchases happen directly at the store.')}</p>
 
         {!configured ? (
@@ -230,14 +250,20 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
           <p role="status">{tx('جارٍ التحقق من تسجيل الدخول…', 'Checking your sign-in…')}</p>
         ) : savedApplication ? (
           <div className="onboarding-confirmation">
-            <b>{tx('وصل طلبك وهو قيد المراجعة.', 'Your application is in the review queue.')}</b>
-            <span>{locale === 'ar' ? <>سنراجع بيانات المحل قبل ظهوره في دليل <span className="cc-wordmark">CAIRO CLOTHES</span>. رقم الطلب:</> : <>We will review the store details before it appears in the <span className="cc-wordmark">CAIRO CLOTHES</span> directory. Application reference:</>} <code>{savedApplication.slug}</code></span>
+            <b>{savedApplication.status === 'pending'
+              ? tx('وصل طلبك وهو قيد المراجعة.', 'Your application is in the review queue.')
+              : tx('وصل طلبك. راجع حالته في لوحة المحل.', 'We received your application. Check its status in the store dashboard.')}</b>
+            <span>
+              {savedApplication.status === 'pending' && (ar
+                ? <>سنراجع بيانات المحل قبل ظهوره في دليل <span className="cc-wordmark">CAIRO CLOTHES</span>. </>
+                : <>We will review the store details before it appears in the <span className="cc-wordmark">CAIRO CLOTHES</span> directory. </>)}
+              {tx('رقم الطلب', 'Application reference')} <code dir="ltr">{savedApplication.slug}</code>
+            </span>
             {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
             <a className="primary-btn" href={`/${locale}/store-dashboard`}>{tx('تابع حالة الطلب في لوحة المحل', 'Track your application in the store dashboard')}</a>
           </div>
         ) : !user ? (
           <>
-            <div className="onboarding-step"><b>1</b><span>{tx('اختر طريقة إنشاء حساب المحل', 'Choose how to create your store account')}</span></div>
             <LegalConsentControl locale={locale} accountType="merchant" checked={legalAccepted} onChange={setLegalAccepted} />
             <AuthProviderButtons locale={locale} mode="register" accountType="merchant" legalConsentConfirmed={legalAccepted} />
             <div className="account-divider"><span>{tx('أو بالبريد الإلكتروني', 'OR WITH EMAIL')}</span></div>
@@ -269,7 +295,6 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
           <div className="onboarding-message error" role="alert">{tx('تعذر تحديد نوع الحساب. تأكد من تشغيل تحديث قاعدة البيانات ثم أعد تسجيل الدخول.', 'Could not identify the account type. Apply the database update, then sign in again.')}</div>
         ) : (
           <>
-            <div className="onboarding-step"><b>2</b><span>{tx('أكمل بيانات المحل وأرسل الطلب للمراجعة', 'Complete the store details and submit your application')}</span></div>
             <p>{tx('حساب التاجر جاهز. املأ بيانات المحل واضغط «إرسال طلب الانضمام للمراجعة» ليظهر طلبك لدى مدير الموقع.', 'Your store account is ready. Enter your store details and submit the application so the site administrator can review it.')}</p>
             <form className="onboarding-form" onSubmit={submitApplication}>
               <label>{tx('اسم مسؤول المحل', 'Store contact name')}<input required name="contact_name" defaultValue={contactName || String(user.user_metadata.full_name ?? '')} maxLength={120} /></label>
@@ -284,9 +309,12 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
               <label>{tx('الموقع LOCATION — رابط Google Maps (اختياري)', 'LOCATION — Google Maps link (optional)')}<input name="location_url" type="url" inputMode="url" placeholder="https://maps.google.com/..." maxLength={1000} value={locationUrl} onChange={(event) => setLocationUrl(event.target.value)} /><small>{tx('يمكنك تحديد موقع الجهاز بعد الوقوف داخل المحل، أو لصق رابط خرائط Google.', 'Use location detection while at the store, or paste a Google Maps link.')}</small><button className="outline-btn" type="button" onClick={() => void detectStoreLocation()} disabled={detectingLocation}>{detectingLocation ? tx('جارٍ تحديد الموقع…', 'Finding location…') : tx('تحديد موقعي تلقائيًا', 'Detect my location')}</button></label>
               <label>{tx('وصف مختصر للمحل بالعربية (اختياري)', 'Short store description in Arabic (optional)')}<textarea name="description_ar" maxLength={500} rows={3} /></label>
               <label>{tx('وصف مختصر للمحل بالإنجليزية (اختياري)', 'Short store description in English (optional)')}<textarea name="description_en" maxLength={500} rows={3} /></label>
-              <label className="onboarding-consent"><input required type="checkbox" name="consent" />{tx('أؤكد أنني مخوّل بإرسال بيانات هذا المحل، وأوافق على استخدامها لمراجعة طلب الانضمام.', 'I am authorized to submit these store details and agree they may be used to review this application.')}</label>
+              <label className={`onboarding-consent ${styles.notice} ${styles.application}`}>
+                <input required type="checkbox" name="consent" checked={applicationConsent} onChange={(event) => setApplicationConsent(event.target.checked)} />
+                {tx('أؤكد أنني مخوّل بإرسال بيانات هذا المحل، وأوافق على استخدامها لمراجعة طلب الانضمام.', 'I am authorized to submit these store details and agree they may be used to review this application.')}
+              </label>
               {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
-              <button className="primary-btn" type="submit" disabled={savingApplication}>{savingApplication ? tx('جارٍ حفظ الطلب…', 'Saving application…') : tx('إرسال طلب الانضمام للمراجعة', 'Submit application for review')} ↗</button>
+              <button className="primary-btn" type="submit" disabled={savingApplication || !applicationConsent}>{savingApplication ? tx('جارٍ حفظ الطلب…', 'Saving application…') : tx('إرسال طلب الانضمام للمراجعة', 'Submit application for review')} ↗</button>
               <small>{tx('لن يظهر المحل للعامة حتى تتم مراجعته واعتماده.', 'The store will not be visible publicly until it has been reviewed and approved.')}</small>
             </form>
             <EmailPreference locale={locale}/><div className="account-link-settings"><h2>{tx('ربط حساب اجتماعي', 'Connect a social account')}</h2><p>{tx('استخدم حسابًا مرتبطًا لتسجيل الدخول مستقبلًا إلى مساحة المحل.', 'Use a connected account to sign in to your store space next time.')}</p><AuthProviderButtons locale={locale} mode="link" redirectPath={`/${locale}/join-store`} connectedProviders={(user.identities ?? []).map((identity) => identity.provider)}/></div>

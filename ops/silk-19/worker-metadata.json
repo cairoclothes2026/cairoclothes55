@@ -1,0 +1,36 @@
+{
+  "main_module": "cc-protected.js",
+  "compatibility_date": "2026-11-05",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "keep_assets": true,
+  "keep_bindings": [
+    "secret_text"
+  ],
+  "bindings": [
+    {
+      "name": "ASSETS",
+      "type": "assets"
+    },
+    {
+      "type": "queue",
+      "name": "PHOTO_JOBS",
+      "queue_name": "cairo-clothes-photos-v1"
+    },
+    {
+      "type": "analytics_engine",
+      "name": "CC_PERF",
+      "dataset": "cc_performance_v1"
+    },
+    {
+      "type": "kv_namespace",
+      "name": "PHOTO_ALERTS",
+      "namespace_id": "687fdd65e38940f2aaf9bc024645444e"
+    }
+  ],
+  "annotations": {
+    "workers/tag": "cc-ten-19",
+    "workers/message": "Cairo Clothes | 19"
+  }
+}

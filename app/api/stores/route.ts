@@ -2,8 +2,10 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { storeContactNumber } from '@/lib/whatsapp';
 import { parseMapLocation } from '@/lib/map-location';
+import { applicationIdPattern } from '@/lib/store-application-intent';
 
 type StoreApplication = {
+  request_id?: unknown;
   name_ar?: unknown;
   name_en?: unknown;
   area_id?: unknown;
@@ -22,7 +24,8 @@ function cleanText(value: unknown) {
 }
 
 function slugBase(value: string) {
-  return value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+  // The RPC permits 80 characters including the separator and 32 UUID digits.
+  return value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').slice(0, 47).replace(/^-|-$/g, '');
 }
 
 export async function POST(request: NextRequest) {
@@ -39,6 +42,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   }
   const body = payload as StoreApplication;
+  const requestId = cleanText(body.request_id).toLowerCase();
+  if (!applicationIdPattern.test(requestId)) {
+    return NextResponse.json({ error: 'refresh_required' }, { status: 400 });
+  }
 
   const nameAr = cleanText(body.name_ar);
   const nameEn = cleanText(body.name_en);
@@ -47,7 +54,7 @@ export async function POST(request: NextRequest) {
   const contactName = cleanText(body.contact_name);
   const addressAr = cleanText(body.address_ar);
   const addressEn = cleanText(body.address_en);
-  const locationUrl = parseMapLocation(body.location_url);
+  const locationUrl = parseMapLocation(body.location_url ?? '');
   const descriptionAr = cleanText(body.description_ar);
   const descriptionEn = cleanText(body.description_en);
 
@@ -75,7 +82,7 @@ export async function POST(request: NextRequest) {
     if (areaError || !area) return NextResponse.json({ error: 'invalid_area' }, { status: 400 });
 
     const nameSlug = slugBase(nameEn) || 'cairo-store';
-    const slug = `${nameSlug}-${crypto.randomUUID().slice(0, 8)}`;
+    const slug = `${nameSlug}-${requestId.replaceAll('-', '')}`;
     const { data, error } = await supabase.rpc('submit_store_application', {
       p_slug: slug,
       p_name_ar: nameAr,
@@ -90,13 +97,48 @@ export async function POST(request: NextRequest) {
       p_consent: true,
     });
 
-    if (error) return NextResponse.json({ error: 'application_not_saved' }, { status: 400 });
-    let locationSaved = true;
-    if (locationUrl && data?.id) {
-      const { error: locationError } = await supabase.from('stores').update({ location_url: locationUrl }).eq('id', data.id);
-      locationSaved = !locationError;
+    let application = data;
+    let previousLocation: string | null = null;
+    if (error) {
+      // stores.slug is unique. The tenth pending insert can also trip the
+      // pending cap on replay, before PostgreSQL checks slug uniqueness.
+      if (error.code !== '23505' && !(error.code === '23514' && error.message === 'application_unavailable')) {
+        return NextResponse.json({ error: 'application_not_saved' }, { status: 400 });
+      }
+      const { data: prior, error: readError } = await supabase.from('stores')
+        .select('id,slug,status,location_url,name_ar,name_en,area_id,address_ar,address_en,phone,description_ar,description_en,store_members!inner(profile_id,member_role)')
+        .eq('slug', slug).eq('store_members.profile_id', user.id).eq('store_members.member_role', 'owner').maybeSingle();
+      if (readError) return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
+      if (!prior || prior.name_ar !== nameAr || prior.name_en !== nameEn || prior.area_id !== areaId ||
+        prior.address_ar !== addressAr || prior.address_en !== addressEn || prior.phone !== phone ||
+        prior.description_ar !== (descriptionAr || null) || prior.description_en !== (descriptionEn || null)) {
+        return NextResponse.json({ error: 'application_not_saved' }, { status: 409 });
+      }
+      application = { id: prior.id, slug: prior.slug, status: prior.status };
+      previousLocation = prior.location_url;
     }
-    return NextResponse.json({ application: data, locationSaved }, { status: 201 });
+    if (!application?.id || application.slug !== slug) {
+      return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
+    }
+
+    let locationSaved = !locationUrl || previousLocation === locationUrl;
+    if (locationUrl && previousLocation === null && application.status === 'pending') {
+      try {
+        // An overlapping retry or a later dashboard edit may have set a link.
+        const { data: updated, error: locationError } = await supabase.from('stores')
+          .update({ location_url: locationUrl }).eq('id', application.id).eq('status', 'pending')
+          .is('location_url', null).select('id').maybeSingle();
+        locationSaved = Boolean(!locationError && updated);
+        if (!locationError && !updated) {
+          const { data: stored } = await supabase.from('stores').select('location_url').eq('id', application.id).maybeSingle();
+          locationSaved = stored?.location_url === locationUrl;
+        }
+      } catch {
+        // The application is already committed, even if the optional write failed.
+        locationSaved = false;
+      }
+    }
+    return NextResponse.json({ application, locationSaved }, { status: error ? 200 : 201 });
   } catch {
     return NextResponse.json({ error: 'service_unavailable' }, { status: 503 });
   }

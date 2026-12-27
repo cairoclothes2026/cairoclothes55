@@ -1,3 +1,4 @@
+import { initialGrid } from '@/lib/initial-grid';
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Discovery } from '@/components/Discovery';
@@ -63,7 +64,7 @@ function homeSchema(locale: Locale, catalog: CatalogData | null) {
         name: brand,
         alternateName: arabicBrandNames,
         url: siteUrl,
-        logo: absoluteSiteUrl('/cairo-clothes-shirt.png'),
+        logo: absoluteSiteUrl('/cairo-clothes-hanger.png'),
       },
       {
         '@type': 'WebSite',
@@ -107,7 +108,8 @@ export async function HomePage({ locale }: { locale: Locale }) {
   return (
     <>
       {schema && <JsonLd data={schema} />}
-      <Discovery locale={locale} initialCatalog={catalog} />
+      <Discovery locale={locale} initialCatalog={initialGrid(catalog)} />
+      <script type="module" async src="/cc-hero-17.mjs?v=3" />
     </>
   );
 }

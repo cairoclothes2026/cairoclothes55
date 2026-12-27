@@ -2,6 +2,7 @@
 
 import type { Locale } from '@/lib/catalog';
 import { legalUrl } from '@/lib/legal';
+import styles from './Consent.module.css';
 
 export function LegalConsentControl({ locale, accountType, checked, onChange, required = true }: {
   locale: Locale;
@@ -11,7 +12,7 @@ export function LegalConsentControl({ locale, accountType, checked, onChange, re
   required?: boolean;
 }) {
   const ar = locale === 'ar';
-  return <label className="legal-consent-control">
+  return <label className={`legal-consent-control ${styles.notice}`}>
     <input type="checkbox" required={required} checked={checked} onChange={(event) => onChange(event.target.checked)} />
     <span>{ar ? 'أوافق على ' : 'I agree to the '}
       <a href={legalUrl(locale, 'terms')} target="_blank" rel="noreferrer">{ar ? 'الشروط والأحكام' : 'Terms'}</a>

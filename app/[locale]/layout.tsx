@@ -1,3 +1,4 @@
+import { PublicVitals } from '@/components/PublicVitals';
 import { SignatureInks } from '@/components/BrandSignature';
 import { notFound } from 'next/navigation';
 import type { Metadata, Viewport } from 'next';
@@ -34,11 +35,15 @@ export default async function LocaleLayout({
   return (
     <html lang={language} dir={locale === 'en' ? 'ltr' : 'rtl'}>
       <head>
+        <link rel="stylesheet" href="/cc-header-17.css?v=2" />
+        <link rel="stylesheet" href="/cc-interface-17.css?v=7" />
+        <link rel="stylesheet" href="/cc-strip-17.css?v=4" />
+        <script type="module" async src="/cc-interface-17.mjs?v=7" />
         <link rel="preload" href="/fonts/Impact.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/Alyamama-Regular.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
       </head>
       <body>
-        <SignatureInks />
+        <SignatureInks /><PublicVitals />
         <PageNavigation locale={locale as 'ar' | 'en'} />{children}<LegalSiteFooter locale={locale as 'ar' | 'en'} />
       </body>
     </html>

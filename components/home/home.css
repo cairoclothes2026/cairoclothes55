@@ -322,10 +322,6 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-lang:hover { background: var(--cc-navy); color: var(--paper); }
 
 /* area select (native <select>: accessible and RTL-correct) */
-.cc-area { position: relative; display: flex; align-items: center; min-height: 48px; background: var(--cream); border: 1px solid var(--border); border-radius: 10px; }
-.cc-area > svg { position: absolute; inset-inline-start: 14px; color: var(--cc-burgundy); pointer-events: none; }
-.cc-area select { appearance: none; -webkit-appearance: none; width: 100%; min-height: 46px; border: 0; background: transparent; padding-block: 0; padding-inline: 40px 36px; font-size: 15px; font-weight: 600; text-overflow: ellipsis; cursor: pointer; }
-.cc-area::after { content: ''; position: absolute; inset-inline-end: 15px; width: 8px; height: 8px; border-inline-end: 2px solid var(--cc-navy); border-block-end: 2px solid var(--cc-navy); transform: translateY(-2px) rotate(45deg); pointer-events: none; }
 .cc-nearby-tools { display: flex; justify-content: flex-start; align-items: center; min-width: 0; }
 .cc-nearby-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 1px solid var(--cc-burgundy); background: var(--cream); color: var(--cc-burgundy); font-size: 14px; font-weight: 600; cursor: pointer; border-radius: 10px; }
 .cc-nearby-button:disabled { cursor: wait; }
@@ -389,9 +385,9 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-search { position: relative; display: flex; align-items: center; height: 76px; min-height: 76px; background: var(--cream); border: 1px solid var(--border); padding-inline: 14px 0; gap: 10px; color: var(--cc-muted); border-radius: 10px; }
 .cc-search input { flex: 1; min-width: 0; min-height: 50px; border: 0; background: transparent; outline: 0; font-size: 16px; color: var(--cc-navy); }
 .cc-search input::placeholder { color: var(--slate); }
-.cc-search:focus-within, .cc-area:focus-within { outline: 3px solid var(--plum); outline-offset: 2px; }
+.cc-search:focus-within { outline: 3px solid var(--plum); outline-offset: 2px; }
 .cc-footer :focus-visible, .cc-mobile-toolbar :focus-visible, .cc-mobile-toolbar .cc-area:focus-within { outline-color: var(--cc-gold); }
-.cc-search input:focus-visible, .cc-area select:focus-visible { outline: 0; }
+.cc-search input:focus-visible { outline: 0; }
 .cc-area-search { height: 76px; min-height: 76px; }
 .cc-location-controls .cc-nearby-tools { justify-content: flex-start; }
 .cc-location-controls .cc-nearby-tools, .cc-location-controls .cc-nearby-button { height: 76px; }
@@ -426,6 +422,15 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-heart { position: absolute; inset-inline-end: 8px; top: 8px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--paper); color: var(--cc-navy); box-shadow: 0 2px 8px rgba(37, 36, 34, .18); }
 .cc-heart:hover { background: var(--stone); }
 .cc-heart.is-saved { background: var(--orange); color: var(--green); }
+.cc-heart[aria-busy="true"] { cursor: progress; }
+.cc-heart[aria-busy="true"]::after {
+  content: ""; position: absolute; inset: 5px; border: 2px dotted currentColor;
+  border-radius: 50%; pointer-events: none;
+}
+.cc-save-error {
+  margin: 0; color: var(--cc-burgundy); font-size: 13px; line-height: 1.5;
+  overflow-wrap: anywhere; text-wrap: balance;
+}
 .cc-card-body { display: flex; flex-direction: column; gap: 8px; flex: 1; padding: 14px 14px 16px; }
 .cc-card-cat { font-size: 13px; font-weight: 700; color: var(--cc-burgundy); }
 .cc-card-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
@@ -525,7 +530,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-compare-panel th, .cc-compare-panel td { overflow-wrap: anywhere; padding: 10px 14px; text-align: start; border-bottom: 1px solid var(--cc-line); vertical-align: top; }
 .cc-compare-panel thead th { position: sticky; top: 0; background: var(--cc-cream); font-size: 15px; }
 .cc-compare-panel tbody th { color: var(--cc-muted); font-weight: 600; white-space: nowrap; width: 1%; }
-.cc-compare-panel a { color: var(--cc-burgundy); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.cc-compare-panel a:not(.cc-whatsapp) { color: var(--cc-burgundy); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .cc-ltr-cell { unicode-bidi: plaintext; }
 
 /* ---------- responsive ---------- */
@@ -701,6 +706,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-check { min-height: 36px; }
   .cc-compare { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   .cc-compare-bar ul { flex: 1 1 100%; order: 3; }
+  .cc-compare-bar li button { flex: none; width: 44px; height: 44px; }
   .cc-compare-go { flex: 1; }
 }
 @media (max-width: 380px) {
@@ -960,25 +966,6 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
     justify-content: space-between;
     gap: 8px;
   }
-  .cc-mobile-toolbar .cc-area {
-    flex: 0 0 clamp(136px, 38vw, 166px);
-    width: clamp(136px, 38vw, 166px);
-    min-width: 136px;
-    min-height: 38px;
-    border-color: rgba(255, 252, 242, .16);
-    border-radius: 999px;
-    background: rgba(255, 252, 242, .06);
-    color: var(--paper);
-  }
-  .cc-mobile-toolbar .cc-area > svg { inset-inline-start: 12px; color: var(--cc-gold); }
-  .cc-mobile-toolbar .cc-area::after { border-color: rgba(255, 252, 242, .8); }
-  .cc-mobile-toolbar .cc-area select {
-    min-height: 36px;
-    padding-inline: 26px 24px;
-    color: var(--paper);
-    font-size: 13px;
-  }
-  .cc-mobile-toolbar .cc-area select option { color: var(--cc-navy); background: var(--cream); }
   .cc-mobile-toolbar-actions { display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: clamp(3px, 1vw, 7px); min-width: 0; }
   .cc-mobile-auth-link {
     display: inline-flex;
@@ -1033,8 +1020,8 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
     display: grid;
     flex: none;
     place-items: center;
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
     border: 1px solid var(--gold);
     border-radius: 11px;
     background: var(--cc-navy);
@@ -1191,14 +1178,14 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   }
   .cc-home-first-screen > .cc-hero .cc-hero-lead,
   .cc-home-first-screen > .cc-hero .cc-hero-actions { display: none; }
-  .cc-home-first-screen > .cc-journey { display: none; }
 
-  .cc-mobile-categories {
+  /* The mobile hero is hidden. Keep equal space between the guide, cards and search. */
+  html body .cc-home .cc-home-first-screen > .cc-mobile-categories {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     direction: inherit;
     gap: 9px;
-    padding: 14px 14px 4px;
+    padding: 12px 14px 2px;
     background: var(--paper);
   }
   .cc-mobile-categories button {
@@ -1302,22 +1289,52 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home .cc-card { border-radius: 12px; overflow: hidden; }
   .cc-home .cc-card-media { aspect-ratio: 4 / 4.5; }
   .cc-home .cc-card-body { gap: 5px; padding: 6px; overflow-wrap: anywhere; }
-  .cc-home .cc-grid .cc-heart { width: 28px; height: 28px; top: 4px; inset-inline-end: 4px; }
+  /* Keep the 28px disc and 18px icon in place inside a 44px corner target. */
+  .cc-home .cc-grid .cc-heart {
+    top: 0; inset-inline-end: 0; z-index: 1; border-radius: 0; padding: 9px;
+    place-items: start end; background: transparent; box-shadow: none;
+  }
+  .cc-home .cc-grid .cc-heart::before {
+    content: ""; position: absolute; z-index: -1; width: 28px; height: 28px; top: 4px; inset-inline-end: 4px;
+    border-radius: 50%; box-shadow: 0 2px 8px rgb(37 36 34 / 18%); background: var(--paper);
+  }
+  .cc-home .cc-grid .cc-heart:hover::before { background: var(--stone); }
+  .cc-home .cc-grid .cc-heart.is-saved::before { background: var(--orange); }
+  .cc-home .cc-grid .cc-heart[aria-busy="true"]::after {
+    inset: auto; top: 5px; inset-inline-end: 5px; width: 26px; height: 26px;
+  }
+  @layer ccInteractive {
+    html:root body .cc-home .cc-grid .cc-heart:is(:hover, :active, :focus-visible) { background-color: transparent !important; }
+  }
   .cc-home .cc-grid .cc-discount-ribbon { top: 4px; inset-inline-start: 4px; padding: 2px 4px; min-height: 21px; font-size: 10px; }
   .cc-home .cc-grid .cc-store-line, .cc-home .cc-grid .cc-avail { gap: 3px; font-size: 11px; }
   .cc-home .cc-grid .cc-whatsapp { gap: 3px; padding: 4px; font-size: 11px; line-height: 1.4; }
   .cc-home .cc-card-title h3 { font-size: 13px; }
   .cc-home .cc-price-tag { font-size: 14px; }
   .cc-home .cc-card-sizes { font-size: 12px; }
-  .cc-home .cc-card-actions { grid-template-columns: 1fr; gap: 5px; }
-  .cc-home .cc-compare-btn,
+  /* Share the former 10px spacer between the two tap targets. */
+  .cc-home .cc-card-actions { grid-template-columns: minmax(0, 1fr); gap: 5px; padding-top: 0; }
+  .cc-home .cc-compare-btn {
+    min-width: 0; min-height: 44px; padding-inline: 2px; gap: 3px;
+    font-size: 12px; white-space: normal; overflow-wrap: anywhere;
+  }
   .cc-home .cc-store-link { min-height: 40px; font-size: 12px; }
   .cc-home > .cc-stores { display: none; }
 }
 
+/* 70% of the original 47px guide. Keep the full viewport width, animation
+   and static reduced-motion grid. Allow both lines to grow with text zoom. */
+@media (max-width: 600px) and (prefers-reduced-motion: no-preference) {
+  .cc-home .cc-strip .cc-strip-track > ol > li { min-height: 33px; padding: 2px 10px; gap: 6px; }
+  .cc-home .cc-strip .cc-journey-icon { width: 21px; height: 21px; border-radius: 6px; }
+  .cc-home .cc-strip .cc-journey-icon svg { width: 13px; height: 13px; }
+  .cc-home .cc-strip .cc-strip-track li b { font-size: 13px; line-height: 1.2; }
+  .cc-home .cc-strip .cc-strip-track li b span { font-size: 11px; line-height: inherit; }
+  .cc-home .cc-strip .cc-strip-track li div > span { font-size: 11px; line-height: 1.2; }
+}
+
 /* Mobile header alignment only; keep the desktop header untouched. */
 @media (max-width: 600px) {
-  .cc-mobile-toolbar .cc-area select { text-align: center; text-align-last: center; }
   .cc-mobile-brand { justify-content: left; }
 }
 
@@ -1520,7 +1537,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home .cc-store-area, .cc-home .cc-card .cc-store-link, .cc-status-full,
   .cc-contact-row .whatsapp-full-label, .cc-compare-scroll .whatsapp-full-label { display: none; }
   .cc-status-short, .cc-contact-row .whatsapp-short-label, .cc-compare-scroll .whatsapp-short-label { display: inline; }
-  .cc-home .cc-grid .cc-contact-row .cc-whatsapp { min-height: 38px; padding: 3px; gap: 2px; font-size: 12px; font-weight: 700; max-width: 100%; white-space: normal; }
+  .cc-home .cc-grid .cc-contact-row .cc-whatsapp { min-height: 44px; min-width: 0; padding: 3px; gap: 2px; font-size: 12px; font-weight: 700; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .cc-contact-row .cc-whatsapp svg { order: 1; width: 12px; height: 12px; }
   .cc-home .cc-contact-row { flex-wrap: wrap; justify-content: center; gap: 3px; }
   .cc-home .cc-grid .cc-contact-row .cc-avail { gap: 2px; font-size: 12px; }

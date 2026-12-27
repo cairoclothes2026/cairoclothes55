@@ -6,6 +6,7 @@ import { productImageMaxBytes } from '../lib/product-image.ts';
 
 const hooks = registerHooks({
   resolve(name, ctx, next) {
+    if (name === 'next/server') return next('next/server.js', ctx);
     if (name.startsWith('@/lib/')) return next(new URL('../' + name.slice(2) + '.ts', import.meta.url).href, ctx);
     return next(name, ctx);
   },
@@ -13,7 +14,7 @@ const hooks = registerHooks({
 const { GET, HEAD } = await import('../app/media/products/[id]/route.ts');
 hooks.deregister();
 
-const origin = 'https://catalog.example.com';
+const origin = 'https://catalog.supabase.co';
 const id = '00000000-0000-4000-8000-000000000001';
 const store = '00000000-0000-4000-8000-000000000002';
 const file = '00000000-0000-4000-8000-000000000003.png';
