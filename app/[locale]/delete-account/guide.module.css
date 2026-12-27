@@ -1,0 +1,35 @@
+.guide section p + p {
+  padding-block-start: .75rem;
+}
+
+.guide a:focus-visible,
+.help:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.help {
+  scroll-margin-block-start: 6rem;
+  border-inline-start: 4px solid var(--orange);
+  border-radius: 14px;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  background: rgba(37, 36, 34, .06);
+  color: var(--green);
+}
+
+.help p {
+  margin-block: .5rem;
+}
+
+.help a[href] {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}

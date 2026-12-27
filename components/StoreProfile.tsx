@@ -15,7 +15,7 @@ import { formatNumber, salePrice } from '@/lib/number-format';
 
 export function StoreProfile({ locale, slug, initialCatalog = null }: { locale: Locale; slug: string; initialCatalog?: CatalogData | null }) {
   const ar = locale === 'ar';
-  const { data: catalog, loading, error } = useCatalog(initialCatalog);
+  const { data: catalog, loading, error, retry } = useCatalog(initialCatalog, `store:${slug}`);
   const isDemo = catalog?.source === 'demo';
   const store = catalog?.stores.find((item) => item.slug === slug);
   const area = store && catalog?.areas.find((item) => item.id === store.areaId);
@@ -30,7 +30,10 @@ export function StoreProfile({ locale, slug, initialCatalog = null }: { locale: 
       <div className="store-page" dir={ar ? 'rtl' : 'ltr'}>
         <header className="store-page-header"><PageBrand locale={locale} /><a href={`/${locale}/stores`}>{ar ? 'دليل المحلات' : 'Store directory'}</a></header>
         {loading && <p className="cc-data-message" role="status">{ar ? 'جارٍ تحميل ملف المحل…' : 'Loading store profile…'}</p>}
-        {error && <p className="cc-data-message is-error" role="alert">{ar ? 'تعذر تحميل بيانات المحل. حاول تحديث الصفحة.' : 'We could not load this store. Please refresh the page.'}</p>}
+        {error && <p className="cc-data-message is-error" role="alert">
+          {ar ? 'تعذر تحميل بيانات المحل.' : 'We could not load this store.'}
+          {' '}<button type="button" className="visit-button" onClick={retry}>{ar ? 'إعادة المحاولة' : 'Retry'}</button>
+        </p>}
         {!loading && !error && !store && <main className="directory"><h1>{ar ? 'لم نعثر على هذا المحل' : 'Store not found'}</h1><a className="visit-button" href={`/${locale}/stores`}>{ar ? 'العودة إلى دليل المحلات' : 'Back to the directory'}</a></main>}
         {store && (
           <main className="store-profile">
@@ -78,7 +81,7 @@ export function StoreProfile({ locale, slug, initialCatalog = null }: { locale: 
                   );
                 })}
               </div>
-              {storeProducts.length === 0 && <p className="cc-data-message">{ar ? 'لم يضف المحل منتجات بعد.' : 'This store has not added products yet.'}</p>}
+              {storeProducts.length === 0 && <p className="cc-data-message" role="status">{ar ? 'لا توجد منتجات منشورة لهذا المحل حاليًا.' : 'This store has no published products right now.'}</p>}
             </section>
             {store.offer && <aside className="store-offers"><div><div className="eyebrow dark"><span/> {ar ? 'ميزة إضافية من المحل' : 'OPTIONAL IN-STORE OFFER'}</div><h3>{ar ? store.offer.titleAr : store.offer.titleEn}</h3><p>{ar ? store.offer.descriptionAr : store.offer.descriptionEn}</p></div><code>{store.offer.code}</code></aside>}
           </main>

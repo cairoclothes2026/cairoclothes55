@@ -410,6 +410,10 @@ try {
     const { restoreDrill } = await import('./restore-drill.mjs');
     await restoreDrill({db,PGlite,pgcrypto,photoPrefix});
   }
+  step = 'gradual column rollout on synthetic rows';
+  const { exerciseBackfill } = await import('./backfill-drill.mjs');
+  await exerciseBackfill(db);
+  console.log('PASS offline staged backfill, pause, resume, stale batches and NOT NULL');
 } catch (error) {
   console.error(step, error.code, error.message, error.actual, error.expected);
   process.exitCode=1;

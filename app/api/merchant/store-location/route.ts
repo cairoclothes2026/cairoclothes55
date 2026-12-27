@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { parseMapLocation } from '@/lib/map-location';
 import { resolvePin } from '@/lib/map-pin';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
+import { limitStoreEdits, readStoreForm } from '@/lib/store-request';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -10,12 +11,8 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'invalid_origin' }, { status: 403 });
   }
 
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
-  }
+  const payload = await readStoreForm(request);
+  if (payload instanceof Response) return payload;
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   }
@@ -30,6 +27,8 @@ export async function PATCH(request: NextRequest) {
     const supabase = await createSupabaseServerClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) return NextResponse.json({ error: 'authentication_required' }, { status: 401 });
+    const limited = limitStoreEdits(user.id);
+    if (limited) return limited;
 
     const { data: membership, error: membershipError } = await supabase
       .from('store_members')

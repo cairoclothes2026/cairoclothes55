@@ -56,7 +56,7 @@ try {
     console.log(method, path, r.status);
     return r;
   };
-  for (const path of ['/api/payments', '/api/webhooks/paymob', '/api/billing', '/api/checkout', '/ar/api/agents']) {
+  for (const path of ['/api/payments', '/api/webhooks/paymob', '/api/billing', '/api/checkout', '/ar/api/agents', '/api/mcp', '/en/api/mcp']) {
     await check(path, 404, 'POST');
   }
   await check('/api/merchant/products', 403, 'POST');

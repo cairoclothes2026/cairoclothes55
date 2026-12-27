@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 
-const localOnly = /(?:^|\/)(?:\.env(?:\..+)?|\.dev\.vars(?:\..+)?|\.claude\/settings\.local\.json|\.codex\/config\.toml|id_rsa|id_ed25519|[^/]+\.p12)$/i;
-const signature = /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:sb_secret_|github_pat_|gh[pousr]_|re_)[\w-]{24,}|\b(?:RESEND_API_KEY|SUPABASE_SERVICE_ROLE_KEY|CLOUDFLARE_API_TOKEN|CATALOG_CLICK_KEY)\s*[:=]\s*['"]?[a-z0-9._-]{22,}/i;
+const localOnly = /(?:^|\/)(?:\.env(?:\..+)?|\.dev\.vars(?:\..+)?|\.claude\/settings\.local\.json|\.codex\/config\.toml|id_rsa|id_ed25519|[^/]+\.(?:p12|pfx|jks|keystore))$/i;
+const signature = /-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----|\b(?:sb_secret_|github_pat_|gh[pousr]_|re_|sk-)[\w-]{24,}|\b(?:RESEND_API_KEY|SUPABASE_SERVICE_ROLE_KEY|CLOUDFLARE_API_TOKEN|CATALOG_CLICK_KEY|OPENAI_API_KEY)\s*[:=]\s*['"]?[a-z0-9._-]{22,}/i;
 export function unsafe(path, bytes) {
   if (localOnly.test(path) && !/\.(?:vars|env)\.example$/.test(path)) return true;
   return !bytes.includes(0) && signature.test(bytes.toString('utf8'));

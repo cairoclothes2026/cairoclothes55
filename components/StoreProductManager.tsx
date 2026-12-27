@@ -1,7 +1,7 @@
 'use client';
 
 import { EmailPreference } from './EmailPreference';
-import { reportFieldError, submitOnce } from '@/lib/form-submit';
+import { reportFieldError, storeFormIssue, submitOnce } from '@/lib/form-submit';
 import { parseMapLocation } from '@/lib/map-location';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Eye, EyeOff, ImagePlus, LogOut, Minus, Package, Pencil, Plus, RefreshCw, Settings, Store, Trash2 } from 'lucide-react';
@@ -300,6 +300,11 @@ export function StoreProductManager({ locale }: { locale: Locale }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ store_id: selectedStoreId, location_url: locationDraft }),
       });
+      const issue = storeFormIssue(response, locale);
+      if (issue) {
+        setNotice({ kind: 'error', text: issue });
+        return;
+      }
       if (!response.ok) throw new Error('location_not_saved');
       const result = await response.json() as { location_url: string | null };
       setStores((current) => current.map((store) => store.id === selectedStoreId ? { ...store, location_url: result.location_url } : store));

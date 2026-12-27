@@ -53,7 +53,7 @@ test('Only documented same-origin browser writes reach APIs',()=>{
   assert.equal(guardRequest(req(product,'DELETE',upload)).status,415);
 });
 test('Inactive integrations remain closed without blocking callbacks',()=>{
-  for(const p of ['/api/ai','/api/agents/chat','/api/payments/webhook','/api/webhooks/payment','/api/checkout']){
+  for(const p of ['/api/ai','/api/agents/chat','/api/mcp','/ar/api/mcp','/en/api/mcp','/api/payments/webhook','/api/webhooks/payment','/api/checkout']){
     assert.equal(guardRequest(req(p,'POST',write)).status,404);
   }
   assert.equal(guardRequest(req('/auth/callback?code=example','GET',{'sec-fetch-site':'cross-site'})),null);

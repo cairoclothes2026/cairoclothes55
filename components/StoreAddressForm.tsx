@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { submitOnce } from '@/lib/form-submit';
+import { storeFormIssue, submitOnce } from '@/lib/form-submit';
 import { areas, type Locale } from '@/lib/catalog';
 
 type StoreAddresses = { area_id: string; address_ar: string; address_en: string };
@@ -39,6 +39,11 @@ export function StoreAddressForm({ locale, store, onSave }: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ store_id: store.id, ...changes }),
       });
+      const issue = storeFormIssue(response, locale);
+      if (issue) {
+        setNotice({ kind: 'error', text: issue });
+        return;
+      }
       if (!response.ok) throw new Error('address_not_saved');
       const addresses = await response.json() as StoreAddresses;
       onSave(store.id, addresses);

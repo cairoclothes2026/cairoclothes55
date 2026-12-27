@@ -2,7 +2,7 @@
 
 import { storeContactNumber } from '@/lib/whatsapp';
 import { parseMapLocation } from '@/lib/map-location';
-import { reportFieldError, submitOnce } from '@/lib/form-submit';
+import { reportFieldError, storeFormIssue, submitOnce } from '@/lib/form-submit';
 import { storeApplicationIntent } from '@/lib/store-application-intent';
 import { PageBrand } from '@/components/PageBrand';
 
@@ -203,6 +203,11 @@ export function StoreOnboarding({ locale }: { locale: Locale }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...payload, request_id: intent.id }),
       });
+      const issue = storeFormIssue(response, locale);
+      if (issue) {
+        setNotice({ kind: 'error', text: issue });
+        return;
+      }
       const result = await response.json() as { error?: string; application?: SavedApplication; locationSaved?: boolean };
       if (!response.ok || !result.application?.slug) {
         if (response.status === 401) throw new Error('authentication_required');

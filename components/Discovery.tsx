@@ -208,6 +208,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const saveToAccount = Boolean(accountId && catalog?.source === 'database');
 
   const nearbyRequest = useRef<AbortController | null>(null);
+  const locationHint = t(locale, 'نحسب المسافة للمحلات على جهازك. تقدر تختار المنطقة يدويًا من غير إذن الموقع.', 'Distances are calculated on your device. You can choose an area without sharing your location.');
   useEffect(() => () => nearbyRequest.current?.abort(), []);
   const storeDistances = nearbyLocation?.distances ?? EMPTY_DISTANCES;
   const nearbyStoreIds = useMemo(() => new Set(
@@ -667,7 +668,8 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                 </button>
               </div>
             </div>
-            {locationFeedback && <p role="status">{locationFeedback}</p>}
+            {locationFeedback ? <p role="status">{locationFeedback}</p>
+              : !nearbyLocation && <small className="cc-location-hint">{locationHint}</small>}
             <button type="button" className="cc-filters-close" onClick={dismissFilters}>{t(locale, 'إغلاق التصفية', 'Close filters')}</button>
           </fieldset>
         </form>
@@ -844,7 +846,8 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
             <MapPin size={14} aria-hidden="true" />{nearbyLocation ? t(locale, 'إلغاء فلتر القرب', 'Clear nearby filter') : t(locale, 'المحلات القريبة مني', 'Stores near me')}
           </button>}
         </div>
-        {showSearch && locationFeedback && <p className="cc-mobile-location-feedback" role="status">{locationFeedback}</p>}
+        {showSearch && (locationFeedback ? <p className="cc-mobile-location-feedback" role="status">{locationFeedback}</p>
+          : !nearbyLocation && <small className="cc-location-hint">{locationHint}</small>)}
         <div className="cc-mobile-store-rail">
           {relatedStores.slice(0, 6).map((store) => (
             <a key={store.id} className="cc-mobile-store-card" href={`/${locale}/stores/${store.slug}`}>

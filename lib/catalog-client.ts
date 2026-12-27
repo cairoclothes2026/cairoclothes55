@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { areas as demoAreas, products as demoProducts, stores as demoStores, type CatalogData } from '@/lib/catalog';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { logCatalogFailure, readCatalog } from './catalog-reader';
-import { sharePublicRead } from './catalog-pending';
+import { logCatalogFailure } from './catalog-reader';
+import { recoverCatalog, type CatalogScope } from './catalog-recovery';
 
 export type { CatalogData } from '@/lib/catalog';
-type CatalogState = { data: CatalogData | null; loading: boolean; error: string | null };
+type CatalogResult = { data: CatalogData | null; error: string | null };
 
 const demoCatalog: CatalogData = { areas: demoAreas, stores: demoStores, products: demoProducts, source: 'demo' };
 
@@ -20,30 +20,36 @@ export function publicReader() {
   });
 }
 
-export function useCatalog(initialData: CatalogData | null = null, mode: 'all' | 'discovery' = 'all') {
+export function useCatalog(initial: CatalogData | null, mode: CatalogScope) {
+  const initialData = initial?.source === 'database' || process.env.NODE_ENV === 'development' ? initial : null;
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<CatalogState>(() => initialData
-    ? { data: initialData, loading: false, error: null }
-    : isSupabaseConfigured()
-      ? { data: null, loading: true, error: null }
-      : { data: process.env.NODE_ENV === 'development' ? demoCatalog : null, loading: false, error: null });
+  // Never paint a previous route's recovery result while the next request starts.
+  const request = useMemo(() => ({ initialData, mode, attempt }), [initialData, mode, attempt]);
+  const [result, setResult] = useState<(CatalogResult & { request: typeof request }) | null>(null);
+  const configured = isSupabaseConfigured();
 
   useEffect(() => {
-    if (initialData || !isSupabaseConfigured()) return;
+    if (request.initialData || !configured) return;
     const controller = new AbortController();
-    sharePublicRead(mode, controller.signal, (signal) => readCatalog(publicReader(), mode, signal))
-      .then((data) => { if (!controller.signal.aborted) setState({ data, loading: false, error: null }); })
+    recoverCatalog(request.mode, controller.signal, publicReader)
+      .then((data) => { if (!controller.signal.aborted) setResult({ request, data, error: null }); })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         logCatalogFailure('catalog', error);
-        setState({ data: null, loading: false, error: 'Unable to load the catalog.' });
+        setResult({ request, data: null, error: 'Unable to load the catalog.' });
       });
     return () => controller.abort();
-  }, [initialData, mode, attempt]);
+  }, [request, configured]);
 
   function retry() {
-    setState((current) => ({ data: current.data, loading: !current.data, error: null }));
-    if (!state.data) setAttempt((value) => value + 1);
+    if (!configured) return window.location.reload();
+    setAttempt(value => value + 1);
   }
-  return { ...state, retry };
+  if (initialData) return { data: initialData, loading: false, error: null, retry };
+  if (!configured) {
+    const demo = process.env.NODE_ENV === 'development' ? demoCatalog : null;
+    return { data: demo, loading: false, error: demo ? null : 'Catalog unavailable.', retry };
+  }
+  const active = result?.request === request ? result : null;
+  return { data: active?.data ?? null, loading: !active, error: active?.error ?? null, retry };
 }

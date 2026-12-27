@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { reportFieldError, submitOnce } from '@/lib/form-submit';
+import { reportFieldError, storeFormIssue, submitOnce } from '@/lib/form-submit';
 import { contactInputValue, sharedStoreContact, storeContactNumber } from '@/lib/whatsapp';
 import type { Locale } from '@/lib/catalog';
 
@@ -34,6 +34,11 @@ export function StorePhoneForm({ locale, store, onSave }: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ store_id: store.id, phone: number || null }),
       });
+      const issue = storeFormIssue(response, locale);
+      if (issue) {
+        setNotice({ kind: 'error', text: issue });
+        return;
+      }
       const result = await response.json() as { phone?: string | null };
       if (!response.ok || typeof result.phone === 'undefined') throw new Error('phone_not_saved');
       onSave(store.id, result.phone);

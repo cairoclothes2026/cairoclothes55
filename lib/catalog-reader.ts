@@ -184,16 +184,23 @@ export async function readCatalog(db: SupabaseClient, mode: 'all' | 'discovery' 
 }
 
 /** A store page never needs another shop's products, coupon descriptions or contact details. */
-export async function readStore(db: SupabaseClient, slug: string): Promise<CatalogData> {
-  const store = await db.from('stores').select(storeFields).eq('slug', slug).eq('status', 'active').maybeSingle<StoreRow>();
+export async function readStore(db: SupabaseClient, slug: string, signal?: AbortSignal): Promise<CatalogData> {
+  signal?.throwIfAborted();
+  const query = db.from('stores').select(storeFields).eq('slug', slug).eq('status', 'active');
+  if (signal) query.abortSignal(signal);
+  const store = await query.maybeSingle<StoreRow>();
+  signal?.throwIfAborted();
   if (store.error) throw new Error('store_unavailable');
   if (!store.data || !filterDemoStores([store.data]).length) return assemble([], [], [], []);
   const filter = { storeId: store.data.id };
+  const areaQuery = db.from('areas').select(areaFields).eq('id', store.data.area_id).eq('active', true);
+  if (signal) areaQuery.abortSignal(signal);
   const [area, products, coupons] = await Promise.all([
-    db.from('areas').select(areaFields).eq('id', store.data.area_id).eq('active', true).maybeSingle<AreaRow>(),
-    readProducts(db, filter),
-    readCoupons(db, filter),
+    areaQuery.maybeSingle<AreaRow>(),
+    readProducts(db, filter, signal),
+    readCoupons(db, filter, signal),
   ]);
+  signal?.throwIfAborted();
   if (area.error) throw new Error('area_unavailable');
   return assemble(area.data ? [area.data] : [], [store.data], products, coupons);
 }

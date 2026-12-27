@@ -5,7 +5,7 @@ const privatePage = /^\/(?:ar\/|en\/)?(?:account|admin|auth|favorites|forgot-pas
 const authPage = /^\/(?:ar\/|en\/)?(?:auth|forgot-password|reset-password)(?:\/|$)/i;
 // These site integrations are not live. Do not enable callbacks until the
 // selected provider's signature, event id and account checks are implemented.
-const reserved = /^\/(?:ar\/|en\/)?api\/(?:payments?|checkout|webhooks?(?:\/payments?)?|billing|ai|agents?)(?:\/|$)/i;
+const reserved = /^\/(?:ar\/|en\/)?api\/(?:payments?|checkout|webhooks?(?:\/payments?)?|billing|ai|agents?|mcp)(?:\/|$)/i;
 const safe = new Set(['GET', 'HEAD', 'OPTIONS']);
 const publicErrors = new Set([
   'applications_unavailable', 'review_failed', 'membership_unavailable',

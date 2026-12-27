@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
+import { limitApplications, readStoreForm } from '@/lib/store-request';
 import { storeContactNumber } from '@/lib/whatsapp';
 import { parseMapLocation } from '@/lib/map-location';
 import { applicationIdPattern } from '@/lib/store-application-intent';
@@ -33,12 +34,8 @@ export async function POST(request: NextRequest) {
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return NextResponse.json({ error: 'invalid_origin' }, { status: 403 });
   }
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
-  }
+  const payload = await readStoreForm(request);
+  if (payload instanceof Response) return payload;
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   }
@@ -70,6 +67,8 @@ export async function POST(request: NextRequest) {
     const supabase = await createSupabaseServerClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) return NextResponse.json({ error: 'authentication_required' }, { status: 401 });
+    const limited = limitApplications(user.id);
+    if (limited) return limited;
 
     const { data: profile, error: profileError } = await supabase
       .from('profiles')

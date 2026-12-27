@@ -45,6 +45,7 @@ export function StorefrontFooter({ locale, homeFooter = false, isDemo = false }:
       [base + '/account', tr('حسابي', 'My account')],
       [base + '/join-store', tr('أضف محلك', 'List your store')],
       [base + '/store-dashboard', tr('إدارة المحل', 'Store dashboard')],
+      [base + '/delete-account', tr('كيفية حذف الحساب', 'How to delete your account')],
     ] },
     { title: tr('السياسات والاتفاقيات', 'Policies & agreements'), links: [
       ...documentIds.map(id => [legalUrl(locale, id), LEGAL_DOCUMENTS[id].title[locale]]),

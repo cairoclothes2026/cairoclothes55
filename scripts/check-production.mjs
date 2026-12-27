@@ -1,6 +1,6 @@
-import { loadEnv } from 'vite';
+import { checkPublicEnv } from './check-public-env.mjs';
 
-const env = { ...loadEnv('production', process.cwd(), 'NEXT_PUBLIC_'), ...process.env };
+const env = checkPublicEnv();
 if (env.NEXT_PUBLIC_SITE_URL !== 'https://cairoclothes.com' ||
     env.NEXT_PUBLIC_SUPABASE_URL !== 'https://njngevsrmxecrpwfhzdx.supabase.co' ||
     !env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim()) {

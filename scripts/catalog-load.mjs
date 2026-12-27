@@ -19,7 +19,7 @@ function fixture(size) {
     price_egp: 550, available: true, name_ar: 'قميص ' + i, name_en: 'Shirt ' + i,
     sizes: ['S', 'M', 'L'], images: ['/test-' + i + '.webp'],
   }));
-  const counts = { pageRPC: 0, revisionRPC: 0, hits: 0, writes: 0 };
+  const counts = { pageRPC: 0, revisionRPC: 0, hits: 0, writes: 0, responseBytes: 0 };
   const entries = new Map();
   let stamp = 'a'.repeat(32);
   const db = createClient('https://catalog.invalid', 'mock-public', {
@@ -40,12 +40,14 @@ function fixture(size) {
         if (cursor) assert.ok(start > 0);
         const cards = rows.slice(start, start + 20);
         const shops = new Set(cards.map(item => item.store_id));
-        return Response.json({
+        const response = Response.json({
           rows: cards, total: size, badges: [], categories: ['men'], sizes: ['S', 'M', 'L'],
           stores: Array.from(shops, id => ({ id, slug: id, area_id: 'test' })),
           areas: [{ id: 'test', name_ar: 'اختبار', name_en: 'Test' }],
           cursor: start + cards.length < size ? [0, 0, 0, '0', '0', cards.at(-1).id] : null,
         });
+        counts.responseBytes += (await response.clone().arrayBuffer()).byteLength;
+        return response;
       },
     },
   });
@@ -79,6 +81,7 @@ async function measureBudget(size) {
   const { db, counts, rows } = fixture(size);
   let page = await readCatalog(db, 'discovery');
   assert.equal(counts.pageRPC, 1);
+  const firstPageBytes = counts.responseBytes;
   const ids = page.products.map(item => item.id);
   while (page.discovery.after) {
     assert.ok(counts.pageRPC < Math.ceil(size / 20), 'unexpected extra RPC');
@@ -87,7 +90,8 @@ async function measureBudget(size) {
   }
   assert.deepEqual(ids, rows.map(item => item.id));
   assert.equal(counts.pageRPC, Math.ceil(size / 20));
-  return { size, firstPageRPC: 1, allPagesRPC: counts.pageRPC };
+  if (size > 20) assert.ok(counts.responseBytes > firstPageBytes);
+  return { size, firstPageRPC: 1, allPagesRPC: counts.pageRPC, firstPageBytes, allPagesBytes: counts.responseBytes };
 }
 
 // Each wave starts all requests together. Include deferred revision checks in
@@ -124,7 +128,7 @@ const originalFetch = globalThis.fetch;
 try {
   globalThis.fetch = () => assert.fail('outbound requests are prohibited');
   const budgets = [];
-  for (const size of [1, 20, 101]) budgets.push(await measureBudget(size));
+  for (const size of [1, 20, 101, 1000]) budgets.push(await measureBudget(size));
   const waves = [];
   for (const clients of [1, 10, 50, 100, 250, 500, 1000]) {
     const f = fixture(101);
