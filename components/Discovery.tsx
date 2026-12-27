@@ -589,12 +589,15 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         <button type="submit" className="cc-submit-search" aria-busy={search.busy} disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
         {searchField('cc-q-mobile')}
         <button ref={filtersButton} type="button" aria-label={mobileFiltersOpen ? t(locale, 'إغلاق التصفية', 'Close filters') : t(locale, 'التصفية', 'Filters')} disabled={!filtersReady} aria-expanded={mobileFiltersOpen} aria-controls="cc-filters" onClick={event => {
-          if (mobileFiltersOpen) { dismissFilters(); return; }
-          setMobileFiltersOpen(true);
+          // A second tap can arrive before React has committed the first.
+          setMobileFiltersOpen(open => !open);
           const keyboard = event.detail === 0;
           requestAnimationFrame(() => {
             const panel = filtersPanel.current;
-            if (!panel?.classList.contains('is-mobile-open')) return;
+            if (!panel?.classList.contains('is-mobile-open')) {
+              if (keyboard) filtersButton.current?.focus({ preventScroll: true });
+              return;
+            }
             if (keyboard) panel.focus({ preventScroll: true });
             panel.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
           });

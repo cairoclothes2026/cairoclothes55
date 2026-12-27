@@ -200,6 +200,7 @@ test('mobile filters can be closed by keyboard and selected categories have a vi
   const source = read('components/Discovery.tsx');
   assert.match(source, /e\.key === 'Escape'.*dismissFilters\(\)/);
   assert.match(source, /filtersButton\.current\?\.focus/);
+  assert.match(source, /setMobileFiltersOpen\(open => !open\)/);
   assert.match(source, /className="cc-filters-close" onClick=\{dismissFilters\}/);
   assert.equal(source.match(/category === id && <Check/g)?.length, 2);
   assert.match(source, /aria-describedby=\{budgetRejected \? 'cc-budget-hint'/);
