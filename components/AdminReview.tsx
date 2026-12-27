@@ -89,7 +89,7 @@ function AdminPhotoAlerts({ locale }: { locale: Locale }) {
         if (!controller.signal.aborted && Array.isArray(data?.alerts)) {
           setAlerts(data.alerts.filter(isPhotoAlert));
           const issue = data.incident;
-          if (issue && ['page','grid','product-write'].includes(issue.kind) && Number.isSafeInteger(issue.at)
+          if (issue && ['page','catalog','grid','product-write'].includes(issue.kind) && Number.isSafeInteger(issue.at)
             && issue.at > Date.now() - 3600000 && issue.at <= Date.now() + 60000) setIncident(issue);
           if (Number.isSafeInteger(data.lastApplication) && data.lastApplication > Date.now() - 86400000
             && data.lastApplication < Date.now() + 60000) setLastApplication(data.lastApplication);
@@ -111,6 +111,7 @@ function AdminPhotoAlerts({ locale }: { locale: Locale }) {
     {incident && <p className="admin-state is-error" role="alert">
       {tx('تكرّر العطل خمس مرات خلال دقيقة عند', 'Five failures in one minute while')} {' '}
       {incident.kind === 'grid' ? tx('عرض صور المنتجات', 'loading product images')
+        : incident.kind === 'catalog' ? tx('تحميل نتائج البحث والمقارنة', 'loading search results and comparisons')
         : incident.kind === 'page' ? tx('عرض الصفحات', 'loading pages') : tx('حفظ تغييرات المنتجات', 'saving product changes')}
       {' · '}<time dateTime={new Date(incident.at).toISOString()}>{date.format(incident.at)}</time>
     </p>}

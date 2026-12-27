@@ -21,9 +21,15 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse --is-shallow-repository)" = false
           echo "Reachable commits: $(git rev-list --all --count)"
-          curl --fail --silent --show-error --location --retry 2 \
+          if ! curl --fail --silent --show-error --location --retry 2 \
             https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz \
-            -o "$RUNNER_TEMP/gitleaks.tar.gz"
+            -o "$RUNNER_TEMP/gitleaks.tar.gz"; then
+            # Same release asset via GitHub API when the browser download URL is unavailable.
+            curl --fail --silent --show-error --location --retry 2 --max-time 90 \
+              -H 'Accept: application/octet-stream' \
+              https://api.github.com/repos/gitleaks/gitleaks/releases/assets/274652672 \
+              -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          fi
           cd "$RUNNER_TEMP"
           echo 'a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb  gitleaks.tar.gz' | sha256sum -c -
           tar -xzf gitleaks.tar.gz gitleaks

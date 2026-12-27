@@ -1,14 +1,25 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CatalogData } from './catalog';
+import { DISPLAY_BATCH } from './discovery-state';
 import { sharePublicRead } from './catalog-pending';
 import { publicReader } from './catalog-client';
-import { readDiscoveryPage, type DiscoveryFilters } from './catalog-reader';
+import type { DiscoveryFilters } from './catalog-reader';
+import { requestDiscoveryPage } from './discovery-request';
 import { mapCoordinates } from './map-location';
 import { DEMO_STORE_IDS } from './demo-filter';
 
 type PageState = { key: string; refresh?: number; data: CatalogData | null; error?: boolean };
+
+// Re-submitting the same search starts on page one. Only browser Back
+// explicitly restores a larger limit for the current set of results.
+export function useDiscoveryLimit(key: string, refresh?: number) {
+  const [page, setPage] = useState<{ key: string; refresh?: number; limit: number }>();
+  const limit = page?.key === key && page.refresh === refresh ? page.limit : DISPLAY_BATCH;
+  const setLimit = useCallback((limit: number) => setPage({ key, refresh, limit }), [key, refresh]);
+  return [limit, setLimit] as const;
+}
 
 // Keep earlier pages for comparisons and the related-store shelf, deduplicating
 // records that moved between reads. A page never overwrites a different filter.
@@ -47,7 +58,7 @@ export function useDiscoveryPage(
         const filters: DiscoveryFilters = JSON.parse(key);
         const after = data?.discovery?.after;
         const next = await sharePublicRead(`page:${JSON.stringify([key, after, refresh])}`, signal, shared =>
-          readDiscoveryPage(publicReader(), filters, after, shared));
+          requestDiscoveryPage(filters, after, shared));
         if (!signal.aborted) setLoaded({ key, refresh, data: appendPage(data, next) });
       } catch {
         if (!signal.aborted) setLoaded({ key, refresh, data, error: true });
@@ -62,20 +73,25 @@ export function useDiscoveryPage(
 // A saved comparison may point well beyond the first page or current filter.
 export function useComparisonRecords(ids: string[]) {
   const key = ids.filter(id => /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id)).slice(0, 3).join(',');
-  const [state, setState] = useState<PageState | null>(null);
-  const [attempt, retry] = useState(0);
+  const request = useMemo(() => ({ key }), [key]);
+  const [state, setState] = useState<{ request: typeof request; data: CatalogData | null } | null>(null);
+  const current = state?.request === request ? state : null;
+  const loading = Boolean(key) && !current;
   useEffect(() => {
-    if (!key) return;
+    if (!loading) return;
     const controller = new AbortController();
     const { signal } = controller;
-    sharePublicRead(`compare:${key}`, signal, shared =>
-      readDiscoveryPage(publicReader(), { ids: key.split(',') }, undefined, shared))
-      .then(data => { if (!signal.aborted) setState({ key, data }); })
-      .catch(() => { if (!signal.aborted) setState({ key, data: null, error: true }); });
+    sharePublicRead(`compare:${request.key}`, signal, shared =>
+      requestDiscoveryPage({ ids: request.key.split(',') }, undefined, shared))
+      .then(data => { if (!signal.aborted) setState({ request, data }); })
+      .catch(() => { if (!signal.aborted) setState({ request, data: null }); });
     return () => controller.abort();
-  }, [key, attempt]);
-  const current = state?.key === key ? state : null;
-  return { data: current?.data, ready: !key || Boolean(current?.data), error: current?.error, retry: () => retry(n => n + 1) };
+  }, [request, loading]);
+  // Only the visible failure can be retried. A second click cannot restart
+  // the pending read or discard a later successful comparison.
+  const error = current?.data === null;
+  const retry = () => { if (error) setState(previous => previous === current ? null : previous); };
+  return { data: current?.data, ready: !key || Boolean(current?.data), loading, error, retry };
 }
 
 // Exact device coordinates never leave the browser. Only a deliberate nearby

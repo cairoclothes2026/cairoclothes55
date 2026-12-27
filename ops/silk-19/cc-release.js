@@ -45,11 +45,19 @@ async function photoAlerts(response,env,allowed,retry){
   const start=Date.now();
   try{
     if(retry)return await handoff.retryPhotos(env,headers);
-    const {keys}=await env.PHOTO_ALERTS.list({limit:100});
+    const batch=await env.PHOTO_ALERTS.list({limit:100});
+    const keys=batch.keys.slice(0,100);
+    // Application keys sort after photo alerts. Do not miss them during a backlog.
+    if(batch.list_complete===false && !keys.some(key=>key.name.startsWith("z:application:"))){
+      try{
+        const more=await env.PHOTO_ALERTS.list({prefix:"z:application:",limit:100});
+        keys.push(...more.keys.slice(0,100).filter(key=>key.name.startsWith("z:application:")));
+      }catch{record(env,"notification","read_failed",start)}
+    }
     const alerts=[];
     let lastApplication,incident;
-    for(const key of keys.slice(0,100)){
-      if(/^!incident:(page|grid|product-write)$/.test(key.name)){
+    for(const key of keys){
+      if(/^!incident:(page|catalog|grid|product-write)$/.test(key.name)){
         const at=key.metadata?.at;
         if(Number.isSafeInteger(at) && at>Date.now()-3600000 && at<=Date.now()+60000 && (!incident||at>incident.at))
           incident={at,kind:key.name.slice(10)};
@@ -112,11 +120,11 @@ function uiTiming(request,env){
   const duration=request.headers.get("X-CC-Time");
   if(request.method!=="POST" || request.headers.get("Origin")!==new URL(request.url).origin ||
     request.headers.get("Sec-Fetch-Site")==="cross-site" ||
-    !["INP","LCP"].includes(metric) || !["wide","mobile"].includes(screen) ||
+    !["INP","LCP","CLS"].includes(metric) || !["wide","mobile"].includes(screen) ||
     !/^[0-9]{1,5}$/.test(duration||"") || Number(duration)>60000 || Number(request.headers.get("content-length"))>0)
     return new Response(null,{status:400,headers});
   try{
-    env.CC_PERF?.writeDataPoint({indexes:[metric],blobs:[metric,screen],doubles:[Number(duration),0,0]});
+    env.CC_PERF?.writeDataPoint({indexes:[metric],blobs:[metric,screen],doubles:[Number(duration)/(metric==="CLS"?1000:1),0,0]});
   }catch{}
   return new Response(null,{status:204,headers});
 }
@@ -166,7 +174,9 @@ export default {
         return gridResponse(request,photo,env,start,ctx)
       }catch(error){record(env,"grid","error",start,500,0,ctx);throw error}
     }
-    const publicPage=read&&/^\/(?:ar|en)?\/?$|^\/(?:ar|en)\/(?:products|stores|clothes|areas|categories)(?:\/|$)/.test(path);
+    const publicPage=read&&/^\/(?:ar|en)?\/?$|^\/(?:ar|en)\/(?:products|stores|men|women|kids|locations|online-stores)(?:\/|$)/.test(path);
+    const productWrite=path==="/api/merchant/products"&&["POST","PATCH","DELETE"].includes(request.method);
+    const catalog=path==="/api/catalog/page"&&request.method==="POST";
     if(path===alertPath&&request.headers.has(alertSignal)){
       const clean=new Headers(request.headers);
       clean.delete(alertSignal);
@@ -177,6 +187,7 @@ export default {
     catch(error){
       if(path===alertPath)return Response.json({error:"service_unavailable"},{status:503,headers:{"Cache-Control":"private, no-store"}});
       if(publicPage)record(env,"page","error",start,500,0,ctx);
+      if(productWrite||catalog)record(env,catalog?"catalog":"product-write","error",start,503,0,ctx);
       throw error;
     }
     // Distinct route markers for a read and an explicit authenticated retry.
@@ -187,10 +198,7 @@ export default {
         path===alertPath&&request.method==="POST"&&response.status===204&&signal==="retry"&&
           request.headers.get("Origin")===new URL(request.url).origin);
     }
-    if(path==="/api/merchant/products"&&["POST","PATCH","DELETE"].includes(request.method)){
-      const action=request.method==="POST"?"create":request.method==="PATCH"?"update":"delete";
-      record(env,"product-write",action,start,response.status,0,ctx)
-    }
+    if(catalog)record(env,"catalog",response.status>=500?"error":response.status>=400?"client_error":"ok",start,response.status,0,ctx);
     if(path==="/api/stores"&&request.method==="POST"&&response.status===201&&response.headers.get("Content-Type")?.includes("application/json")){
       try{ctx.waitUntil(scheduleApplication(response.clone(),env))}catch{record(env,"notification","failed",start)}
     }
@@ -202,6 +210,11 @@ export default {
         try{ctx?.waitUntil?.(task)}catch{}
         await task;
       }catch{record(env,"producer","task_failed",start)}
+    }
+    // The merchant waits for the bounded queue handoff, so include it in write latency.
+    if(productWrite){
+      const action=request.method==="POST"?"create":request.method==="PATCH"?"update":"delete";
+      record(env,"product-write",action,start,response.status,0,ctx);
     }
     if(publicPage){
       record(env,"page",response.status>=500?"error":response.status>=400?"client_error":response.status>=300?"redirect":"ok",start,response.status,0,ctx);

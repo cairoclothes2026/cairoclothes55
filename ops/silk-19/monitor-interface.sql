@@ -15,4 +15,12 @@ SELECT blob1 AS metric, blob2 AS screen, SUM(_sample_interval) AS samples,
 FROM cc_performance_v1
 WHERE timestamp >= NOW() - INTERVAL '24' HOUR AND blob1 IN ('LCP','INP')
 GROUP BY metric, screen
-ORDER BY metric, screen
+ORDER BY metric, screen;
+
+-- Cumulative layout shift has no time unit.
+SELECT blob2 AS screen, SUM(_sample_interval) AS samples,
+       quantileExactWeighted(0.75)(double1, _sample_interval) AS p75_cls
+FROM cc_performance_v1
+WHERE timestamp >= NOW() - INTERVAL '24' HOUR AND blob1 = 'CLS'
+GROUP BY screen
+ORDER BY screen;

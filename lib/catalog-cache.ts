@@ -35,7 +35,8 @@ export async function readVersionedCatalog(
   } catch { return read(); }
   const result = await read();
   const areaList = scope === 'catalog:areas' && result.areas.length > 0;
-  const emptyDiscovery = scope === 'catalog:discovery-v2' && result.discovery?.total === 0;
+  const emptyDiscovery = (scope === 'catalog:discovery-v2' || scope.startsWith('paged:discovery-v1:'))
+    && result.discovery?.total === 0;
   if (!healthy() || result.source !== 'database' || result.products.length > 500 || result.stores.length > 500 ||
     (!result.products.length && !areaList && !emptyDiscovery && !(paged && result.stores.length) && !/^(catalog:(all|discovery)|category:(men|women|kids))$/.test(scope))) return result;
   const json = JSON.stringify(result);

@@ -46,7 +46,7 @@ one minute before refreshing. Each same-origin POST selects up to five pending
 entries, oldest first, groups repeated product IDs and removes only the entries
 whose send succeeded. A failed send stops that batch. Refreshing the dashboard
 alone never enqueues work. There is no periodic scan. The dashboard shows up to
-100 keys, so clear older pending entries to reveal more. Handle terminal consumer
+100 keys and checks store application notices separately if photos fill the first batch, so clear older pending entries to reveal more. Handle terminal consumer
 failures using [the DLQ procedure](./photo-dlq.md).
 
 The cooldown is per isolate. KV visibility delays, concurrent operators and
@@ -75,12 +75,15 @@ No external notifications are sent.
   Point CC_OFFLINE_MODULES at a privately retained modules.json for a rollback rehearsal.
   A source archive is not a backup of merchant rows or uploaded photos.
 - Five server errors in one operation within a minute on one isolate trigger a
-  private dashboard notice for an hour. The latest page, grid or product write
+  private dashboard notice for an hour. The latest page, catalog, grid or product write
   incident is shown after dashboard refresh. There is a five-minute cooldown.
   Store-application notifications fall back to the same 24-hour KV marker if the
   queue rejects a send. Neither path changes the application or emails clients.
 - Minute-long, per-isolate burst limits use rotating anonymous keys. Database
-  quotas and authorization remain authoritative. Public reads are unaffected.
+  quotas and authorization remain authoritative. Interactive searches and comparisons use an anonymous, revision-checked read
+  behind a 180 requests/minute edge limit. Product changes have an additional
+  90 requests/minute burst limit. Neither replaces per-account database controls.
+  Plain GET requests for storefront pages are unaffected.
 - Payment webhooks stay disabled pending a provider. Enable only after validating
   provider signatures on the unmodified body, event uniqueness, expected account,
   server-side amounts and replay handling with test credentials.

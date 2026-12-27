@@ -133,7 +133,7 @@ export async function guardResponse(request, response) {
 // No raw addresses, account IDs or request bodies survive a request. Rotate
 // the randomly salted counters each minute and bound memory on busy edges.
 const burstLimits = new Map([
-  ['stores', 30], ['merchant/store-address', 60], ['merchant/store-location', 60],
+  ['catalog/page', 180], ['merchant/products', 90], ['stores', 30], ['merchant/store-address', 60], ['merchant/store-location', 60],
   ['account/delete', 15], ['admin/photo-alerts', 12], ['ui-timing', 240],
   ['product-click', 240]
 ]);

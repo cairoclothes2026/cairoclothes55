@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore, useState, type FormEvent } from 'react
 import Image from 'next/image';
 import { Check, CreditCard, MapPin, ShoppingBag } from 'lucide-react';
 import { PageBrand } from './PageBrand';
-import { StoreAreaSelect } from './StoreAreaSelect';
+import { StoreAreaSelect, StoreListing, StoreTiles } from './StoreAreaSelect';
 import type { Area, Locale } from '@/lib/catalog';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase';
 import {
@@ -127,10 +127,10 @@ function Storefront({ locale, shopId, areas, area, access }: PageProps & { acces
         : t('متاجر تجريبية للعرض فقط. الطلب والدفع غير متاحين حاليًا.', 'Sample storefronts only. Ordering and payments are not available yet.')}</p>
       {tabs.length > 1 && <nav className="online-tabs" aria-label={t('أقسام المعاينة','Preview sections')}>{tabs.map(([key,label]) => <button key={key} aria-pressed={panel === key} onClick={() => openPanel(key)}>{label}</button>)}</nav>}
       {message && <p role="status" className="online-notice">{message}</p>}
-        {panel === 'browse' && !purchase && (!shopId ? <>
+        {panel === 'browse' && !purchase && (!shopId ? <StoreListing locale={locale}>
           <StoreAreaSelect locale={locale} areas={areas} area={area} />
           {!visibleStores.length && <p role="status">{t('لا توجد متاجر أونلاين في هذه المنطقة حاليًا.', 'No online stores in this area yet.')}</p>}
-          <div className="online-grid cc-store-tiles">{visibleStores.map(s => {
+          <StoreTiles online>{visibleStores.map(s => {
             const location = areas.find(item => item.id === s.areaId);
             return <a key={s.id} href={shopLink(s.id)} className="online-card">
               {s.items[0] && <Image src={s.items[0].image} width={420} height={270} unoptimized alt=""/>}
@@ -140,8 +140,8 @@ function Storefront({ locale, shopId, areas, area, access }: PageProps & { acces
                 <b>{s.items.length} {ar ? 'قطعة' : s.items.length === 1 ? 'piece' : 'pieces'}</b>
               </div>
             </a>;
-          })}</div>
-        </> : <>
+          })}</StoreTiles>
+        </StoreListing> : <>
           <a href={listLink}>{t('كل المتاجر','All stores')}</a>
           <h2>{shop ? shop.name[locale] : t('المتجر غير موجود في هذه المعاينة','Store not found in this preview')}</h2>
           {shop && !shop.items.length && <p>{t('لم يضف التاجر منتجات بعد.','This merchant has not listed products yet.')}</p>}

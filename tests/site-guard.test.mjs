@@ -114,3 +114,13 @@ test('edge bursts throttle only the same operation and network, after origin che
   t.mock.timers.tick(60000);
   assert.equal((await send()).status,204);
 });
+
+test('catalog and upload bursts have independent caps, without limiting normal page reads',async()=>{
+  const worker=wrapSite({fetch(){return new Response(null,{status:204})}});
+  const call=(path,method='POST')=>worker.fetch(req(path,method,{...write,'cf-connecting-ip':'192.0.2.9'}));
+  for(const [path,count] of [['/api/catalog/page',180],['/api/merchant/products',90]]){
+    for(let i=0;i<count;i++)assert.equal((await call(path)).status,204);
+    assert.equal((await call(path)).status,429);
+    assert.equal((await call('/ar/men','GET')).status,204);
+  }
+});

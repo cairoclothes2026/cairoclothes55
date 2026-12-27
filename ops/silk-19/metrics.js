@@ -2,7 +2,7 @@
 // known server-side operations count. Never accept a client-supplied label.
 const incidents = new Map();
 function monitor(kind, status, code) {
-  if (!['page', 'grid', 'product-write', 'photo-alerts', 'notification'].includes(kind)) return;
+  if (!['page', 'catalog', 'grid', 'product-write', 'photo-alerts', 'notification'].includes(kind)) return;
   if (code < 500 && !['read_failed', 'write_failed', 'failed'].includes(status)) return;
   const now = Date.now();
   let window = incidents.get(kind);

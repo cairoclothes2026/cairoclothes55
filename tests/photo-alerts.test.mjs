@@ -306,3 +306,37 @@ test('repeated faults yield a bounded, aggregate notice behind the admin check',
   const r=await worker.fetch(request(),env);
   assert.deepEqual(await r.json(),{alerts:[],incident:{kind:'page',at:keys[0].metadata.at}});
 });
+
+test('layout shift is unitless and public metrics cover real discovery routes only', async () => {
+  const points=[];
+  const env={handler:()=>new Response('ok',{headers:{'Content-Type':'text/html'}}),CC_PERF:{writeDataPoint:point=>points.push(point)}};
+  const response=await worker.fetch(new Request('https://site.invalid/api/ui-timing',{method:'POST',
+    headers:{Origin:'https://site.invalid','X-CC-Metric':'CLS','X-CC-Time':'57','X-CC-Screen':'mobile'}}),env);
+  assert.equal(response.status,204);
+  assert.deepEqual(points.pop().doubles,[0.057,0,0]);
+  for(const url of ['/','/ar/men','/en/women','/en/kids','/ar/locations/test','/ar/online-stores','/en/stores/test']){
+    const page=await worker.fetch(request(url),env);
+    assert.match(page.headers.get('server-timing'),/^app;dur=/);
+    assert.deepEqual(points.pop().blobs,['page','ok']);
+  }
+  for(const url of ['/en/login','/ar/admin','/ar/store-dashboard'])await worker.fetch(request(url),env);
+  assert.equal(points.length,0);
+  await worker.fetch(request('/api/catalog/page','POST'),env);
+  assert.deepEqual(points.pop().blobs,['catalog','ok']);
+  env.handler=()=>{throw Error('offline')};
+  await assert.rejects(worker.fetch(request('/api/merchant/products','PATCH'),env));
+  assert.deepEqual(points.pop().blobs,['product-write','error']);
+});
+
+test('application notices survive a backlog of photo alerts',async()=>{
+  const at=Date.now();
+  const env={handler:()=>Response.json({},{headers:{[marker]:'allowed'}}),PHOTO_ALERTS:{
+    async list({prefix}){
+      if(prefix==='z:application:')return {keys:[{name:prefix+id,metadata:{at}}]};
+      return {list_complete:false,keys:Array.from({length:100},()=>({name:id,metadata:{failedAt:new Date(at).toISOString()}}))};
+    }
+  }};
+  const data=await (await worker.fetch(request(),env)).json();
+  assert.equal(data.lastApplication,at);
+  assert.equal(data.alerts.length,100);
+});

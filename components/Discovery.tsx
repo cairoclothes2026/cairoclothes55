@@ -20,7 +20,7 @@ import { useSavedPieces } from '@/lib/use-saved-pieces';
 import { useWeeklySearch } from '@/lib/use-weekly-search';
 import { useSearchSettings } from '@/lib/search-settings';
 import { homePath } from '@/lib/home-path';
-import { publicPins, useComparisonRecords, useDiscoveryPage } from '@/lib/use-discovery-page';
+import { publicPins, useComparisonRecords, useDiscoveryLimit, useDiscoveryPage } from '@/lib/use-discovery-page';
 import { useCatalog } from '@/lib/catalog-client';
 import { formatNumber, numberLocale, salePrice } from '@/lib/number-format';
 import { mapCoordinates } from '@/lib/map-location';
@@ -137,7 +137,6 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
   const returnOffset = useRef<number | null>(null);
   const [returnLimit, setReturnLimit] = useState<number | null>(null);
   const [compareOpen, setCompareOpen] = useState(false);
-  const [productPage, setProductPage] = useState<{ key: string; limit: number }>({ key: '', limit: DISPLAY_BATCH });
   const [guestSaved, setGuestSaved] = useState<string[]>([]);
   const [wardrobeAccount, setWardrobeAccount] = useState<string | null>(null);
   const search = useWeeklySearch(accountId, searchSettings?.weekly_limit, isDemo);
@@ -286,7 +285,9 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
     attributes: attributeKeys.some(k => attributes[k]) ? attributes : undefined,
     nearby: nearbyLocation ? [...nearbyStoreIds] : undefined, metadata: !catalog?.discovery?.sizes,
   }), [area, category, query, order, columns, size, onlyAvailable, maxPrice, attributes, nearbyLocation, nearbyStoreIds, catalog]);
-  const visibleProductLimit = returnLimit ?? (productPage.key === productFilterKey ? productPage.limit : DISPLAY_BATCH);
+  const [pageLimit, setPageLimit] = useDiscoveryLimit(productFilterKey, search.refresh);
+  const restoring = returnLimit !== null && search.refresh === undefined;
+  const visibleProductLimit = restoring ? returnLimit : pageLimit;
   // Column count affects only the two promoted lanes (cursor bucket 0).
   // If both lanes fit in the first page, reuse that SSR page and its cursor.
   const useInitial = !hasActiveFilters && !allSizesRequested && Boolean(catalog?.discovery) &&
@@ -416,15 +417,17 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
     return () => cancelAnimationFrame(frame);
   }, [accountId, authReady, searchSettings, catalog]);
   useEffect(() => {
-    if (returnLimit === null || loadingMore) return;
+    if (returnLimit === null || (restoring && loadingMore)) return;
     const frame = requestAnimationFrame(() => {
-      setProductPage({ key: productFilterKey, limit: returnLimit });
+      if (restoring) {
+        setPageLimit(returnLimit);
+        if (returnOffset.current !== null) window.scrollTo({ top: returnOffset.current, behavior: 'instant' });
+      }
       setReturnLimit(null);
-      if (returnOffset.current !== null) window.scrollTo({ top: returnOffset.current, behavior: 'instant' });
       returnOffset.current = null;
     });
     return () => cancelAnimationFrame(frame);
-  }, [loadingMore, productFilterKey, returnLimit]);
+  }, [loadingMore, restoring, returnLimit, setPageLimit]);
 
   const resetFilters = () => { clearNearby(); setAttributes(emptyAttributes); setSize(''); setOrder('featured'); setAllSizesRequested(false); writeArea('all'); search.clear(); setCategory(null); setPriceText(String(MAX_PRICE)); setOnlyAvailable(false); };
   const toggleCategory = (id: Category) => setCategory((c) => (c === id ? null : id));
@@ -679,6 +682,9 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
             {hasActiveFilters && <button type="button" onClick={resetFilters}>{t(locale, 'مسح التصفية', 'Clear filters')}</button>}
           </div>
         )}
+        {comparison.loading && <p className="cc-data-message" role="status">
+          {t(locale, 'جارٍ تحميل قطع المقارنة…', 'Loading comparison pieces…')}
+        </p>}
         {comparison.error && <p className="cc-data-message is-error" role="alert">
           {t(locale, 'تعذر تحميل بعض قطع المقارنة.', 'Some comparison pieces could not load.')}
           {' '}<button type="button" className="cc-chip-clear" onClick={comparison.retry}>{t(locale, 'إعادة المحاولة', 'Retry')}</button>
@@ -795,7 +801,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
               type="button"
               className="cc-btn cc-btn-ghost cc-btn-dark"
               disabled={loadingMore && visible.length <= visibleProductLimit}
-              onClick={() => setProductPage({ key: productFilterKey, limit: visibleProductLimit + DISPLAY_BATCH })}
+              onClick={() => setPageLimit(visibleProductLimit + DISPLAY_BATCH)}
             >
               {loadingMore && visible.length <= visibleProductLimit
                 ? t(locale, 'جارٍ التحميل…', 'Loading…')
