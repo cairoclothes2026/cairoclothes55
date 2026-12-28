@@ -2,7 +2,7 @@
 
 import { WhatsAppLink } from './WhatsAppLink';
 import { StoreDirections } from './StoreDirections';
-import { storeContactNumber, whatsappNumber } from '@/lib/whatsapp';
+import { storeContactAction, storeContactNumber, whatsappNumber } from '@/lib/whatsapp';
 import { homePath } from '@/lib/home-path';
 import { ReportListing } from './ReportListing';
 import { PageBrand } from '@/components/PageBrand';
@@ -32,6 +32,12 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
   const category = product && (ar
     ? product.category === 'men' ? 'ملابس رجالي' : product.category === 'women' ? 'ملابس نسائي' : 'ملابس أطفال'
     : product.category === 'men' ? 'Menswear' : product.category === 'women' ? 'Womenswear' : 'Kidswear');
+
+  const currency = ar ? 'ج.م' : 'EGP';
+  const price = product && <>
+    {discount > 0 && <del>{formatNumber(product.price, locale)} {currency}</del>}
+    <strong>{formatNumber(currentPrice, locale)} {currency}</strong>
+  </>;
 
   return (
     <>
@@ -64,10 +70,7 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
                 <h1>{name}</h1>
                 {description && <p className="cc-product-description">{description}</p>}
 
-                <div className="cc-product-detail-price">
-                  {discount > 0 && <del>{formatNumber(product.price, locale)} {ar ? 'ج.م' : 'EGP'}</del>}
-                  <strong>{formatNumber(currentPrice, locale)} {ar ? 'ج.م' : 'EGP'}</strong>
-                </div>
+                <div className="cc-product-detail-price">{price}</div>
 
                 <div className="cc-product-detail-section">
                   <h2>{ar ? 'المقاسات التي ذكرها المحل' : 'Sizes listed by the store'}</h2>
@@ -100,6 +103,12 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
               </section>
             </article>
           </main>
+        )}
+        {product && store && name && storeContactAction(store.whatsapp, phone, locale, product) && (
+          <aside className="cc-product-bar" aria-label={ar ? 'السعر والتواصل مع المحل' : 'Price and store contact'}>
+            <p>{price}</p>
+            <WhatsAppLink compact shortLabel={ar ? 'راسل المحل' : 'Message store'} number={store.whatsapp} phone={phone} product={product} locale={locale} />
+          </aside>
         )}
       </div>
     </>

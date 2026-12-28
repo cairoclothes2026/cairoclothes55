@@ -11,7 +11,10 @@ const publicErrors = new Set([
   'applications_unavailable', 'review_failed', 'membership_unavailable',
   'store_unavailable', 'stores_unavailable', 'products_unavailable',
   'image_upload_failed', 'location_not_saved',
-  'account_type_unavailable', 'area_unavailable', 'address_not_saved', 'service_unavailable'
+  'account_type_unavailable', 'area_unavailable', 'address_not_saved', 'service_unavailable',
+  // Deletion can stop partway. Each page needs the exact code to offer the next step.
+  'cleanup_interrupted', 'deletion_unavailable', 'permanent_delete_failed', 'permanent_delete_retry',
+  'shopper_update_failed', 'shoppers_unavailable'
 ]);
 const fallback = {
   'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",

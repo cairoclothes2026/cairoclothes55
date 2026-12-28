@@ -1,4 +1,4 @@
-import { makeScene } from './cc-scene-17.mjs?v=4';
+import { makeScene, LOOP } from './cc-scene-17.mjs?v=5';
 
 // The animated layout mounts one canvas. Only static layouts and unavailable
 // renderers need the still exported from this scene's first frame.
@@ -6,6 +6,8 @@ const motion = matchMedia('(prefers-reduced-motion: no-preference)');
 const visibleHero = matchMedia('(min-width: 601px)');
 const wideAR = matchMedia('(min-width: 621px)');
 const wideEN = matchMedia('(min-width: 861px)');
+// Tall screens put the words above the family instead of beside them.
+const tall = matchMedia('(orientation: portrait)');
 const target = '.cc-home .cc-hero-media[data-cc-scene]';
 const shade = [
   'rgba(24,23,21,.72) 0%', 'rgba(24,23,21,.69) 24%', 'rgba(24,23,21,.62) 34%',
@@ -22,6 +24,19 @@ async function loadImage(src) {
   image.src = src;
   await image.decode();
   return image;
+}
+
+let photos = null;
+function loadPhotos() {
+  photos ??= Promise.all([
+    loadImage('/cc-family-17.webp'), loadImage('/cc-shopA-17.webp'),
+    loadImage('/cc-shopB-17.webp'), loadImage('/cc-floor-17.webp')
+  ]).catch(error => { photos = null; throw error; });
+  return photos;
+}
+
+function canPlay(lang) {
+  return motion.matches && !navigator.connection?.saveData && (lang === 'ar' ? wideAR : wideEN).matches;
 }
 
 function stillFrame(media) {
@@ -58,13 +73,12 @@ function attach(media, mode) {
   }
 
   function draw() {
-    const frame = (elapsed * 24 / 1000) % 900;
-    scene.draw(frame, mode);
+    scene.draw(elapsed / 1000, mode, tall.matches);
   }
 
   function tick(now) {
     if (closed || !visible || pausedAt !== null || document.hidden) return;
-    if (last !== null) elapsed = (elapsed + now - last) % 37500;
+    if (last !== null) elapsed = (elapsed + now - last) % (LOOP * 1000);
     last = now;
     try { draw(); } catch { fail(); return; }
     request = requestAnimationFrame(tick);
@@ -122,19 +136,18 @@ function attach(media, mode) {
   async function init() {
     loading = true;
     try {
-      const [family, street, shops, floor] = await Promise.all([
-        loadImage('/cc-family-17.webp'), loadImage('/cc-shopA-17.webp'),
-        loadImage('/cc-shopB-17.webp'), loadImage('/cc-floor-17.webp')
-      ]);
+      const [family, street, shops, floor] = await loadPhotos();
       if (closed || !media.isConnected || !visible) return;
       resize();
       scene = makeScene(canvas, family, street, shops, floor);
+      photos = null; // The graphics card has its own copies now.
       canvas.addEventListener('webglcontextlost', fail, { once: true });
       canvas.addEventListener('contextlost', fail, { once: true });
-      // Present a complete frame atomically. A crossfade would show two families.
+      // Fade in over the plain background only, never over the still photo.
       draw();
       describe();
       media.append(canvas);
+      canvas.animate?.({ opacity: [0, 1] }, { duration: 450, easing: 'ease-out' });
       hero.style.setProperty('--cc-hero-shade', shade);
       hero.append(button);
       button.onclick = event => {
@@ -159,7 +172,7 @@ function connect() {
   const ready = document.documentElement.style.getPropertyValue('--mobile-toolbar-height');
   const media = ready && visibleHero.matches && document.querySelector(target);
   const lang = media && media.closest('.cc-home').lang === 'ar' ? 'ar' : 'en';
-  const play = motion.matches && !navigator.connection?.saveData && (lang === 'ar' ? wideAR : wideEN).matches;
+  const play = canPlay(lang);
   const mode = play ? lang : 'still';
   if (current && (current.media !== media || current.mode !== mode)) {
     current.close();
@@ -183,5 +196,7 @@ function start() {
   watcher.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
   connect();
 }
+// Fetch the photos while the page is still starting, so the scene is not late.
+if (canPlay(document.documentElement.lang === 'ar' ? 'ar' : 'en')) loadPhotos().catch(() => {});
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
 else start();

@@ -34,7 +34,7 @@ export function DemoNotice({ locale, isDemo = true }: { locale: Locale; isDemo?:
 }
 
 export function Hero({ locale }: { locale: Locale }) {
-  const still = '/images/cc-walk-frame-17-3.webp';
+  const still = '/images/cc-walk-frame-21.webp';
   return (
     <section className="cc-hero" aria-labelledby="hero-title">
       <div className="cc-hero-copy">
@@ -48,14 +48,13 @@ export function Hero({ locale }: { locale: Locale }) {
           <a className="cc-btn cc-btn-ghost" href={`/${locale}/stores`}>{t(locale, 'تصفح المحلات', 'Browse stores')}</a>
         </div>
       </div>
-      <figure className="cc-hero-media" data-cc-scene={still} role="img"
+      <figure className="cc-hero-media" role="img"
         aria-label={t(locale, 'رجل وسيدة تتوسطهما طفلة بفستان برتقالي في شارع محلات ملابس بالقاهرة', 'A man and woman walking with a girl in an orange dress between them, outside Cairo clothing shops')}>
-        <noscript>
-          <picture>
-            <source media="(max-width: 600px)" srcSet="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" />
-            <Image src={still} alt="" width={2172} height={724} loading="eager" unoptimized />
-          </picture>
-        </noscript>
+        {/* Phones hide the hero, so they skip the picture. cc-hero-21.mjs adds the film. */}
+        <picture>
+          <source media="(max-width: 600px)" srcSet="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" />
+          <Image src={still} alt="" width={1280} height={720} loading="eager" fetchPriority="high" unoptimized />
+        </picture>
       </figure>
     </section>
   );

@@ -3,7 +3,7 @@
 import { reportFieldError, submitOnce } from '@/lib/form-submit';
 
 import { AuthProviderButtons } from '@/components/AuthProviderButtons';
-import { authFailure, registrationEmailNotice } from '@/lib/auth-feedback';
+import { authFailure, createEmailCodeGuard, isEmailUnconfirmed, registrationEmailNotice } from '@/lib/auth-feedback';
 import { useAuthCooldown } from '@/lib/use-auth-cooldown';
 import { PageBrand } from '@/components/PageBrand';
 import { LegalConsentControl } from '@/components/LegalConsentControl';
@@ -31,6 +31,11 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const cooldown = useAuthCooldown(locale);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState('');
+  const [resending, setResending] = useState(false);
+  // Separate from sign-in, so waiting for another email never blocks signing in.
+  const resendCooldown = useAuthCooldown(locale);
+  const [resendGuard] = useState(createEmailCodeGuard);
   const [providerPending, setProviderPending] = useState(false);
   const [notice, setNotice] = useState<Notice>(callbackFailed ? {
     kind: 'error',
@@ -104,10 +109,11 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
   }
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
-    if (busy || providerPending || cooldown.waiting) return;
+    if (busy || resending || providerPending || cooldown.waiting) return;
     const form = event.currentTarget;
     setBusy(true);
     setNotice(null);
+    setUnconfirmedEmail('');
     try {
       const { error } = await createSupabaseBrowserClient().auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw error;
@@ -117,11 +123,38 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
       if ((error as { code?: string })?.code === 'invalid_credentials') {
         form.querySelector<HTMLInputElement>('#account-password-3')?.focus();
       }
+      if (isEmailUnconfirmed(error)) setUnconfirmedEmail(email.trim());
       setNotice({ kind: 'error', text: authFailure(locale, error, error instanceof Error && ['account_setup_required', 'legal_status_unavailable'].includes(error.message)
         ? tx('تعذر تحميل حسابك. حاول مرة أخرى.', 'Could not load your account. Please try again.')
         : tx('البريد الإلكتروني أو كلمة المرور غير صحيحة.', 'Email address or password is incorrect.')) });
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function resendConfirmation() {
+    if (!unconfirmedEmail || busy || resending || providerPending || resendCooldown.waiting) return;
+    if (resendGuard.begin('send') !== 'ready') return;
+    setResending(true);
+    try {
+      const { error } = await createSupabaseBrowserClient().auth.resend({
+        type: 'signup',
+        email: unconfirmedEmail,
+        options: { emailRedirectTo: callbackUrl(registrationContinuationPath(locale)) },
+      });
+      if (error) throw error;
+      resendCooldown.onEmailSent();
+      setNotice({ kind: 'success', text: tx(
+        `أرسلنا رابط تأكيد جديدًا إلى ${unconfirmedEmail}. افتحه في نفس المتصفح لإكمال الدخول.`,
+        `We sent a new confirmation link to ${unconfirmedEmail}. Open it in this browser to finish signing in.`,
+      ) });
+    } catch (error) {
+      resendCooldown.onFailure(error);
+      setNotice({ kind: 'error', text: authFailure(locale, error,
+        tx('تعذّر إرسال رابط التأكيد. حاول مرة أخرى بعد قليل.', 'Could not send the confirmation link. Please try again shortly.')) });
+    } finally {
+      resendGuard.finish();
+      setResending(false);
     }
   }
 
@@ -205,7 +238,7 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
           {registering && <button type="button" disabled={busy || providerPending} className="onboarding-text-button account-back-button" onClick={() => chooseAccountType(null)}>{tx('تغيير نوع الحساب', 'Change account type')}</button>}
           <p>{registering ? tx('تابع باستخدام Google أو Facebook، أو سجّل ببريدك الإلكتروني واختر كلمة مرور لحسابك.', 'Continue with Google or Facebook, or register with your email and choose a password.') : tx('سجّل دخولك بالطريقة المرتبطة بحسابك. سنحوّلك تلقائيًا إلى مساحة المحل أو صفحة اكتشاف الملابس.', 'Sign in using the method connected to your account. We will direct you to your store space or clothing discovery.')}</p>
           {registering && <LegalConsentControl locale={locale} accountType="customer" checked={legalAccepted} onChange={setLegalAccepted} />}
-          <AuthProviderButtons locale={locale} mode={registering ? 'register' : 'login'} accountType="customer" legalConsentConfirmed={legalAccepted} disabled={busy} onPendingChange={setProviderPending} />
+          <AuthProviderButtons locale={locale} mode={registering ? 'register' : 'login'} accountType="customer" legalConsentConfirmed={legalAccepted} disabled={busy || resending} onPendingChange={setProviderPending} />
           <div className="account-divider"><span>{tx('أو', 'OR')}</span></div>
           {registering ? <form method="post" className="onboarding-form" aria-busy={busy} onSubmit={event => submitOnce(event, registerByEmail)}>
             <label>{tx('الاسم الشخصي', 'Your name')}<input required pattern=".*\S.*" name="name" autoComplete="name" maxLength={120} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
@@ -237,7 +270,10 @@ export function AccountPortal({ locale, mode, callbackFailed }: Props) {
             </div>
             <a className="onboarding-text-button" href={`/${locale}/forgot-password`}>{tx('نسيت كلمة المرور؟', 'Forgot password?')}</a>
             {notice && <div className={`onboarding-message ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
-            <button className="primary-btn sign-in-submit" type="submit" disabled={busy || providerPending || cooldown.waiting}>{cooldown.waiting ? cooldown.label : busy ? tx('جارٍ تسجيل الدخول…', 'Signing in…') : tx('تسجيل الدخول', 'Sign in')}</button>
+            {unconfirmedEmail && <button className="onboarding-text-button" type="button" disabled={busy || resending || providerPending || resendCooldown.waiting} onClick={() => void resendConfirmation()}>
+              {resendCooldown.waiting ? resendCooldown.label : resending ? tx('جارٍ الإرسال…', 'Sending…') : tx('إرسال رابط تأكيد جديد', 'Send a new confirmation link')}
+            </button>}
+            <button className="primary-btn sign-in-submit" type="submit" disabled={busy || resending || providerPending || cooldown.waiting}>{cooldown.waiting ? cooldown.label : busy ? tx('جارٍ تسجيل الدخول…', 'Signing in…') : tx('تسجيل الدخول', 'Sign in')}</button>
           </form>}
           {!registering && <p className="account-register-prompt">{locale === 'ar' ? 'ليس لديك حساب؟' : <>New to <span className="cc-wordmark">CAIRO CLOTHES</span>?</>} <a href={`/${locale}/register`}>{tx('حساب جديد', 'Create account')}</a></p>}
         </>}
