@@ -109,7 +109,7 @@ export async function HomePage({ locale }: { locale: Locale }) {
     <>
       {schema && <JsonLd data={schema} />}
       <Discovery locale={locale} initialCatalog={initialGrid(catalog)} />
-      <script type="module" async src="/cc-hero-17.mjs?v=4" />
+      <script type="module" async src="/cc-hero-21.mjs" />
     </>
   );
 }

@@ -50,6 +50,6 @@ assert.ok(assets['/cc-interface-16.mjs'].includes('/cc-nav-16.mjs'));
 const header=assets['/cc-header-16.css'];
 assert.match(header,/cc-field-left 8s linear infinite/);
 assert.match(header,/linear-gradient\(to bottom|linear-gradient\(180deg|linear-gradient\(\s*(?:rgba|#)/);
-assert.ok(read('components/HomePage.tsx').includes('cc-hero-17.mjs'));
+assert.ok(read('components/HomePage.tsx').includes('cc-hero-21.mjs'));
 for(const name of names) assert.ok(read('ops/silk-19/build-assets.mjs').includes('"'+name+'"'));
 console.log('Pass: guarded toolbar update, both layouts, language link, gradient, retained hero and prior assets');

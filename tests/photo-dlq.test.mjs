@@ -62,14 +62,14 @@ test('private release probe uses current assets and a validated, published grid 
       if (pathname === '/') return new Response(home + ' ' + grid);
       if (pathname === '/ar/stores') return new Response(stores);
       const bytes = readFileSync(new URL('../public' + (pathname === grid ? '/cc-floor-17.webp' : pathname), import.meta.url));
-      return new Response(bytes, {headers: {'content-type':pathname.endsWith('.webp')?'image/webp':'text/plain'}});
+      return new Response(bytes, {headers: {'content-type':pathname.endsWith('.webp')?'image/webp':pathname.endsWith('.webm')?'video/webm':'text/plain'}});
     }}
   };
   await worker.queue({ messages:[{
     body:{kind:'check-release',path:'/must-never-fetch'}, ack(){acked++;}
   }] }, env);
   assert.equal(acked, 1);
-  assert.equal(points.length, 19);
+  assert.equal(points.length, 15);
   assert.deepEqual(points.filter(([,status]) => status !== 'ok'), []);
   assert.deepEqual(urls.slice(-2), [grid,grid]);
   assert.ok(!urls.includes('/must-never-fetch'));

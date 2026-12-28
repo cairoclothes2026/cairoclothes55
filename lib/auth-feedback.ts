@@ -33,12 +33,22 @@ export function isAuthRateLimit(reason: unknown) {
   return status === 429 || code === 'over_request_rate_limit' || code === 'over_email_send_rate_limit';
 }
 
+// Returned only after the password was accepted, so it does not reveal who has an account.
+export function isEmailUnconfirmed(reason: unknown) {
+  return !!reason && typeof reason === 'object' && (reason as { code?: unknown }).code === 'email_not_confirmed';
+}
+
 // Expose a useful retry action without echoing an email or the provider's raw response.
 export function authFailure(locale: Locale, reason: unknown, fallback: string) {
   if (isAuthRateLimit(reason)) {
     return locale === 'ar'
       ? 'طلبات كثيرة في وقت قصير. انتظر قليلًا ثم أعد المحاولة.'
       : 'Too many requests. Wait a little, then try again.';
+  }
+  if (isEmailUnconfirmed(reason)) {
+    return locale === 'ar'
+      ? 'لم تؤكد بريدك الإلكتروني بعد. افتح رابط التأكيد في رسالة التسجيل، وافحص البريد غير المرغوب فيه.'
+      : 'Your email is not confirmed yet. Open the confirmation link in your sign-up email, and check your spam folder.';
   }
   if (reason && typeof reason === 'object') {
     if ('code' in reason && reason.code === 'otp_expired') {

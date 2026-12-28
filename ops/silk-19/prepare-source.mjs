@@ -48,7 +48,7 @@ const pinned = {};
 if(process.argv.includes('--reuse-images')){
   const art=JSON.parse(read('ops/silk-19/silk-assets.js').trim().slice(15,-1));
   for(const [k,v] of Object.entries(art)){
-    if(!/\.(ico|webp|png)$/.test(k))continue;
+    if(!/\.(ico|webp|png|webm)$/.test(k))continue;
     const names=Object.keys(modules).filter(id=>modules[id].includes(v));
     assert.equal(names.length,1,k);
     pinned[k]=sha(v);

@@ -6,10 +6,10 @@ import {validId,record,recordPhotoFailure} from "./metrics.js";
 import artwork from "./silk-assets.js";
 
 function staticArt(text,path,head){
-  const photo=/\.(?:webp|png|ico)$/.test(path);
-  const type=path.endsWith('.ico')?'image/x-icon':path.endsWith('.png')?'image/png':photo?'image/webp':/\.m?js$/.test(path)?'text/javascript; charset=utf-8':
+  const binary=/\.(?:webp|png|ico|webm)$/.test(path);
+  const type=path.endsWith('.ico')?'image/x-icon':path.endsWith('.png')?'image/png':path.endsWith('.webm')?'video/webm':binary?'image/webp':/\.m?js$/.test(path)?'text/javascript; charset=utf-8':
     path.endsWith('.css')?'text/css; charset=utf-8':'image/svg+xml; charset=utf-8';
-  const body=head?null:photo?Uint8Array.from(atob(text),c=>c.charCodeAt(0)):text;
+  const body=head?null:binary?Buffer.from(text,'base64'):text;
   return new Response(body,{headers:{
     "Content-Type":type,
     "X-Content-Type-Options":"nosniff","Cache-Control":/\.(?:png|ico)$/.test(path)?"public, max-age=86400":"public, max-age=31536000, immutable",
@@ -87,8 +87,8 @@ const storefront = {
     const read=request.method==="GET"||request.method==="HEAD";
     // A cached document can still request a retired poster from the previous
     // asset bundle. Revalidate aliases when the scene changes again.
-    const frame='/images/cc-walk-frame-17-3.webp';
-    if(read && artwork[frame] && ['/images/cc-walk-frame-17-2.webp','/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp',
+    const frame='/images/cc-walk-frame-21.webp';
+    if(read && artwork[frame] && ['/images/cc-walk-frame-17-3.webp','/images/cc-walk-frame-17-2.webp','/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp',
       '/images/cairo-shopping-hero.webp','/images/cairo-shopping-hero-framed.webp','/images/cairo-shopping-hero.png'].includes(path)){
       const response=staticArt(artwork[frame],frame,request.method==="HEAD");
       response.headers.set('Cache-Control','public, no-cache');

@@ -53,7 +53,6 @@ function subscribeGridWidth(notify: () => void) {
   return () => queries.forEach(query => query.removeEventListener('change', notify));
 }
 function gridColumns() {
-  if (window.matchMedia('(max-width: 600px)').matches) return 3;
   if (window.matchMedia('(max-width: 860px)').matches) return 2;
   return window.matchMedia('(max-width: 1100px)').matches ? 3 : 5;
 }
@@ -786,7 +785,8 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
                         toggleCompare(p.id);
                       }} title={full ? t(locale, 'يمكن مقارنة ثلاث قطع كحد أقصى', 'You can compare up to three pieces') : undefined}>
                         {isCompared ? <Check size={15} aria-hidden="true" /> : <CompareScale size={17} />}
-                        {isCompared ? t(locale, 'ضمن المقارنة', 'Comparing') : t(locale, 'قارن', 'Compare')}
+                        <span className="cc-status-full">{isCompared ? t(locale, 'ضمن المقارنة', 'Comparing') : t(locale, 'قارن', 'Compare')}</span>
+                        <span className="cc-status-short">{isCompared ? t(locale, 'مضافة', 'Added') : t(locale, 'قارن', 'Compare')}</span>
                         <span className="cc-sr"> {name}</span>
                       </button>
                       <a className="cc-store-link" href={`/${locale}/stores/${s.slug}`}>

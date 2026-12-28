@@ -66,7 +66,10 @@ try {
   assert.equal(timing.status,204);
   const css = await check('/cc-header-17.css?v=2', 200);
   assert.match(await css.text(), /cc-header-ink/);
-  const current = await check('/images/cc-walk-frame-17-3.webp', 200);
+  const film = await check('/cc-walk-21.webm', 200);
+  assert.equal(film.headers.get('content-type'), 'video/webm');
+  assert.ok(readFileSync('public/cc-walk-21.webm').equals(Buffer.from(await film.arrayBuffer())));
+  const current = await check('/images/cc-walk-frame-21.webp', 200);
   const currentBytes = Buffer.from(await current.arrayBuffer());
   assert.ok(currentBytes.length > 1000);
   for (const file of ['cairo-shopping-hero.webp','cairo-shopping-hero-framed.webp','cairo-shopping-hero.png']) {

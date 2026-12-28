@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { globSync, readFileSync } from 'node:fs';
 import { guardRequest, guardResponse, wrapSite } from '../ops/silk-19/guard.js';
 const site='https://shop.invalid';
 const req=(path,method='GET',headers={})=>new Request(site+path,{method,headers});
@@ -99,6 +100,21 @@ test('Unexpected error details are discarded while API error codes are retained'
   assert.deepEqual(await html.json(),{error:'service_unavailable'});
   const limit=await guardResponse(req(product),Response.json({error:'product_write_rate_limit',retry_after:17},{status:429}));
   assert.deepEqual(await limit.json(),{error:'product_write_rate_limit',retry_after:17});
+});
+
+// The guard hides codes it does not know. Without this check, a new code shows
+// people the generic message instead of the step that finishes their request.
+test('Every server error code written in the app reaches the page unchanged',async()=>{
+  const codes=new Set();
+  for(const file of globSync(['app/**/*.ts','lib/**/*.ts'],{cwd:new URL('..',import.meta.url)})){
+    const source=readFileSync(new URL('../'+file.replaceAll('\\','/'),import.meta.url),'utf8');
+    for(const [,code] of source.matchAll(/error:\s*'([a-z_]+)'\s*\},\s*(?:\{\s*status:\s*)?5\d\d/g))codes.add(code);
+  }
+  for(const code of ['cleanup_interrupted','permanent_delete_retry','shopper_update_failed'])assert.ok(codes.has(code),code);
+  for(const code of codes){
+    const out=await guardResponse(req('/api/account/delete'),Response.json({error:code},{status:503}));
+    assert.deepEqual(await out.json(),{error:code});
+  }
 });
 
 test('Site exceptions stay private and rejected writes do not reach the application', async()=>{

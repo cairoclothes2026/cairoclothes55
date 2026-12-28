@@ -124,19 +124,17 @@ test('the hero has no legacy poster and only falls back to the current first fra
   assert.ok(sections.includes('media="(max-width: 600px)" srcSet="data:image/gif;'));
   assert.ok(!sections.includes('cairo-shopping-family-mobile.webp'));
   assert.match(read('app/storefront.css').toString(), /@media\s*\(max-width:\s*600px\)\s*\{\s*[^{}]*section\.cc-hero\s*\{\s*display:\s*none/);
-  assert.doesNotMatch(sections + read('public/cc-hero-17.mjs').toString(), /cairo-shopping-family/);
-  assert.match(sections, /data-cc-scene=\{still\}/);
-  assert.match(sections, /<noscript>[\s\S]*<Image src=\{still\}[\s\S]*<\/noscript>/);
-  assert.ok(sections.includes('/images/cc-walk-frame-17-3.webp'));
-  assert.doesNotMatch(sections + read('public/cc-hero-17.mjs').toString(), /cc-walk-frame-17-2/);
+  assert.doesNotMatch(sections + read('public/cc-hero-21.mjs').toString(), /cairo-shopping-family|cc-walk-frame-(?:17|20)/);
+  assert.match(sections, /<Image src=\{still\} alt="" width=\{1280\} height=\{720\}/);
+  assert.ok(sections.includes('/images/cc-walk-frame-21.webp'));
   assert.ok(home.includes('/images/cairo-terrace-781.webp'));
-  for (const [name, width] of [['cc-walk-frame-17-3', 2172], ['cairo-terrace-781', 2172]]) {
+  for (const [name, width, height] of [['cc-walk-frame-21', 1280, 720], ['cairo-terrace-781', 2172, 724]]) {
     const webp = read('public/images/' + name + '.webp');
     assert.equal(webp.toString('ascii', 8, 12), 'WEBP');
     assert.equal(webp.readUInt32LE(4) + 8, webp.length);
     const chunk = webp.indexOf('VP8 ');
     assert.ok(chunk >= 12);
     assert.equal(webp.readUInt16LE(chunk + 14) & 0x3fff, width);
-    assert.equal(webp.readUInt16LE(chunk + 16) & 0x3fff, width / 3);
+    assert.equal(webp.readUInt16LE(chunk + 16) & 0x3fff, height);
   }
 });

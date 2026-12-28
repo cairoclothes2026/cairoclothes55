@@ -82,7 +82,7 @@
 .cc-home .cc-mobile-tabbar .is-current::after { display: none; }
 .cc-home .cc-mobile-more { gap: .35rem; }
 
-/* Retain the three-column product layout at the smallest mobile sizes. */
+/* Keep the shop link compact inside narrow product cards. */
 @media (max-width: 600px) {
   .cc-home .cc-card .cc-store-line {
     min-block-size: 28px;

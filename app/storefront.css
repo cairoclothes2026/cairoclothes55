@@ -154,7 +154,7 @@ html body .cc-header .cc-nav .cc-auth-login {
 .cc-site-tools>a.cc-site-places {
   border: 0;
 }
-body:has(.cc-site-tools) :is(.cc-legal-header,.cc-legal-footer,.onboarding-footer,.online-market>header:has(>.brand+a[href*="/online-stores"]:last-child),.store-page-header:has(>.brand:not(:has(.brand-signature-caption))+a[href$="/stores"]:last-child),.cc-home:has(.cc-about)>.cc-header,.cc-catalog-header:has(>.brand:only-child),.onboarding-header:has(>.brand+a[href$="/stores"]:last-child),.onboarding-header:has(>.brand:only-child)) {
+body:has(.cc-site-tools) :is(.cc-legal-header,.cc-legal-footer,.onboarding-footer,.online-market>header:has(>.brand+a[href*="/online-stores"]:last-child),.store-page-header:has(>.brand+a[href$="/stores"]:last-child),.cc-home:has(.cc-about)>.cc-header,.cc-catalog-header:has(>.brand:only-child),.onboarding-header:has(>.brand+a[href$="/stores"]:last-child),.onboarding-header:has(>.brand:only-child)) {
   display: none !important;
 }
 body:has(.cc-site-tools) :is(.cc-legal-page,.onboarding-page,.directory,.cc-category-page,.store-page,.online-market,.cc-location-page) {

@@ -5,7 +5,7 @@ const finalAttempt = 1 + 3;
 async function checkRelease(env){
   // Only a private check-release message starts these anonymous, fixed-origin GETs.
   const header="/cc-header-17.css?v=2",styles="/cc-interface-17.css?v=6",tools="/cc-interface-17.mjs?v=6";
-  const hero="/cc-hero-17.mjs?v=4",scene="/cc-scene-17.mjs?v=4",strip="/cc-strip-17.css?v=4";
+  const hero="/cc-hero-21.mjs",film="/cc-walk-21.webm",strip="/cc-strip-17.css?v=4";
   const nav="/cc-nav-17.mjs?v=6",price="/cc-price-19.mjs";
   const layout=[header,styles,tools,"cc-header-ink"];
   const home=[...layout,hero,strip,"cc-strip-window"];
@@ -19,13 +19,9 @@ async function checkRelease(env){
     ["nav",nav,["initNav","ccu-language"]],
     ["price",price,["initPrice","priceProposal"]],
     ["strip",strip,["cc-steps","cc-strip-track"]],
-    ["motion",scene,["makeScene","poseAt","cycles:5"]],
-    ["hero",hero,[scene.slice(1),"cc-family-17.webp","cc-shopA-17.webp","cc-shopB-17.webp","cc-floor-17.webp"]],
-    ["family","/cc-family-17.webp"],
-    ["street","/cc-shopA-17.webp"],
-    ["street-b","/cc-shopB-17.webp"],
-    ["floor","/cc-floor-17.webp"],
-    ["still","/images/cc-walk-frame-17-3.webp"],
+    ["hero",hero,[film]],
+    ["film",film],
+    ["still","/images/cc-walk-frame-21.webp"],
     ["logo","/cairo-signature-cream.webp"]
   ];
   for(const [kind,path,markers] of checks){
@@ -49,7 +45,7 @@ async function checkRelease(env){
         const type=r.headers.get("content-type")||"";
         ok=size>0&&size<=5242880&&(kind.startsWith("grid-")
           ? /^image\/(?:webp|jpeg|png)(?:;|$)/i.test(type)
-          : /^image\/webp(?:;|$)/i.test(type));
+          : type.split(";")[0]===(path===film?"video/webm":"image/webp"));
       }
       record(env,"probe-"+kind,ok&&r.status===200?"ok":"mismatch",start,r.status,size);
     }catch{record(env,"probe-"+kind,"failed",start)}

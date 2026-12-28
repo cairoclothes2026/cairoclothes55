@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import { NextRequest } from 'next/server.js';
 import ts from 'typescript';
-import { authFailure, isAuthRateLimit, registrationEmailNotice } from '../lib/auth-feedback.ts';
+import { authFailure, isAuthRateLimit, isEmailUnconfirmed, registrationEmailNotice } from '../lib/auth-feedback.ts';
 import { sessionCookieOptions } from '../lib/session-cookies.ts';
 import * as recovery from '../lib/recovery-session.ts';
 
@@ -149,7 +149,12 @@ test('limits and connection failures have localized, non-identifying feedback', 
       assert.equal(/[\u0600-\u06ff]/.test(text), lang === 'ar');
     }
     assert.equal(authFailure(lang, { code:'invalid_credentials' },'generic'), 'generic');
+    const unconfirmed = authFailure(lang, { code:'email_not_confirmed', status:400, message:'private@example.invalid' }, 'generic');
+    assert.match(unconfirmed, lang === 'ar' ? /لم تؤكد بريدك/ : /not confirmed yet/);
+    assert.ok(!unconfirmed.includes('private@example.invalid'));
     assert.doesNotMatch(registrationEmailNotice(lang), /already registered|مسجّل بالفعل/);
   }
+  assert.equal(isEmailUnconfirmed({ code:'invalid_credentials' }), false);
+  assert.equal(isEmailUnconfirmed(null), false);
   assert.equal(sessionCookieOptions().sameSite, 'lax');
 });

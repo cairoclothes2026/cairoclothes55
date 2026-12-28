@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {poseAt} from '../public/cc-scene-17.mjs';
 import {applyBrowse17} from '../ops/silk-19/archive/adapt-browse.mjs';
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 
@@ -76,91 +75,42 @@ test('Bilingual visit steps, category selection and live comparison progress wor
   assert.match(css,/\.cc-mobile-categories,\.cc-chips\) button\[aria-pressed="true"\]:not\(:active,:focus-visible\)\s*\{[^}]*outline: 2px solid var\(--orange\)/);
 });
 
-test('Independent short eye movements lead the head and end in the original resting pose',()=>{
-  const hero=read('public/cc-hero-17.mjs');
-  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-17.mjs?v=4'));
-  assert.ok(hero.includes('./cc-scene-17.mjs?v=4'));
-  const counts=[0,0,0],firstGlance=[0,0,0],firstHead=[0,0,0];
-  let previous=poseAt(0);
-  for(let n=1;n<=4500;n++){
-    const frame=poseAt(n/5);
-    for(const [i,p] of frame.entries()){
-      const distance=Math.hypot(...p.gaze);
-      assert.ok(distance<1);
-      if(distance>0&&!Math.hypot(...previous[i].gaze))counts[i]++;
-      if(distance>0&&!firstGlance[i])firstGlance[i]=n;
-      if(Math.hypot(...p.head)>0&&!firstHead[i])firstHead[i]=n;
-      assert.ok(Math.hypot(p.gaze[0]-previous[i].gaze[0],p.gaze[1]-previous[i].gaze[1])<.11);
-    }
-    previous=frame;
-  }
-  assert.deepEqual(counts,[8,6,10]);
-  assert.ok(firstGlance.every((when,i)=>firstHead[i]>when));
-  assert.ok(previous.every(p=>!Math.hypot(...p.gaze,...p.head)));
+test('The hero is one silent endless film over its own first frame',()=>{
+  const hero=read('public/cc-hero-21.mjs');
+  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-21.mjs'));
+  assert.match(hero,/video\.muted = video\.loop = video\.playsInline/);
+  assert.ok(hero.includes("fetch('/cc-walk-21.webm')"));
+  // Visitors can stop it, and it rests off screen and in background tabs.
+  assert.match(hero,/!visible \|\| pausedAt !== null \|\| document\.hidden\) video\.pause\(\)/);
+  for(const label of ['إيقاف الحركة مؤقتًا','تشغيل الحركة','Pause animation','Play animation'])assert.ok(hero.includes(label));
+  // WebM with a VP9 track and no sound, small enough for the release package.
+  const film=readFileSync(new URL('../public/cc-walk-21.webm',import.meta.url));
+  assert.equal(film.readUInt32BE(0),0x1a45dfa3);
+  const head=film.subarray(0,2000).toString('latin1');
+  assert.ok(head.includes('webm')&&head.includes('V_VP9')&&!/A_(?:OPUS|VORBIS)/.test(head));
+  assert.ok(film.length<1.7e6);
 });
 
-test('Feet match the moving street during stance across all five cycles at 60 and 120 Hz',()=>{
-  assert.deepEqual(poseAt(0),poseAt(900));
-  for (const hz of [60,120]) checkGait(hz);
+test('The hero film loads early but never for reduced motion, data saving or phones',()=>{
+  const hero=read('public/cc-hero-21.mjs');
+  assert.match(hero,/return playable && motion\.matches && !navigator\.connection\?\.saveData && \(lang === 'ar' \? wideAR : wideEN\)\.matches/);
+  assert.match(hero,/if \(canPlay\([^\n]+\)\) loadFilm\(\)\.catch/);
+  assert.match(hero,/wideAR = matchMedia\('\(min-width: 621px\)'\)/);
 });
 
-function checkGait(hz) {
-  const samples=37.5*hz, distance=7920/samples;
-  const steps=[0,0,0];
-  let flat=0,flex=0;
-  for(let i=0;i<samples;++i) {
-    const now=poseAt(i*24/hz),next=poseAt((i+1)*24/hz);
-    for(const [j,p] of now.entries()){
-      assert.equal(p.origin,648+170*j);
-      for(const [k,l] of p.legs.entries()){
-        const after=next[j].legs[k];
-        if(after.q<l.q)steps[j]++;
-        assert.ok(l.clearance>=-1e-6);
-        if(l.q<.425){
-          assert.ok(l.bend>=0&&l.bend<12);
-          if(l.bend>.1)flex++;
-        }
-        if(l.q<.60)assert.ok(Math.abs(l.clearance)<1e-6);
-        if(l.q>=.095&&after.q<=.42&&after.q>l.q) {
-          const dx=(after.ax-818)/after.scale-(l.ax-818)/l.scale;
-          assert.ok(Math.abs(dx-distance*Math.cos(Math.PI/6))<1e-6);
-          assert.ok(Math.abs(after.z-l.z+distance*.5)<1e-6);
-          ++flat;
-        }
-      }
-    }
+test('The hero film and picture share one frame that keeps the family whole and clear of the words',()=>{
+  const css=read('components/home/home.css').replaceAll('\r\n','\n');
+  assert.ok(css.includes(".cc-home[lang='en'] .cc-hero-media :is(img, video) { transform: scaleX(-1); }"));
+  const frame=css.match(/width: min\(100cqw, (\d+)cqh\); max-width: none; height: auto; aspect-ratio: 16 \/ 9;/);
+  // Heads start at 27% of the frame's height and shoes end at 86%.
+  for(const [W,H] of [[1351,379],[1425,574],[1905,754],[1009,479],[945,318]]){
+    const high=Math.min(W,frame[1]/100*H)*9/16,top=.69*(H-high);
+    assert.ok(top+.27*high>0&&top+.86*high<H,W+'x'+H);
   }
-  assert.deepEqual(steps,[50,60,50]);
-  assert.ok(flat>samples&&flex>samples);
-}
-
-test('heel strike and toe-off meet the ground smoothly at a wide desktop focal length', () => {
-  const lens = 5200, dt = .001;
-  const start = poseAt(0, lens);
-  assert.deepEqual(start, poseAt(900, lens));
-  for (const [i, actor] of start.entries()) {
-    const period = 180 / actor.a.cycles;
-    for (const [j, leg] of actor.legs.entries()) {
-      const sample = frame => poseAt(frame, lens)[i].legs[j];
-      const strike = period * (1 - leg.q);
-      const push = strike + period * .60;
-      assert.ok(sample(strike).angle > 0 && sample(push).angle < 0);
-      assert.ok(sample(strike + period * .8).clearance > 0);
-      for (const frame of [strike, push]) {
-        const contact = sample(frame);
-        assert.ok(Math.abs(contact.clearance) < 1e-6);
-        // Both one-sided velocities must match the street as support changes.
-        for (const step of [-dt, dt]) {
-          const adjacent = sample(frame + step);
-          const dx = (adjacent.ax - 818) / adjacent.scale - (contact.ax - 818) / contact.scale;
-          const speed = 7920 / 900;
-          assert.ok(Math.abs(dx / step - speed * Math.cos(Math.PI / 6)) < .02);
-          assert.ok(Math.abs((adjacent.z - contact.z) / step + speed * .5) < .02);
-          assert.ok(Math.abs(adjacent.clearance / step) < .01);
-          assert.ok(Math.abs((adjacent.angle - contact.angle) / step) < .001);
-        }
-      }
-    }
+  for(const [width,lang] of [[621,'ar'],[861,'en']]){
+    const block=css.split(`@media (min-width: ${width}px) and (orientation: portrait) {\n`)[1].split('\n}\n')[0];
+    assert.match(block,new RegExp(`\\[lang='${lang}'\\] \\.cc-hero \\.cc-hero-copy \\{\\s*width: 100%; align-content: start`));
+    assert.match(block,/:is\(img, video\) \{\s*inset-block: auto -7cqh/);
   }
 });
 
@@ -246,3 +196,4 @@ test('mobile filters can be closed by keyboard and selected categories have a vi
   assert.match(css, /\.cc-home \.cc-grid \.cc-contact-row \.cc-whatsapp \{ min-height: 44px/);
   assert.match(css, /\.cc-home \.cc-compare-btn,\s*\.cc-home \.cc-store-link \{ min-height: 44px/);
 });
+

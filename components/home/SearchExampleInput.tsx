@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t, type Locale } from '@/lib/catalog';
 
 const examples = {
-  ar: ['قميص', 'سويت شيرت', 'بنطلون', 'جاكت'],
+  ar: ['قميص', 'سويت شيرت', 'بنطلون', 'جاكيت'],
   en: ['Shirt', 'Sweatshirt', 'Trousers', 'Jacket'],
 };
 
