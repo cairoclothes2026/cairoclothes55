@@ -3,18 +3,44 @@
 const motion = matchMedia('(prefers-reduced-motion: no-preference)');
 const wideAR = matchMedia('(min-width: 621px)');
 const wideEN = matchMedia('(min-width: 861px)');
-const playable = document.createElement('video').canPlayType('video/webm; codecs="vp9"') !== '';
+const type = 'video/webm; codecs="vp9"';
+const seconds = 23;
+const playable = document.createElement('video').canPlayType(type) !== '';
 let current = null;
 let pausedAt = null;
 
-// Our worker answers without byte ranges, which Safari needs to stream a film.
+// The whole film is fetched first, so it never stalls.
 let film = null;
 function loadFilm() {
-  film ??= fetch('/cc-walk-21.webm').then(response => {
+  film ??= fetch('/cc-walk-22.webm').then(response => {
     if (!response.ok) throw new Error('Film unavailable');
-    return response.blob();
-  }).then(blob => URL.createObjectURL(blob)).catch(error => { film = null; throw error; });
+    return response.arrayBuffer();
+  }).catch(error => { film = null; throw error; });
   return film;
+}
+
+// Starting a file again freezes the walk for a moment. Here the film is added after
+// itself before each end, so it only ever plays forward. Older browsers loop the file.
+function endless(video, film) {
+  if (!window.MediaSource?.isTypeSupported(type)) return URL.createObjectURL(new Blob([film], { type }));
+  const source = new MediaSource();
+  const url = URL.createObjectURL(source);
+  source.addEventListener('sourceopen', () => {
+    URL.revokeObjectURL(url);
+    const track = source.addSourceBuffer(type);
+    let added = 0, dropped = 0;
+    function extend() {
+      if (track.updating || added * seconds - video.currentTime > seconds / 2) return;
+      // Forget the rounds already shown, so memory stays small.
+      if (dropped < added - 1) return track.remove(0, (dropped = added - 1) * seconds);
+      track.timestampOffset = added++ * seconds;
+      track.appendBuffer(film);
+    }
+    track.addEventListener('updateend', extend);
+    video.addEventListener('timeupdate', extend);
+    extend();
+  }, { once: true });
+  return url;
 }
 
 function canPlay(lang) {
@@ -43,7 +69,7 @@ function attach(media, lang) {
   }
 
   function pause() {
-    pausedAt = video.currentTime;
+    pausedAt = video.currentTime % seconds;
     describe();
     sync();
   }
@@ -68,10 +94,10 @@ function attach(media, lang) {
   async function init() {
     loading = true;
     try {
-      const source = await loadFilm();
+      const film = await loadFilm();
       if (closed || !media.isConnected) return;
       video.addEventListener('error', close, { once: true });
-      video.src = source;
+      video.src = endless(video, film);
       video.currentTime = pausedAt ?? 0;
       // The picture shows through until the film paints the same first frame.
       media.append(video);

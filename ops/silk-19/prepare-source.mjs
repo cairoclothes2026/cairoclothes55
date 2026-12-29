@@ -42,7 +42,8 @@ const metadata = {...JSON.parse(read('ops/silk-19/worker-metadata.json')),main_m
 const sha = text => createHash('sha256').update(text).digest('hex');
 const manifest = Object.fromEntries(Object.entries(modules).map(([id,code])=>[id,sha(code)]));
 const size = gzipSync(JSON.stringify(modules),{level:9}).length;
-assert.ok(size<3*1024*1024);
+// Cloudflare counts the unpacked code since September 2026: 64 MiB on every plan.
+assert.ok(Object.values(modules).reduce((sum,code)=>sum+Buffer.byteLength(code),0)<48*1024*1024);
 fs.writeFileSync(path.join(destination,'modules.json'),JSON.stringify(modules));
 const pinned = {};
 if(process.argv.includes('--reuse-images')){

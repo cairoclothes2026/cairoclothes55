@@ -1653,7 +1653,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 }
 
 /* The family's 16:9 frame is as wide as the hero, but on short screens it shrinks
-   before a head or a shoe is cut. cc-hero-21.mjs lays the film over the picture in
+   before a head or a shoe is cut. cc-hero-22.mjs lays the film over the picture in
    the same box. English mirrors both, so the frame always fades out under the words. */
 @media (min-width: 621px) {
   .cc-home[lang] .cc-home-first-screen .cc-hero-media { container-type: size; overflow: hidden; }
