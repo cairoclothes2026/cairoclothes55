@@ -111,6 +111,8 @@ test('The hero film and picture share one frame that keeps the family whole and 
   assert.ok(css.includes(".cc-home[lang='en'] .cc-hero-media :is(img, video) { transform: scaleX(-1); }"));
   const [,high,share]=css.match(/--cc-film: min\((\d+\.\d)cqh, var\(--cc-family-end\) \/ (\.\d+)\);/);
   const [,family]=css.match(/inset-inline: auto min\(0px, var\(--cc-family-end\) - (\.\d+) \* var\(--cc-film\)\);/);
+  // The film stays a pixel narrower, so the picture remains the page's main paint.
+  assert.match(css,/orientation: landscape\) \{\s*\.cc-home\[lang\] [^{]*\.cc-hero-media video \{ width: calc\(var\(--cc-film\) - 1px\); \}/);
   assert.match(css,/inset-block: auto 0;[^}]*width: var\(--cc-film\); max-width: none; height: auto; aspect-ratio: 3 \/ 2;/);
   const stops=[...css.matchAll(/--cc-family-end: min\((\d+)cqw, 100cqw - (\d+)px\);/g)].map(m=>[+m[1],+m[2]]);
   assert.equal(stops.length,2);

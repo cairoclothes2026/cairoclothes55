@@ -1656,6 +1656,11 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
     mask-image: linear-gradient(to right, #252422 87%, transparent 99%), linear-gradient(transparent, #252422 15%);
   }
 }
+/* A pixel narrower than the picture, on its faded side: at equal size, browsers can
+   count the late film instead of the picture as the page's main paint. */
+@media (min-width: 621px) and (orientation: landscape) {
+  .cc-home[lang] .cc-home-first-screen .cc-hero-media video { width: calc(var(--cc-film) - 1px); }
+}
 /* The one-line Arabic name stops short of the family on small landscape screens. */
 @media (min-width: 621px) and (max-width: 1199px) and (orientation: landscape) {
   .cc-home[lang='ar'] .cc-hero .cc-hero-wordmark { font-size: min(4.4vw, 52.5px); }
