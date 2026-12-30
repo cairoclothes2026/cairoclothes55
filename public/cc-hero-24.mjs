@@ -4,7 +4,7 @@ const motion = matchMedia('(prefers-reduced-motion: no-preference)');
 const wideAR = matchMedia('(min-width: 621px)');
 const wideEN = matchMedia('(min-width: 861px)');
 const type = 'video/webm; codecs="vp9"';
-const seconds = 23;
+const seconds = 1388 / 60;
 const playable = document.createElement('video').canPlayType(type) !== '';
 let current = null;
 let pausedAt = null;
@@ -12,7 +12,7 @@ let pausedAt = null;
 // The whole film is fetched first, so it never stalls.
 let film = null;
 function loadFilm() {
-  film ??= fetch('/cc-walk-22.webm').then(response => {
+  film ??= fetch('/cc-walk-24.webm').then(response => {
     if (!response.ok) throw new Error('Film unavailable');
     return response.arrayBuffer();
   }).catch(error => { film = null; throw error; });

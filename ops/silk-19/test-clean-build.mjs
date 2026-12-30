@@ -91,13 +91,16 @@ try {
     assert.equal(response.headers.get('content-type'), 'font/woff2');
     assert.ok(readFileSync('public/fonts/'+file).equals(Buffer.from(await response.arrayBuffer())));
   }
-  const archivedPlayer = await check('/cc-hero-22.mjs', 200);
-  assert.match(archivedPlayer.headers.get('cache-control'), /no-cache/);
-  assert.equal(await archivedPlayer.text(), await (await check('/cc-hero-23.mjs', 200)).text());
-  const film = await check('/cc-walk-22.webm', 200);
+  const player = await (await check('/cc-hero-24.mjs', 200)).text();
+  for (const old of ['/cc-hero-22.mjs', '/cc-hero-23.mjs']) {
+    const archivedPlayer = await check(old, 200);
+    assert.match(archivedPlayer.headers.get('cache-control'), /no-cache/);
+    assert.equal(await archivedPlayer.text(), player);
+  }
+  const film = await check('/cc-walk-24.webm', 200);
   assert.equal(film.headers.get('content-type'), 'video/webm');
-  assert.ok(readFileSync('public/cc-walk-22.webm').equals(Buffer.from(await film.arrayBuffer())));
-  const current = await check('/images/cc-walk-frame-22.webp', 200);
+  assert.ok(readFileSync('public/cc-walk-24.webm').equals(Buffer.from(await film.arrayBuffer())));
+  const current = await check('/images/cc-walk-frame-24.webp', 200);
   const currentBytes = Buffer.from(await current.arrayBuffer());
   assert.ok(currentBytes.length > 1000);
   for (const file of ['cairo-shopping-hero.webp','cairo-shopping-hero-framed.webp','cairo-shopping-hero.png']) {

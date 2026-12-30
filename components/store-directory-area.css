@@ -9,7 +9,7 @@
 .cc-store-area-slot .cc-area:focus-within { outline-color: var(--gold); }
 @media (max-width: 600px) and (scripting: enabled) {
   /* Reserve the mobile header position while the picker hydrates. */
-  .cc-store-area { display: none; }
+  .cc-area.cc-store-area { display: none; }
 }
 @media (max-width: 370px) {
   .cc-store-area-slot { flex-basis: 98px; }

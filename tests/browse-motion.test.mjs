@@ -76,10 +76,10 @@ test('Bilingual visit steps, category selection and live comparison progress wor
 });
 
 test('The hero is one silent endless film over its own first frame',()=>{
-  const hero=read('public/cc-hero-23.mjs');
-  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-23.mjs'));
+  const hero=read('public/cc-hero-24.mjs');
+  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-24.mjs'));
   assert.match(hero,/video\.muted = video\.loop = video\.playsInline/);
-  assert.ok(hero.includes("fetch('/cc-walk-22.webm')"));
+  assert.ok(hero.includes("fetch('/cc-walk-24.webm')"));
   // Visitors can stop it, and it rests off screen and in background tabs.
   assert.match(hero,/!visible \|\| pausedAt !== null \|\| document\.hidden\) video\.pause\(\)/);
   for(const label of ['إيقاف الحركة مؤقتًا','تشغيل الحركة','Pause animation','Play animation'])assert.ok(hero.includes(label));
@@ -87,19 +87,20 @@ test('The hero is one silent endless film over its own first frame',()=>{
   assert.match(hero,/requestVideoFrameCallback\(uncover\)/);
   assert.ok(hero.includes("still.style.opacity = '0'")&&hero.includes("still.style.opacity = '';"));
   // WebM with a VP9 track and no sound, light enough for visitors to fetch whole.
-  const film=readFileSync(new URL('../public/cc-walk-22.webm',import.meta.url));
+  const film=readFileSync(new URL('../public/cc-walk-24.webm',import.meta.url));
   assert.equal(film.readUInt32BE(0),0x1a45dfa3);
   const head=film.subarray(0,2000).toString('latin1');
   assert.ok(head.includes('webm')&&head.includes('V_VP9')&&!/A_(?:OPUS|VORBIS)/.test(head));
   // Each round is added exactly where the last one ends, so the script must know the length.
   const length=film.readDoubleBE(film.indexOf(Buffer.from([0x44,0x89,0x88]))+3)/1000;
-  assert.equal(length,Number(hero.match(/const seconds = (\d+);/)[1]));
+  const [,frames,rate]=hero.match(/const seconds = (\d+) \/ (\d+);/);
+  assert.ok(Math.abs(length-frames/rate)<=.001,length+' seconds');
   assert.match(hero,/track\.timestampOffset = added\+\+ \* seconds;/);
   assert.ok(film.length<9e6);
 });
 
 test('The hero film loads early but never for reduced motion, data saving or phones',()=>{
-  const hero=read('public/cc-hero-23.mjs');
+  const hero=read('public/cc-hero-24.mjs');
   assert.match(hero,/return playable && motion\.matches && !navigator\.connection\?\.saveData && \(lang === 'ar' \? wideAR : wideEN\)\.matches/);
   assert.match(hero,/if \(canPlay\([^\n]+\)\) loadFilm\(\)\.catch/);
   assert.match(hero,/wideAR = matchMedia\('\(min-width: 621px\)'\)/);
@@ -108,17 +109,39 @@ test('The hero film loads early but never for reduced motion, data saving or pho
 test('The hero film and picture share one frame that keeps the family whole and clear of the words',()=>{
   const css=read('components/home/home.css').replaceAll('\r\n','\n');
   assert.ok(css.includes(".cc-home[lang='en'] .cc-hero-media :is(img, video) { transform: scaleX(-1); }"));
-  const frame=css.match(/width: min\(100cqw, (\d+)cqh\); max-width: none; height: auto; aspect-ratio: 16 \/ 9;/);
-  // Heads start at 27% of the frame's height and shoes end at 86%.
-  for(const [W,H] of [[1351,379],[1425,574],[1905,754],[1009,479],[945,318]]){
-    const high=Math.min(W,frame[1]/100*H)*9/16,top=.69*(H-high);
-    assert.ok(top+.27*high>0&&top+.86*high<H,W+'x'+H);
+  const [,high,share]=css.match(/--cc-film: min\((\d+\.\d)cqh, var\(--cc-family-end\) \/ (\.\d+)\);/);
+  const [,family]=css.match(/inset-inline: auto min\(0px, var\(--cc-family-end\) - (\.\d+) \* var\(--cc-film\)\);/);
+  assert.match(css,/inset-block: auto 0;[^}]*width: var\(--cc-film\); max-width: none; height: auto; aspect-ratio: 3 \/ 2;/);
+  const stops=[...css.matchAll(/--cc-family-end: min\((\d+)cqw, 100cqw - (\d+)px\);/g)].map(m=>[+m[1],+m[2]]);
+  assert.equal(stops.length,2);
+  // Hero sizes from a small laptop to a very wide screen, for both languages.
+  for(const [part,words] of stops)for(const [W,H] of [[1009,479],[1265,560],[1425,574],[1905,754],[2545,960]]){
+    const end=Math.min(W*part/100,W-words),film=Math.min(high/100*H,end/share),slide=Math.min(0,end-family*film);
+    assert.ok(slide+family*film<=end+.01&&W-end>=words,`words ${W}x${H}`);
+    assert.ok(-slide<=.081*film,`slide ${W}x${H}`);
+    // The heads start 2% into the picture, below its 200 added rows.
+    assert.ok(H-film/1.5+film/1.5*(200+.018*1080)/1280>0,`heads ${W}x${H}`);
   }
   for(const [width,lang] of [[621,'ar'],[861,'en']]){
     const block=css.split(`@media (min-width: ${width}px) and (orientation: portrait) {\n`)[1].split('\n}\n')[0];
     assert.match(block,new RegExp(`\\[lang='${lang}'\\] \\.cc-hero \\.cc-hero-copy \\{\\s*width: 100%; align-content: start`));
-    assert.match(block,/:is\(img, video\) \{\s*inset-block: auto -7cqh/);
+    // Tall screens sink the film rather than let the heads reach the words above them.
+    assert.match(block,/:is\(img, video\) \{\s*--cc-film: 100cqw; inset-block: auto min\(0px, 100cqh - 56\.25cqw - \d+px\)/);
   }
+});
+
+test('The phone page holds the place of what loads later, so nothing jumps',()=>{
+  const home=read('components/Discovery.tsx');
+  // The server renders the phone's rows: three products from one shop, then three from the next.
+  assert.match(home,/useSyncExternalStore\(subscribeGridWidth, gridColumns, \(\) => 3\)/);
+  assert.match(home,/const searchPending = !showSearch && !settingsFailed && !\(authReady && searchSettings\);/);
+  for(const name of ['cc-mobile-search','cc-size-row'])
+    assert.ok(home.includes(`{searchPending && <div className="${name}" aria-hidden="true" />}`),name);
+  const tools=read('components/home/discovery-tools.css');
+  assert.match(tools,/@media \(scripting: none\) \{ \.cc-home :is\(\.cc-mobile-search, \.cc-size-row\):empty \{ display:none; \} \}/);
+  assert.match(tools,/  \.cc-size-row:empty \{ min-height:44px; \}/);
+  // The area list moves into the phone toolbar, so its first place must not take space there.
+  assert.match(read('components/store-directory-area.css'),/\(scripting: enabled\) \{[^}]*\.cc-area\.cc-store-area \{ display: none; \}/);
 });
 
 test('current dock and menu assets match the release probe and both locales', () => {

@@ -101,16 +101,16 @@ const storefront = {
     const read=request.method==="GET"||request.method==="HEAD";
     // A cached document can still request a retired poster from the previous
     // asset bundle. Revalidate aliases when the scene changes again.
-    const frame='/images/cc-walk-frame-22.webp';
-    if(read && artwork[frame] && ['/images/cc-walk-frame-21.webp','/images/cc-walk-frame-17-3.webp','/images/cc-walk-frame-17-2.webp','/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp',
+    const frame='/images/cc-walk-frame-24.webp';
+    if(read && artwork[frame] && ['/images/cc-walk-frame-22.webp','/images/cc-walk-frame-21.webp','/images/cc-walk-frame-17-3.webp','/images/cc-walk-frame-17-2.webp','/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp',
       '/images/cairo-shopping-hero.webp','/images/cairo-shopping-hero-framed.webp','/images/cairo-shopping-hero.png'].includes(path)){
       const response=staticArt(artwork[frame],frame,request.method==="HEAD");
       response.headers.set('Cache-Control','public, no-cache');
       return response;
     }
     // Old cached documents must still start the current film.
-    if(read && path==='/cc-hero-22.mjs' && artwork['/cc-hero-23.mjs']){
-      const response=staticArt(artwork['/cc-hero-23.mjs'],path,request.method==="HEAD");
+    if(read && ['/cc-hero-22.mjs','/cc-hero-23.mjs'].includes(path) && artwork['/cc-hero-24.mjs']){
+      const response=staticArt(artwork['/cc-hero-24.mjs'],path,request.method==="HEAD");
       response.headers.set('Cache-Control','public, no-cache');
       return response;
     }

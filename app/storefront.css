@@ -383,6 +383,8 @@ html body :is(.cc-legal-document,.onboarding-card,.cc-about,.directory,.cc-categ
   border-top-left-radius: 0;
   border-top-right-radius: 0;
   padding-top: 0;
+  /* Overlap by a pixel: fractional heights left a hairline between the two halves. */
+  top: -1px;
 }
 html body :is(.cc-legal-document,.onboarding-card,.cc-about,.directory,.cc-category-page,.cc-location-page,.online-market,.online-wrap,.customer-account-details)>h1::after {
   content: "";
@@ -541,6 +543,24 @@ html body .onboarding-card :is(.onboarding-form input:not([type=checkbox],[type=
   box-shadow: inset 0 -2px 0 rgba(37, 36, 34, 0.239);
 }
 html body .onboarding-card .onboarding-form :is(input,select,textarea):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+/* The password box carries the field's look once, so it matches the boxes beside it. */
+html body .onboarding-card .auth-password-field {
+  border: 0;
+  border-radius: 12px;
+  background-color: rgba(37, 36, 34, 0.063);
+  box-shadow: inset 0 -2px 0 rgba(37, 36, 34, 0.239);
+}
+html body .onboarding-card .onboarding-form .auth-password-field input {
+  background-color: transparent;
+  box-shadow: none;
+}
+html body .onboarding-card .onboarding-form .auth-password-field input:focus-visible {
+  outline: 0;
+}
+html body .onboarding-card .auth-password-field:has(input:focus-visible) {
   outline: 2px solid var(--green);
   outline-offset: 2px;
 }
