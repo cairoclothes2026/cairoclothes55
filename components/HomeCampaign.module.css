@@ -1,0 +1,49 @@
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  max-width: 1440px;
+  margin: 14px auto;
+  padding: 16px clamp(12px, 3vw, 38px);
+  background: var(--green);
+  color: var(--paper);
+  container-type: inline-size;
+}
+.banner[data-palette="cream"] { background: var(--cream); color: var(--green); }
+.banner[data-palette="orange"] { background: var(--orange); color: var(--green); }
+.banner h2 { color: inherit; font: inherit; font-size: clamp(18px, 2vw, 26px); font-weight: 700; line-height: 1.45; margin: 0; }
+.tiles { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; max-width: 100%; }
+.tiles .tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 12px;
+  padding-block: 6px;
+  padding-inline: 6px 18px;
+  min-height: 48px;
+  color: var(--green);
+  background: var(--paper);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.tiles a.tile:is(:hover, :focus-visible) { outline: 2px solid currentColor; outline-offset: -3px; }
+.tile [data-picture] {
+  display: block;
+  background: url('/images/cairo-terrace-781.webp') no-repeat center / 300% 100%;
+  width: 46px;
+  aspect-ratio: 1;
+  border-radius: 8px;
+}
+.tile [data-picture="men"] { background-position: left center; }
+.tile [data-picture="kids"] { background-position: right center; }
+.tile [data-picture="stores"] { background: url('/cairo-clothes-hanger.png') no-repeat center / 86%; }
+@container (max-width: 660px) {
+  .tiles { width: 100%; }
+  .tiles .tile { flex-direction: column; padding: 6px 2px; gap: 4px; font-size: 14px; }
+  .tile [data-picture] { width: 40px; }
+}

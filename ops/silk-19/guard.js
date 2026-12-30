@@ -1,8 +1,9 @@
+import { privateAsset } from './private-asset.js';
+
 // Mirror proxy.ts at the edge so responses returned before the app still follow
 // the same policy. Authentication and membership checks remain in the handlers.
 const api = /^\/(?:ar\/|en\/)?api(?:\/|$)/i;
 const privatePage = /^\/(?:ar\/|en\/)?(?:account|admin|auth|favorites|forgot-password|join-store|login|register|reset-password|store-dashboard|merchant|subscriptions|unsubscribe)(?:\/|$)/i;
-const authPage = /^\/(?:ar\/|en\/)?(?:auth|forgot-password|reset-password)(?:\/|$)/i;
 // These site integrations are not live. Do not enable callbacks until the
 // selected provider's signature, event id and account checks are implemented.
 const reserved = /^\/(?:ar\/|en\/)?api\/(?:payments?|checkout|webhooks?(?:\/payments?)?|billing|ai|agents?|mcp)(?:\/|$)/i;
@@ -31,10 +32,7 @@ export function guardRequest(request) {
   // or database exports. Keep this check ahead of the static asset handler.
   let assetPath;
   try { assetPath = decodeURIComponent(pathname); } catch { assetPath = pathname; }
-  if (/^\/(?:sage-tee|taupe-shorts|ivory-sweatshirt)-3d\.webp$/i.test(assetPath) ||
-      /^\/garment-credits\.txt\/?$/i.test(assetPath) ||
-      /^\/(?:backups?|db-backups?)(?:\/|$)/i.test(assetPath) ||
-      /\.(?:sql|bak|dump|sqlite3?)(?:\.(?:gz|zip|bz2|xz))?\/?$/i.test(assetPath)) {
+  if (privateAsset(assetPath)) {
     return new Response(null, {status:404, headers:{'Cache-Control':privateCache, 'X-Robots-Tag':'noindex'}});
   }
   if (!api.test(pathname)) return null;
@@ -123,7 +121,7 @@ export async function guardResponse(request, response) {
   if (protocol === 'https:' && !headers.has('Strict-Transport-Security')) {
     headers.set('Strict-Transport-Security','max-age=31536000');
   }
-  if (authPage.test(pathname)) headers.set('Referrer-Policy', 'no-referrer');
+  if (privatePage.test(pathname) || isAPI) headers.set('Referrer-Policy', 'no-referrer');
   if (response.status>=500 || isAPI || privatePage.test(pathname) || headers.has('Set-Cookie') || request.headers.has('Authorization')) {
     headers.set('Cache-Control', privateCache);
     for (const key of ['CDN-Cache-Control','Cloudflare-CDN-Cache-Control','Surrogate-Control']) headers.delete(key);
@@ -156,6 +154,8 @@ export function wrapSite(site, clock = Date.now) {
   const clicks = optionalBudget(60);
   const clickMetrics = optionalBudget(70);
   const diagnostics = optionalBudget(10);
+  // At most one signal per category and minute in this isolate. No user, IP or URL.
+  const sampled = new Map();
   return {
     ...site,
     async fetch(request,env,ctx) {
@@ -177,6 +177,15 @@ export function wrapSite(site, clock = Date.now) {
       }
       if ((response.status >= 500 || response.status === 429) && diagnostics(start)) {
         reportFailure(env,pathname,response.status,start);
+      }
+      if (response.status === 403 && api.test(pathname)) {
+        const bucket = /^\/api\/admin(?:\/|$)/.test(pathname) ? 'admin' : 'other';
+        if (!sampled.has(bucket) || start - sampled.get(bucket) >= 60_000) {
+          sampled.set(bucket, start);
+          try {
+            env?.CC_PERF?.writeDataPoint({indexes:['api-denial'],blobs:['api-denial',bucket],doubles:[0,403,0]});
+          } catch { /* An unavailable counter must never affect authorization. */ }
+        }
       }
       if (click && clickMetrics(start)) {
         const code = response.status;

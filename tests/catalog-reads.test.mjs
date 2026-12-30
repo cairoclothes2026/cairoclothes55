@@ -23,11 +23,10 @@ const fixtures = {
     { id: 'empty', name_ar: 'الزمالك', name_en: 'Zamalek' },
   ],
   stores: ['a', 'b', 'unrelated'].map(id => ({ id, slug: 'shop-' + id, area_id: 'area', phone: '+201000000001', whatsapp: id === 'a' ? '201000000002' : null })),
-  products: rows,
   coupons: [{ id: 'c', product_id: 'p10', store_id: 'a', discount_percent: 25, code: 'OFFER', title_en: 'Sale' }],
 };
 
-function reader(onRead = () => {}, includeBadges = false) {
+function reader({ onRead = () => {}, includeBadges = false, products = rows } = {}) {
   const requests = [];
   const db = createClient('https://catalog.invalid', 'public-test-key', {
     accessToken: async () => null,
@@ -40,19 +39,23 @@ function reader(onRead = () => {}, includeBadges = false) {
         onRead(table);
         if (table === 'cc_discovery_page') {
           const { p_after } = JSON.parse(init.body);
-          const start = p_after ? rows.findIndex(row => row.id === p_after[5]) + 1 : 0;
-          const cards = rows.slice(start, start + 20).map(row => {
+          const start = p_after ? products.findIndex(row => row.id === p_after[5]) + 1 : 0;
+          const cards = products.slice(start, start + 20).map(row => {
             const copy = { ...row };
             delete copy.description_en;
             return copy;
           });
           const stores = fixtures.stores.filter(s => cards.some(p => p.store_id === s.id));
-          const cursor = start + cards.length < rows.length ? [0, 0, 0, '0', '0', cards.at(-1).id] : null;
+          const cursor = start + cards.length < products.length ? [0, 0, 0, '0', '0', cards.at(-1).id] : null;
           const badges = includeBadges ? fixtures.coupons.filter(c => cards.some(p => p.id === c.product_id)) : undefined;
-          return Response.json({ rows: cards, stores, areas: fixtures.areas, cursor, total: rows.length, badges,
+          return Response.json({ rows: cards, stores, areas: fixtures.areas, cursor, total: products.length, badges,
             sizes: ['S', 'XXXXXL'], categories: ['men', 'kids'], publishedAreas: ['area'] });
         }
-        let data = fixtures[table];
+        let data = table === 'products' ? products : fixtures[table];
+        if (query.has('product_id')) {
+          const ids = new Set(query.get('product_id').slice(4, -1).split(','));
+          data = data.filter(row => ids.has(row.product_id));
+        }
         for (const key of ['id', 'category', 'slug', 'store_id']) {
           if (query.has(key)) data = data.filter(row => 'eq.' + row[key] === query.get(key));
         }
@@ -97,9 +100,15 @@ test('discovery keeps the offer badge, tie-break cursor and distinct phone witho
   assert.equal(second.discovery.after[5], 'p49');
   const end = await readDiscoveryPage(db, {}, second.discovery.after);
   assert.equal(end.discovery.after, undefined);
+  assert.ok([...second.products, ...end.products].every(p => p.offer === undefined));
   const all = [...first.products, ...second.products, ...end.products];
   assert.deepEqual(all.map(p => p.id), rows.map(p => p.id));
   assert.ok(all.every(p => !p.descriptionEn));
+  // During a rolling migration, one batched IN lookup covers each discovery page.
+  const badges = requests.filter(r => r.table === 'coupons');
+  assert.deepEqual(badges.map(r => r.query.get('product_id')), [first, second, end].map(page =>
+    'in.(' + page.products.map(p => p.id).join(',') + ')'));
+  assert.equal(requests.length, 6);
   for (const { table, query } of requests) {
     assert.ok(table === 'cc_discovery_page' || table === 'coupons');
     if (table === 'coupons') assert.equal(query.get('select'), 'id,store_id,product_id,discount_percent');
@@ -107,12 +116,33 @@ test('discovery keeps the offer badge, tie-break cursor and distinct phone witho
 });
 
 test('inline offer badges need only a single page read, including when no offers exist', async () => {
-  const { db, requests } = reader(undefined, true);
+  const { db, requests } = reader({ includeBadges: true });
   const first = await readCatalog(db, 'discovery');
   assert.equal(first.products[0].offer, 25);
   const second = await readDiscoveryPage(db, {}, first.discovery.after);
   assert.ok(second.products.every(p => p.offer === undefined));
   assert.deepEqual(requests.map(r => r.table), ['cc_discovery_page', 'cc_discovery_page']);
+});
+
+test('public shop grids read related rows once and products in batches, never per card', async () => {
+  for (const size of [1, 500, 501, 1001]) {
+    const products = Array.from({ length: size }, (_, i) => ({ ...rows[0], id: 'p' + (10 + i) }));
+    const { db, requests } = reader({ products });
+    const page = await readStore(db, 'shop-a', undefined, 'cards');
+    assert.deepEqual(page.products.map(p => p.id), products.map(p => p.id));
+    assert.equal(page.stores[0].products, size);
+    assert.equal(page.products[0].offer, 25);
+    assert.ok(page.products.every(p => !p.descriptionEn));
+    assert.deepEqual(requests.filter(r => r.table !== 'products').map(r => r.table).sort(),
+      ['areas', 'coupons', 'stores']);
+    const batches = requests.filter(r => r.table === 'products');
+    assert.equal(batches.length, Math.ceil(size / 500));
+    for (const [i, { query }] of batches.entries()) {
+      assert.equal(query.get('store_id'), 'eq.a');
+      assert.equal(Number(query.get('offset')), i * 500);
+      assert.equal(query.get('limit'), '500');
+    }
+  }
 });
 
 test('category and store reads scope database requests and preserve detail-page data', async () => {
@@ -137,7 +167,7 @@ test('category and store reads scope database requests and preserve detail-page 
 
 test('an aborted initial load cancels all queries, even the optional coupon lookup', async () => {
   const controller = new AbortController();
-  const { db, requests } = reader(table => { if (table === 'coupons') controller.abort(); });
+  const { db, requests } = reader({ onRead(table) { if (table === 'coupons') controller.abort(); } });
   await assert.rejects(readCatalog(db, 'discovery', controller.signal), { name: 'AbortError' });
   assert.equal(requests.length, 2);
   assert.ok(requests.every(request => request.signal.aborted));

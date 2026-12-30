@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { catalogImageUrl, IMAGE_FALLBACK } from '@/lib/catalog-image-url';
+import { watchGridImage } from '@/lib/grid-image-observer';
 import { productImagePath } from '@/lib/product-image-path';
 
 type CatalogImageProps = {
@@ -45,18 +46,7 @@ export function CatalogImage({
   const defer = nearViewport && !priority && loading === 'lazy' && source.startsWith('/images/cc-grid-') && !seen;
   useEffect(() => {
     if (!defer || !frame.current) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      const timer = setTimeout(() => setSeen(true), 0);
-      return () => clearTimeout(timer);
-    }
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        observer.disconnect();
-        setSeen(true);
-      }
-    }, { rootMargin: '360px 0px' });
-    observer.observe(frame.current);
-    return () => observer.disconnect();
+    return watchGridImage(frame.current, () => setSeen(true));
   }, [defer]);
   const picture = (
     <Image

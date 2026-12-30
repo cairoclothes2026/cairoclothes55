@@ -6,6 +6,7 @@ import { ProductProfile } from '@/components/ProductProfile';
 import { getPublicCatalog } from '@/lib/catalog-server';
 import { homePath } from '@/lib/home-path';
 import { salePrice } from '@/lib/number-format';
+import { productFacts } from '@/lib/product-facts';
 import { clothingCategory, inStoreOffer, listingDescription, storeIdentity } from '@/lib/structured-catalog';
 import { absoluteSiteUrl, catalogMetadata, catalogPlace, categoryLabels, productShareImage, shouldIndexPage } from '@/lib/site-seo';
 
@@ -75,9 +76,7 @@ export default async function ProductPage(props: PageProps) {
         description: listingDescription(product, store, locale),
         image: image ? [image] : undefined,
         category: clothingCategory,
-        // Only published attributes are product facts. The card swatch is a UI fallback.
-        color: product.colors?.length ? product.colors : undefined,
-        material: product.fabric || undefined,
+        ...productFacts(product, locale).schema,
         size: product.sizes.length ? product.sizes : undefined,
         offers: inStoreOffer(product, productUrl, storeIdentity(store, area, locale, storeUrl), locale),
       },

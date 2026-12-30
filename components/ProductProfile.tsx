@@ -13,6 +13,8 @@ import { CatalogRetry } from './CatalogRetry';
 import '@/components/home/home.css';
 import type { CatalogData, Locale } from '@/lib/catalog';
 import { formatNumber, salePrice } from '@/lib/number-format';
+import { productFacts } from '@/lib/product-facts';
+import { purchaseGuidance } from '@/lib/structured-catalog';
 
 export function ProductProfile({ locale, id, initialCatalog = null }: { locale: Locale; id: string; initialCatalog?: CatalogData | null }) {
   const ar = locale === 'ar';
@@ -25,6 +27,9 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
   const currentPrice = product ? salePrice(product.price, discount) : 0;
   const name = product && (product[locale] || product[ar ? 'en' : 'ar']);
   const description = product && (ar ? product.descriptionAr : product.descriptionEn);
+  const summary = product && productFacts(product, locale).summary;
+  // Earlier listings already use the attribute summary as the description above the price.
+  const facts = summary !== description?.trim() ? summary : undefined;
   const address = store && (ar ? store.addressAr || store.addressEn : store.addressEn || store.addressAr);
   const phone = storeContactNumber(store?.phone ?? '');
   const hasWhatsApp = Boolean(whatsappNumber(store?.whatsapp ?? ''));
@@ -73,7 +78,7 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
                 <div className="cc-product-detail-price">{price}</div>
 
                 <div className="cc-product-detail-section">
-                  <h2>{ar ? 'المقاسات التي ذكرها المحل' : 'Sizes listed by the store'}</h2>
+                  <h2>{ar ? 'ما المقاسات التي ذكرها المحل؟' : 'Which sizes did the store list?'}</h2>
                   {product.sizes.length > 0
                     ? <div className="cc-product-sizes">{product.sizes.map((size) => <span key={size}><bdi>{size}</bdi></span>)}</div>
                     : <p>{ar ? 'لم يحدد المحل المقاسات.' : 'The store has not listed sizes.'}</p>}
@@ -85,10 +90,12 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
                 </p>
 
                 <div className="cc-product-store">
-                  <h2>{ar ? 'المحل' : 'Store'}</h2>
+                  <h2>{product.available
+                    ? (ar ? 'أين أشتري هذه القطعة؟' : 'Where can I buy this item?')
+                    : (ar ? 'أي محل يعرض هذه القطعة؟' : 'Which store listed this item?')}</h2>
                   <b>{ar ? store.ar : store.en}</b>
-                  <p>{[area?.[locale], address].filter(Boolean).join(' · ')}</p>
-                  {(hasWhatsApp || phone) && <p>{ar ? 'تأكّد من السعر وتوفّر مقاسك مع المحل قبل الزيارة.' : 'Confirm the price and your size with the store before visiting.'}</p>}
+                  {(area?.[locale] || address) && <p>{[area?.[locale], address].filter(Boolean).join(' · ')}</p>}
+                  <p>{purchaseGuidance(product.available, locale)}</p>
                   <div className="cc-product-store-actions">
                     <WhatsAppLink showUnavailable number={store.whatsapp} phone={phone} product={product} locale={locale} />
                     {hasWhatsApp && phone && <a className="cc-product-store-link" href={`tel:${phone}`}>{ar ? 'اتصل بالمحل' : 'Call store'}</a>}
@@ -99,6 +106,12 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
                     <a className="cc-product-store-link" href={`/${locale}/stores/${store.slug}`}>{ar ? 'صفحة المحل' : 'Store page'} →</a>
                   </div>
                 </div>
+                {facts && (
+                  <div className="cc-product-detail-section">
+                    <h2>{ar ? 'ما مواصفات القطعة؟' : 'What are the item details?'}</h2>
+                    <p>{facts}</p>
+                  </div>
+                )}
                 <ReportListing key={product.id} id={product.id} kind="product" name={name} path={`/${locale}/products/${product.id}`} locale={locale} />
               </section>
             </article>

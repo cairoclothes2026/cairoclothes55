@@ -18,7 +18,7 @@ const { useSavedPieces } = await import('../lib/use-saved-pieces.ts');
 hooks.deregister();
 
 // Exercise the actual hook and PostgREST range handling with an offline transport.
-async function mount(t) {
+async function mount(t, idsOnly = false) {
   const doc = Object.assign(new EventTarget(), { nodeType: 9, documentElement: {} });
   globalThis.window = doc.defaultView = { document: doc, HTMLIFrameElement: class {} };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -31,11 +31,12 @@ async function mount(t) {
   });
   const view = {
     reads: [],
+    writes: [],
     render: owner => act(async () => root.render(createElement(Probe, { owner }))),
     ids: () => view.page.pieces.map(piece => piece.product_id),
   };
   function Probe({ owner }) {
-    view.page = useSavedPieces(owner);
+    view.page = useSavedPieces(owner, idsOnly);
     return null;
   }
   api.db = createClient('https://favorites.invalid', 'test', {
@@ -43,6 +44,15 @@ async function mount(t) {
     global: {
       async fetch(input, init) {
         const { pathname, searchParams: q } = new URL(input);
+        if (init.method === 'POST' || init.method === 'DELETE') {
+          const response = Promise.withResolvers();
+          view.writes.push({
+            method: init.method, pathname,
+            record: init.body ? JSON.parse(init.body) : Object.fromEntries(q),
+            finish: response.resolve,
+          });
+          return response.promise;
+        }
         const owner = q.get('profile_id').slice(3);
         const start = Number(q.get('offset')), limit = Number(q.get('limit'));
         view.reads.push({ owner, start, limit, pathname, order:q.get('order'), fields:q.get('select'), signal:init.signal });
@@ -51,6 +61,7 @@ async function mount(t) {
         const total = owner === 'a' ? 29 : 3;
         return Response.json(Array.from({length:total}, (_, i) => {
           const id = owner + i;
+          if (idsOnly) return { product_id:id };
           return { product_id:id, product:{id,store:{phone:'test'}} };
         }).slice(start, start + limit));
       },
@@ -81,6 +92,74 @@ test('favorites join 24 cards, retain those cards on failure and resume from the
   assert.equal(view.page.loadError,false);
   assert.equal(view.page.hasMore,false);
   assert.deepEqual(view.reads.map(r => [r.owner,r.start,r.limit]),[['a',0,24],['a',24,24],['a',24,24]]);
+});
+
+test('a heart changes before confirmation, ignores rapid taps and retries only the failed save', async t => {
+  const view = await mount(t, true);
+  const initial = view.ids();
+  let first, second;
+  await act(async () => {
+    first = view.page.setSaved('coat', true);
+    void view.page.setSaved('coat', true);
+    void view.page.setSaved('coat', false);
+    second = view.page.setSaved('shirt', true);
+  });
+  assert.deepEqual(view.ids(), ['shirt', 'coat', ...initial]);
+  assert.deepEqual([...view.page.pendingIds], ['coat', 'shirt']);
+  assert.deepEqual(view.writes.map(w => [w.method, w.pathname, w.record]), [
+    ['POST', '/rest/v1/favorites', { profile_id: 'a', product_id: 'coat' }],
+    ['POST', '/rest/v1/favorites', { profile_id: 'a', product_id: 'shirt' }],
+  ]);
+  await act(async () => {
+    view.writes[1].finish(new Response(null, { status: 201 }));
+    await second;
+    view.writes[0].finish(Response.json({ message: 'offline' }, { status: 503 }));
+    await first;
+  });
+  assert.deepEqual(view.ids(), ['shirt', ...initial]);
+  assert.equal(view.page.failedId, 'coat');
+  assert.equal(view.page.pendingIds.size, 0);
+  let retry;
+  await act(async () => { retry = view.page.setSaved('coat', true); });
+  assert.equal(view.writes.length, 3);
+  assert.deepEqual(view.writes[2].record, view.writes[0].record);
+  await act(async () => {
+    view.writes[2].finish(new Response(null, { status: 201 }));
+    await retry;
+  });
+  assert.deepEqual(view.ids(), ['coat', 'shirt', ...initial]);
+  assert.equal(view.page.writeError, false);
+  assert.equal(view.page.pendingIds.size, 0);
+});
+
+test('a failed removal restores the original card and position, and cannot leak into a guest or another account', async t => {
+  const view = await mount(t);
+  const cards = view.page.pieces;
+  let removal;
+  await act(async () => { removal = view.page.setSaved('a3', false); });
+  assert.equal(view.ids().includes('a3'), false);
+  assert.equal(view.writes[0].method, 'DELETE');
+  assert.deepEqual(view.writes[0].record, { profile_id: 'eq.a', product_id: 'eq.a3' });
+  await act(async () => {
+    view.writes[0].finish(Response.json({ message: 'denied' }, { status: 403 }));
+    await removal;
+  });
+  assert.deepEqual(view.page.pieces, cards);
+  assert.equal(view.page.failedId, 'a3');
+  let retry;
+  await act(async () => { retry = view.page.setSaved('a3', false); });
+  await view.render(null);
+  await act(() => view.page.setSaved('a3', true));
+  assert.deepEqual(view.ids(), []);
+  assert.equal(view.writes.length, 2);
+  await view.render('b');
+  await act(async () => {
+    view.writes[1].finish(Response.json({ message: 'offline' }, { status: 503 }));
+    await retry;
+  });
+  assert.deepEqual(view.ids(), ['b0', 'b1', 'b2']);
+  assert.equal(view.page.writeError, false);
+  assert.equal(view.page.pendingIds.size, 0);
 });
 
 test('an abandoned favorites request cannot overwrite another owner or revive a previous session', async t => {

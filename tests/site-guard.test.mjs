@@ -6,6 +6,20 @@ const site='https://shop.invalid';
 const req=(path,method='GET',headers={})=>new Request(site+path,{method,headers});
 const write={origin:site,'content-type':'application/json'};
 const product='/api/merchant/products';
+test('denial diagnostics are sampled, anonymous and independent of the actual denial', async () => {
+  let time = 0;
+  const events = [];
+  const worker = wrapSite({fetch: async () => new Response(null, {status:403})}, () => time);
+  const env = {CC_PERF:{writeDataPoint: point => events.push(point)}};
+  const attempt = () => worker.fetch(req('/api/admin/home-campaign?omitted=1'), env);
+  for (let index = 0; index < 8; index++) assert.equal((await attempt()).status, 403);
+  assert.deepEqual(events, [{indexes:['api-denial'],blobs:['api-denial','admin'],doubles:[0,403,0]}]);
+  time = 60_000;
+  await attempt();
+  assert.equal(events.length, 2);
+  env.CC_PERF.writeDataPoint = () => { throw Error('unavailable'); };
+  assert.equal((await worker.fetch(req(product), env)).status, 403);
+});
 test('optional bursts are bounded independently and never prevent saving',async()=>{
   let now=Date.now();
   const events=[];

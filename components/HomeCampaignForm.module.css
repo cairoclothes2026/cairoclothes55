@@ -1,0 +1,24 @@
+.form,
+.form fieldset { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.form fieldset { margin: 0 0 10px; padding: 0; border: 0; }
+.form legend { font-size: 1.1rem; font-weight: 700; margin-bottom: 14px; }
+.form :is(select, input[type="datetime-local"]) {
+  min-inline-size: 0;
+  max-width: 100%;
+  border: 1px solid var(--green);
+  border-radius: 10px;
+  background: var(--cream);
+  color: var(--green);
+  min-height: 44px;
+  padding: 6px 8px;
+  font: inherit;
+}
+.form input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--orange); }
+.fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); }
+.fields label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.row, .row label, .toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.row label { flex-grow: 1; }
+.row select { flex-grow: 1; }
+.form button { min-height: 44px; justify-self: start; }
+.form button:disabled { opacity: .55; cursor: not-allowed; }
+.form p { margin: 0; }

@@ -17,6 +17,7 @@ assert.equal(config.env.CC_PERF.name, names.CC_PERF.dataset);
 const files = readdirSync(root, { recursive: true }).filter(f => f.endsWith('.js'));
 const main = config.manifest.mainModule;
 const bundle = files.map(f => readFileSync(resolve(root, f), 'utf8')).join('\n');
+assert.ok(bundle.includes('z:ui:home:v1'), 'Workers campaign storage adapter missing');
 for (const marker of ['PHOTO_JOBS', 'send_failed', 'CC_PERF', 'cc-grid-', 'cc-published-photos-v1', 'X-CC-Grid-Tag', 'product-write', 'script-src-attr']) {
   assert.ok(bundle.includes(marker), 'Missing ' + marker);
 }
@@ -60,6 +61,7 @@ try {
     await check(path, 404, 'POST');
   }
   await check('/api/merchant/products', 403, 'POST');
+  await check('/api/admin/home-campaign', 403, 'POST');
   const timing = await mf.dispatchFetch('https://local.invalid/api/ui-timing', {method:'POST', headers:{
     Origin:'https://local.invalid', 'Content-Type':'application/json', 'X-CC-Screen':'mobile', 'X-CC-Metric':'INP','X-CC-Time':'180',
   }});

@@ -1,5 +1,9 @@
 import { pathToFileURL } from 'node:url';
 import { loadEnv } from 'vite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { privateAsset } from '../ops/silk-19/private-asset.js';
+import { unsafe } from './check-staged.mjs';
 
 // An unconfigured CI build is allowed. check-production requires all three.
 const prefixes = ['NEXT_PUBLIC_', 'VITE_'];
@@ -19,4 +23,20 @@ export function checkPublicEnv(env = loadEnv('production', process.cwd(), prefix
   return env;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) checkPublicEnv();
+// Inspect the actual build directory, including local files Git may ignore.
+export function checkPublicFiles(root = 'public', prefix = '') {
+  for (const item of readdirSync(root, { withFileTypes: true })) {
+    const name = prefix + '/' + item.name;
+    const path = join(root, item.name);
+    if (privateAsset(name) || (!item.isDirectory() && !item.isFile()) ||
+        (item.isFile() && unsafe(name, readFileSync(path)))) {
+      throw new Error('Unexpected public file. Review static assets locally. Values suppressed.');
+    }
+    if (item.isDirectory()) checkPublicFiles(path, name);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  checkPublicEnv();
+  checkPublicFiles();
+}
