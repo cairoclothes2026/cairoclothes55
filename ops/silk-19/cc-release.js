@@ -5,17 +5,30 @@ import {publicBucket} from "./public-route.js";
 import {validId,record,recordPhotoFailure} from "./metrics.js";
 import artwork from "./silk-assets.js";
 
-function staticArt(text,path,head){
+function staticArt(text,path,head,range){
   const binary=/\.(?:webp|png|ico|webm)$/.test(path);
   const type=path.endsWith('.ico')?'image/x-icon':path.endsWith('.png')?'image/png':path.endsWith('.webm')?'video/webm':binary?'image/webp':/\.m?js$/.test(path)?'text/javascript; charset=utf-8':
     path.endsWith('.css')?'text/css; charset=utf-8':'image/svg+xml; charset=utf-8';
-  const body=head?null:binary?Buffer.from(text,'base64'):text;
-  return new Response(body,{headers:{
+  // One decoded film serves every visitor of this worker: it is several megabytes.
+  const film=path.endsWith('.webm'),whole=film&&!head?films[path]??=Buffer.from(text,'base64'):null;
+  const part=whole&&filmPart(whole,range);
+  const body=head?null:part?part.body:whole??(binary?Buffer.from(text,'base64'):text);
+  return new Response(body,{status:part?.status??200,headers:{
+    ...(film&&{"Accept-Ranges":"bytes"}),...(part&&{"Content-Range":part.range}),
     "Content-Type":type,
     "X-Content-Type-Options":"nosniff","Cache-Control":/\.(?:png|ico)$/.test(path)?"public, max-age=86400":"public, max-age=31536000, immutable",
     "Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
     "Strict-Transport-Security":"max-age=31536000","Referrer-Policy":"strict-origin-when-cross-origin"
   }})
+}
+const films={};
+// Browsers ask for parts of a film when they stream it or jump inside it.
+function filmPart(film,range){
+  const [,from,to]=/^bytes=(\d*)-(\d*)$/.exec(range||'')||[];
+  if(!from&&!to||from&&to&&+to<+from)return null;
+  const size=film.length,start=from?+from:Math.max(0,size-to),end=from&&to?Math.min(+to,size-1):size-1;
+  if(start>=size)return {status:416,body:null,range:`bytes */${size}`};
+  return {status:206,body:film.subarray(start,end+1),range:`bytes ${start}-${end}/${size}`}
 }
 async function schedulePhoto(response,env){
   const start=Date.now();
@@ -87,8 +100,8 @@ const storefront = {
     const read=request.method==="GET"||request.method==="HEAD";
     // A cached document can still request a retired poster from the previous
     // asset bundle. Revalidate aliases when the scene changes again.
-    const frame='/images/cc-walk-frame-21.webp';
-    if(read && artwork[frame] && ['/images/cc-walk-frame-17-3.webp','/images/cc-walk-frame-17-2.webp','/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp',
+    const frame='/images/cc-walk-frame-22.webp';
+    if(read && artwork[frame] && ['/images/cc-walk-frame-21.webp','/images/cc-walk-frame-17-3.webp','/images/cc-walk-frame-17-2.webp','/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp',
       '/images/cairo-shopping-hero.webp','/images/cairo-shopping-hero-framed.webp','/images/cairo-shopping-hero.png'].includes(path)){
       const response=staticArt(artwork[frame],frame,request.method==="HEAD");
       response.headers.set('Cache-Control','public, no-cache');
@@ -97,7 +110,7 @@ const storefront = {
     // Resolve previously indexed favicon paths to the same shirt mark.
     if(read && ['/cairo-clothes-shirt.png','/cairo-clothes-mark.png','/favicon.png','/icon.png','/apple-icon.png','/apple-touch-icon.png'].includes(path) && artwork['/cairo-clothes-hanger.png'])
       return staticArt(artwork['/cairo-clothes-hanger.png'],path,request.method==="HEAD");
-    if(read&&Object.hasOwn(artwork,path))return staticArt(artwork[path],path,request.method==="HEAD");
+    if(read&&Object.hasOwn(artwork,path))return staticArt(artwork[path],path,request.method==="HEAD",request.headers.has("if-range")?null:request.headers.get("range"));
     // Use the same publication guard and byte cache as the detail page.
     // Each image request is anonymous, including requests from signed-in users.
     const grid=read&&/^\/images\/cc-grid-([a-f0-9-]{36})\.(?:webp|jpe?g|png)$/.exec(path);

@@ -1,7 +1,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 const files = ["cc-silk-19a-still.svg","cc-auth-12.mjs","cc-price-12.mjs","cc-price-13.mjs","cc-price-19.mjs","product-photo-worker.js",
   "cc-header-17.css","cc-interface-17.css","cc-strip-17.css","cc-interface-17.mjs","cc-nav-17.mjs",
-  "cc-hero-21.mjs","cc-walk-21.webm","images/cc-walk-frame-21.webp","cairo-clothes-hanger.png","favicon.ico"];
+  "cc-hero-22.mjs","cc-walk-22.webm","images/cc-walk-frame-22.webp","cairo-clothes-hanger.png","favicon.ico"];
 const artwork = Object.fromEntries(files.map(file=>['/'+file,readFileSync(new URL('../../public/'+file,import.meta.url),/\.(?:webp|png|ico|webm)$/.test(file)?'base64':'utf8')]));
 // Cached v16 documents should fetch current controls, never the old scripts.
 for (const alias of ["cc-header-16.css","cc-interface-16.css","cc-interface-16.mjs","cc-nav-16.mjs"]) {

@@ -76,23 +76,27 @@ test('Bilingual visit steps, category selection and live comparison progress wor
 });
 
 test('The hero is one silent endless film over its own first frame',()=>{
-  const hero=read('public/cc-hero-21.mjs');
-  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-21.mjs'));
+  const hero=read('public/cc-hero-22.mjs');
+  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-22.mjs'));
   assert.match(hero,/video\.muted = video\.loop = video\.playsInline/);
-  assert.ok(hero.includes("fetch('/cc-walk-21.webm')"));
+  assert.ok(hero.includes("fetch('/cc-walk-22.webm')"));
   // Visitors can stop it, and it rests off screen and in background tabs.
   assert.match(hero,/!visible \|\| pausedAt !== null \|\| document\.hidden\) video\.pause\(\)/);
   for(const label of ['إيقاف الحركة مؤقتًا','تشغيل الحركة','Pause animation','Play animation'])assert.ok(hero.includes(label));
-  // WebM with a VP9 track and no sound, small enough for the release package.
-  const film=readFileSync(new URL('../public/cc-walk-21.webm',import.meta.url));
+  // WebM with a VP9 track and no sound, light enough for visitors to fetch whole.
+  const film=readFileSync(new URL('../public/cc-walk-22.webm',import.meta.url));
   assert.equal(film.readUInt32BE(0),0x1a45dfa3);
   const head=film.subarray(0,2000).toString('latin1');
   assert.ok(head.includes('webm')&&head.includes('V_VP9')&&!/A_(?:OPUS|VORBIS)/.test(head));
-  assert.ok(film.length<1.7e6);
+  // Each round is added exactly where the last one ends, so the script must know the length.
+  const length=film.readDoubleBE(film.indexOf(Buffer.from([0x44,0x89,0x88]))+3)/1000;
+  assert.equal(length,Number(hero.match(/const seconds = (\d+);/)[1]));
+  assert.match(hero,/track\.timestampOffset = added\+\+ \* seconds;/);
+  assert.ok(film.length<9e6);
 });
 
 test('The hero film loads early but never for reduced motion, data saving or phones',()=>{
-  const hero=read('public/cc-hero-21.mjs');
+  const hero=read('public/cc-hero-22.mjs');
   assert.match(hero,/return playable && motion\.matches && !navigator\.connection\?\.saveData && \(lang === 'ar' \? wideAR : wideEN\)\.matches/);
   assert.match(hero,/if \(canPlay\([^\n]+\)\) loadFilm\(\)\.catch/);
   assert.match(hero,/wideAR = matchMedia\('\(min-width: 621px\)'\)/);
