@@ -112,8 +112,10 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
   const validArea = (id: string | null | undefined) => (id && (id === 'all' || areas.some((a) => a.id === id)) ? id : null);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const { settings: searchSettings } = useSearchSettings();
+  const { settings: searchSettings, failed: settingsFailed } = useSearchSettings();
   const showSearch = isDemo || Boolean(accountId) || (authReady && searchSettings?.hide_guest_search === false);
+  // Until the guest setting arrives, empty rows hold the search's place so the page does not jump.
+  const searchPending = !showSearch && !settingsFailed && !(authReady && searchSettings);
   const area = showSearch ? validArea(storedArea) ?? validArea(initialArea) ?? 'all' : 'all';
 
   const [category, setCategory] = useState<Category | null>(null);
@@ -295,7 +297,9 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
     return a ? (ar ? a.ar : a.en) : '';
   };
 
-  const columns = useSyncExternalStore(subscribeGridWidth, gridColumns, () => 5);
+  // The server starts with the phone's three columns: there the first rows are on screen at once,
+  // while wider screens open on the hero and re-order the rows below it.
+  const columns = useSyncExternalStore(subscribeGridWidth, gridColumns, () => 3);
   const maxPrice = max < MAX_PRICE ? max : undefined;
   const hasActiveFilters = Boolean(category || size || maxPrice !== undefined || onlyAvailable ||
     attributeKeys.some(k => attributes[k]) || query.trim() || nearbyLocation || area !== 'all' || order !== 'featured');
@@ -581,6 +585,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
 
       {campaign?.enabled && <CampaignBanner campaign={campaign} locale={locale} />}
 
+      {searchPending && <div className="cc-mobile-search" aria-hidden="true" />}
       {showSearch && <form className="cc-mobile-search" role="search" onSubmit={(e) => { e.preventDefault(); submitSearch(); document.getElementById('discover')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}>
         <button type="submit" className="cc-submit-search" aria-busy={search.busy} disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
         {searchField('cc-q-mobile')}
@@ -685,6 +690,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
           {hasActiveFilters && <button type="button" className="cc-chip-clear" onClick={resetFilters}>{t(locale, 'مسح التصفية', 'Clear filters')}</button>}
         </div>
 
+        {searchPending && <div className="cc-size-row" aria-hidden="true" />}
         {showSearch && (
           <div className="cc-size-row">
             {(hasMore || sizes.length > 0 || size) && (

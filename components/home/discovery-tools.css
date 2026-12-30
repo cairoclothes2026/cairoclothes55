@@ -1,4 +1,6 @@
 .cc-home .cc-size-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0; font-size:14px; }
+/* Empty rows keep the search's place until the guest setting arrives. */
+.cc-size-row:empty { min-height:42px; }
 .cc-size-row select { flex:0 0 min(12rem, calc(50% - 5px)); min-width:0; }
 .cc-size-row select, .cc-size-row button { font:inherit; min-height:42px; border-radius:10px; padding:0 12px; color:inherit; border:1px solid var(--border, #252422); background:var(--cream); max-width:100%; }
 .cc-size-row :is(select, button):hover { background:var(--stone); color:var(--green); }
@@ -23,6 +25,7 @@
 .cc-loading-cards i { width:70%; margin:14px 8%; display:block; height:12px; border-radius:6px; background:var(--stone); }
 .cc-loading-cards i:last-child { width:42%; }
 .cc-loading-cards .cc-card-media { background:var(--stone); }
+@media (scripting: none) { .cc-home :is(.cc-mobile-search, .cc-size-row):empty { display:none; } }
 @media (prefers-reduced-motion:no-preference){
   .cc-loading-cards .cc-card-media, .cc-comparison-loading { animation:cc-wait 1.5s alternate infinite; }
   @keyframes cc-wait { to { opacity:.55; } }
@@ -31,6 +34,7 @@
   .cc-home .cc-size-row button { display:inline-block; }
   .cc-home .cc-size-row { gap:6px; margin-block:10px; padding-inline:2px; }
   .cc-size-row select { flex:1 0 calc(50% - 3px); }
+  .cc-size-row:empty { min-height:44px; }
   .cc-size-row select, .cc-size-row button { min-height:44px; padding-inline:8px; }
   .cc-home .cc-filters-close {
     display: block; min-height: 44px; border: 1px solid var(--green); border-radius: 10px;

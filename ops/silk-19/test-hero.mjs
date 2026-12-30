@@ -3,8 +3,8 @@ import {existsSync,readFileSync} from 'node:fs';
 import {applyHero17} from './archive/adapt-hero.mjs';
 
 const text=f=>readFileSync(new URL(f,import.meta.url),'utf8');
-const frame='/images/cc-walk-frame-22.webp',film='/cc-walk-22.webm';
-const retired=['/images/cc-walk-frame-17-3.webp','/images/cc-walk-frame-17-2.webp','/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp','/images/cc-walk-frame-21.webp'];
+const frame='/images/cc-walk-frame-24.webp',film='/cc-walk-24.webm';
+const retired=['/images/cc-walk-frame-17-3.webp','/images/cc-walk-frame-17-2.webp','/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp','/images/cc-walk-frame-21.webp','/images/cc-walk-frame-22.webp'];
 const [bytes,walk]=[frame,film].map(path=>readFileSync(new URL('../../public'+path,import.meta.url)));
 for(const path of [frame,film])assert.ok(text('./build-assets.mjs').includes(path.slice(1)));
 assert.ok(!existsSync(new URL('../../public'+retired[1],import.meta.url)));
@@ -13,7 +13,7 @@ for(const path of retired) {
   assert.ok(!text('./build-assets.mjs').includes(path.slice(1)));
   assert.ok(!text('./consumer.js').includes(path));
 }
-for(const url of ['/cc-hero-23.mjs',film])assert.ok(text('./consumer.js').includes(url));
+for(const url of ['/cc-hero-24.mjs',film])assert.ok(text('./consumer.js').includes(url));
 const release=text('./cc-release.js');
 const run=Function('app','artwork',release.slice(release.indexOf('function staticArt')).replace('export default storefront;','return storefront;'));
 const site=run({fetch(){throw Error('Retired image leaked to the old asset store')}},{[frame]:bytes.toString('base64'),[film]:walk.toString('base64')});
