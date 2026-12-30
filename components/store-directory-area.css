@@ -69,7 +69,7 @@
 .online-wrap > [role=status] { margin-block: 16px; }
 
 @media (max-width: 760px) {
-  .cc-store-tiles > :is(.directory-card, .online-card) > img {
+  .cc-store-tiles > a:is(.directory-card, .online-card) > img {
     width: 100%;
     height: auto;
     aspect-ratio: 4 / 3;
@@ -113,7 +113,7 @@
     grid-template-columns: var(--cc-phone-grid);
     gap: var(--cc-phone-gap);
   }
-  .cc-store-tiles > :is(.directory-card, .online-card) > img {
+  .cc-store-tiles > a:is(.directory-card, .online-card) > img {
     aspect-ratio: var(--cc-tile-ratio);
   }
 }
