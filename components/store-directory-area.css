@@ -69,7 +69,7 @@
 .online-wrap > [role=status] { margin-block: 16px; }
 
 @media (max-width: 760px) {
-  .cc-store-tiles > :is(.directory-card, .online-card) > img {
+  .cc-store-tiles > a:is(.directory-card, .online-card) > img {
     width: 100%;
     height: auto;
     aspect-ratio: 4 / 3;
@@ -105,4 +105,15 @@
   .cc-store-tiles .cc-compact-area { display: inline; }
   .cc-store-tiles .cc-full-address, .cc-store-tiles .directory-card p.cc-store-description { display: none; }
   .cc-store-tiles > a:is(.directory-card, .online-card) b { font-size: 12px; padding: 0; margin: 0; }
+}
+
+@media (max-width: 600px) {
+  .directory .directory-grid.cc-store-tiles,
+  .online-wrap .online-grid.cc-store-tiles {
+    grid-template-columns: var(--cc-phone-grid);
+    gap: var(--cc-phone-gap);
+  }
+  .cc-store-tiles > a:is(.directory-card, .online-card) > img {
+    aspect-ratio: var(--cc-tile-ratio);
+  }
 }

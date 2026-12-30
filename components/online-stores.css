@@ -37,9 +37,13 @@
 .online-order { border-top: 1px solid var(--stone); padding-top: 16px; margin-top: 14px; }
 .online-order button { display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 600px) {
-  .online-wrap { padding: 20px 14px 48px; }
+  .online-wrap { padding: 20px var(--cc-phone-gutter) 48px; }
   .online-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .online-card img { height: 200px; }
+  .online-grid:not(.cc-store-tiles) { grid-template-columns: var(--cc-phone-grid); gap: var(--cc-phone-gap); }
+  .online-grid > article.online-card { min-width: 0; overflow-wrap: anywhere; }
+  .online-grid > article.online-card img { height: auto; aspect-ratio: var(--cc-tile-ratio); }
+  .online-grid > article.online-card > div { padding: 5px; gap: 5px; font-size: 12px; grid-template-columns: minmax(0, 1fr); }
+  .online-grid > article.online-card .online-action { padding: 4px; gap: 2px; font-size: 12px; }
 }
 .online-market .online-action:is(:hover, :active):not(:disabled) { background: var(--orange); color: var(--green); text-decoration: underline; text-underline-offset: .16em; }
 .online-market button:not(.online-action):hover:not(:disabled),
