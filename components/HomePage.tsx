@@ -5,6 +5,7 @@ import { Discovery } from '@/components/Discovery';
 import { JsonLd } from '@/components/JsonLd';
 import type { CatalogData, Locale } from '@/lib/catalog';
 import { getPublicCatalog } from '@/lib/catalog-server';
+import { campaignStore } from '@/lib/campaign-provider';
 import { homePath } from '@/lib/home-path';
 import { storeIdentity } from '@/lib/structured-catalog';
 import { absoluteSiteUrl, canIndexHome, localizedAlternates, SITE_ORIGIN } from '@/lib/site-seo';
@@ -102,13 +103,16 @@ function homeSchema(locale: Locale, catalog: CatalogData | null) {
 
 export async function HomePage({ locale }: { locale: Locale }) {
   await connection();
-  const catalog = await getPublicCatalog(undefined, 'discovery');
+  const [catalog, campaign] = await Promise.all([
+    getPublicCatalog(undefined, 'discovery'),
+    campaignStore.visible(),
+  ]);
   const schema = homeSchema(locale, catalog);
 
   return (
     <>
       {schema && <JsonLd data={schema} />}
-      <Discovery locale={locale} initialCatalog={initialGrid(catalog)} />
+      <Discovery locale={locale} initialCatalog={initialGrid(catalog)} campaign={campaign} />
       <script type="module" async src="/cc-hero-22.mjs" />
     </>
   );

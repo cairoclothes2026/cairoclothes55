@@ -6,6 +6,7 @@ import { authFailure } from '@/lib/auth-feedback';
 import { ComplaintsInbox } from './ComplaintsInbox';
 import { AdminHealth } from './AdminHealth';
 import { AdminSearchSettings } from './AdminSearchSettings';
+import { HomeCampaignEditor } from './HomeCampaignEditor';
 import { EmailPreference } from './EmailPreference';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -19,7 +20,7 @@ import { PageBrand } from '@/components/PageBrand';
 
 type Access = 'checking' | 'not-configured' | 'signed-out' | 'denied' | 'verify' | 'admin';
 type Notice = { kind: 'info' | 'error' | 'success'; text: string } | null;
-type AdminView = 'health' | 'search' | 'complaints' | 'stores' | 'shoppers' | 'legal';
+type AdminView = 'health' | 'search' | 'complaints' | 'stores' | 'shoppers' | 'legal' | 'campaign';
 
 function translate(locale: Locale, arabic: string, english: string) {
   return locale === 'ar' ? arabic : english;
@@ -152,6 +153,7 @@ export function AdminReview({ locale }: { locale: Locale }) {
   const sections: Record<AdminView, string> = {
     health: tx('حالة الموقع', 'Site health'),
     search: tx('إعدادات البحث', 'Search settings'),
+    campaign: tx('واجهة المواسم', 'Seasonal homepage'),
     stores: tx('حسابات المحلات', 'Store accounts'),
     complaints: tx('الرسائل والشكاوى', 'Messages and complaints'),
     shoppers: tx('حسابات المتسوقين', 'Shopper accounts'),
@@ -290,7 +292,7 @@ export function AdminReview({ locale }: { locale: Locale }) {
           <button type="button" className={view === 'stores' ? 'side-link current' : 'side-link'} aria-pressed={view === 'stores'} onClick={() => setView('stores')}><Store size={17} />{tx('إدارة المحلات', 'Manage stores')}</button>
           <button type="button" className={view === 'complaints' ? 'side-link current' : 'side-link'} aria-pressed={view === 'complaints'} onClick={() => setView('complaints')}>{sections.complaints}</button>
           <button type="button" className={view === 'shoppers' ? 'side-link current' : 'side-link'} aria-pressed={view === 'shoppers'} onClick={() => setView('shoppers')}><Users size={17} />{tx('إدارة المتسوقين', 'Manage shoppers')}</button>
-          {(['legal', 'search', 'health'] as const).map((item) => <button key={item} type="button" className={view === item ? 'side-link current' : 'side-link'} aria-pressed={view === item} onClick={() => setView(item)}>{sections[item]}</button>)}
+          {(['legal', 'search', 'campaign', 'health'] as const).map((item) => <button key={item} type="button" className={view === item ? 'side-link current' : 'side-link'} aria-pressed={view === item} onClick={() => setView(item)}>{sections[item]}</button>)}
         </nav>}
          <a className="side-link" href={`/${locale}`}>{tx('العودة إلى الموقع', 'Back to the website')}</a>
       </aside>
@@ -352,6 +354,7 @@ export function AdminReview({ locale }: { locale: Locale }) {
               {view === 'complaints' && <ComplaintsInbox locale={locale} />}
               {view === 'health' && <AdminHealth locale={locale} />}
               {view === 'search' && <AdminSearchSettings locale={locale} />}
+              {view === 'campaign' && <HomeCampaignEditor key={userId} locale={locale} />}
               {view === 'legal' && <LegalAdminPanel key={userId} locale={locale} />}
             </>
           )}

@@ -66,6 +66,7 @@ function Storefront({ locale, shopId, areas, area, access }: PageProps & { acces
   const managed = managedShops(access, data.shops);
   const stores = [...initialPreview.shops, ...managed];
   const visibleStores = area ? stores.filter(store => store.areaId === area) : stores;
+  const firstStoreWithImage = visibleStores.findIndex(store => store.items.length > 0);
   const shop = stores.find(s => s.id === shopId);
   const merchant = managed.find(s => s.id === merchantId) ?? managed[0];
   const canTestOrder = access && (access.role !== 'merchant' || managed.some(s => s.id === shop?.id));
@@ -130,10 +131,11 @@ function Storefront({ locale, shopId, areas, area, access }: PageProps & { acces
         {panel === 'browse' && !purchase && (!shopId ? <>
           <StoreAreaSelect locale={locale} areas={areas} area={area} />
           {!visibleStores.length && <p role="status">{t('لا توجد متاجر أونلاين في هذه المنطقة حاليًا.', 'No online stores in this area yet.')}</p>}
-          <div className="online-grid cc-store-tiles">{visibleStores.map(s => {
+          <div className="online-grid cc-store-tiles">{visibleStores.map((s, position) => {
             const location = areas.find(item => item.id === s.areaId);
             return <a key={s.id} href={shopLink(s.id)} className="online-card">
-              {s.items[0] && <Image src={s.items[0].image} width={420} height={270} unoptimized alt=""/>}
+              {s.items[0] && <Image src={s.items[0].image} width={420} height={270} unoptimized alt=""
+                loading={position === firstStoreWithImage ? 'eager' : 'lazy'} fetchPriority={position === firstStoreWithImage ? 'high' : undefined}/>}
               <div>
                 <h2><bdi>{s.name[locale]}</bdi></h2>
                 {location && <p className="cc-directory-address"><MapPin size={15} aria-hidden="true" />{location[locale]}</p>}
@@ -145,8 +147,9 @@ function Storefront({ locale, shopId, areas, area, access }: PageProps & { acces
           <a href={listLink}>{t('كل المتاجر','All stores')}</a>
           <h2>{shop ? shop.name[locale] : t('المتجر غير موجود في هذه المعاينة','Store not found in this preview')}</h2>
           {shop && !shop.items.length && <p>{t('لم يضف التاجر منتجات بعد.','This merchant has not listed products yet.')}</p>}
-          <div className="online-grid">{shop?.items.map(item => <article className="online-card" key={item.id}>
-            <Image src={item.image} width={420} height={270} unoptimized alt={item.name[locale]}/>
+          <div className="online-grid">{shop?.items.map((item, position) => <article className="online-card" key={item.id}>
+            <Image src={item.image} width={420} height={270} unoptimized alt={item.name[locale]}
+              loading={position === 0 ? 'eager' : 'lazy'} fetchPriority={position === 0 ? 'high' : undefined}/>
             <div><h3>{item.name[locale]}</h3><strong>{money(item.price)}</strong>
               {canTestOrder && <button className="online-action" onClick={() => {setPurchase({shop,item});setQuantity(1);setSize('M');setMessage('');}}><ShoppingBag size={16}/>{t('جرّب الطلب','Try a test order')}</button>}</div>
           </article>)}</div>

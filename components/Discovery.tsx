@@ -29,6 +29,8 @@ import { mapCoordinates } from '@/lib/map-location';
 import { getCurrentCoordinates } from '@/lib/browser-location';
 import { Brand, DemoNotice, GoIcon, Hero, JourneyStrip, SiteFooter, VisitSection } from '@/components/home/HomeSections';
 import { SearchExampleInput } from '@/components/home/SearchExampleInput';
+import { CampaignBanner } from './HomeCampaign';
+import type { HomeCampaign } from '@/lib/home-campaign';
 import { flyToComparison, pulseComparisonCount, pulseHeart } from '@/components/home/product-motion';
 import './home/home.css';
 import './home/discovery-tools.css';
@@ -96,7 +98,7 @@ const subscribeToHydration = () => () => {};
 const clientReady = () => true;
 const serverReady = () => false;
 
-export function Discovery({ locale, initialArea, initialCatalog = null }: { locale: Locale; initialArea?: string; initialCatalog?: CatalogData | null }) {
+export function Discovery({ locale, initialArea, initialCatalog = null, campaign = null }: { locale: Locale; initialArea?: string; initialCatalog?: CatalogData | null; campaign?: HomeCampaign | null }) {
   const ar = locale === 'ar';
   const filtersReady = useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
   const { data: catalog, loading: catalogLoading, error: initialError, retry: retryInitial } = useCatalog(initialCatalog, 'discovery');
@@ -572,6 +574,8 @@ export function Discovery({ locale, initialArea, initialCatalog = null }: { loca
         ))}
       </section>
       </div>
+
+      {campaign?.enabled && <CampaignBanner campaign={campaign} locale={locale} />}
 
       {showSearch && <form className="cc-mobile-search" role="search" onSubmit={(e) => { e.preventDefault(); submitSearch(); document.getElementById('discover')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}>
         <button type="submit" className="cc-submit-search" aria-busy={search.busy} disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>

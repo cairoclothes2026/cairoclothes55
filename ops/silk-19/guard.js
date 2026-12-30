@@ -2,7 +2,6 @@
 // the same policy. Authentication and membership checks remain in the handlers.
 const api = /^\/(?:ar\/|en\/)?api(?:\/|$)/i;
 const privatePage = /^\/(?:ar\/|en\/)?(?:account|admin|auth|favorites|forgot-password|join-store|login|register|reset-password|store-dashboard|merchant|subscriptions|unsubscribe)(?:\/|$)/i;
-const authPage = /^\/(?:ar\/|en\/)?(?:auth|forgot-password|reset-password)(?:\/|$)/i;
 // These site integrations are not live. Do not enable callbacks until the
 // selected provider's signature, event id and account checks are implemented.
 const reserved = /^\/(?:ar\/|en\/)?api\/(?:payments?|checkout|webhooks?(?:\/payments?)?|billing|ai|agents?|mcp)(?:\/|$)/i;
@@ -33,6 +32,8 @@ export function guardRequest(request) {
   try { assetPath = decodeURIComponent(pathname); } catch { assetPath = pathname; }
   if (/^\/(?:sage-tee|taupe-shorts|ivory-sweatshirt)-3d\.webp$/i.test(assetPath) ||
       /^\/garment-credits\.txt\/?$/i.test(assetPath) ||
+      /(?:^|\/)\.(?:git|svn|hg|env(?:\.[\w.-]+)?|npmrc|netrc)(?:\/|$)/i.test(assetPath) ||
+      /\.(?:[cm]?js|css)\.map\/?$/i.test(assetPath) ||
       /^\/(?:backups?|db-backups?)(?:\/|$)/i.test(assetPath) ||
       /\.(?:sql|bak|dump|sqlite3?)(?:\.(?:gz|zip|bz2|xz))?\/?$/i.test(assetPath)) {
     return new Response(null, {status:404, headers:{'Cache-Control':privateCache, 'X-Robots-Tag':'noindex'}});
@@ -123,7 +124,7 @@ export async function guardResponse(request, response) {
   if (protocol === 'https:' && !headers.has('Strict-Transport-Security')) {
     headers.set('Strict-Transport-Security','max-age=31536000');
   }
-  if (authPage.test(pathname)) headers.set('Referrer-Policy', 'no-referrer');
+  if (privatePage.test(pathname) || isAPI) headers.set('Referrer-Policy', 'no-referrer');
   if (response.status>=500 || isAPI || privatePage.test(pathname) || headers.has('Set-Cookie') || request.headers.has('Authorization')) {
     headers.set('Cache-Control', privateCache);
     for (const key of ['CDN-Cache-Control','Cloudflare-CDN-Cache-Control','Surrogate-Control']) headers.delete(key);

@@ -39,6 +39,15 @@ export function storeIdentity(store: Store, area: Area | undefined, locale: Loca
   };
 }
 
+export function purchaseGuidance(available: boolean, locale: Locale) {
+  if (!available) return locale === 'ar'
+    ? 'القطعة غير متاحة حاليًا. اسأل المحل عن إمكانية توفيرها بمقاسك.'
+    : 'This item is currently unavailable. Ask the store if it can get your size.';
+  return locale === 'ar'
+    ? 'الشراء من المحل مباشرة. تأكّد من السعر وتوفّر مقاسك قبل الزيارة.'
+    : 'Buy directly from the store. Confirm the price and availability of your size before visiting.';
+}
+
 export function inStoreOffer(
   product: Pick<Product, 'price' | 'discountPercent' | 'available'>,
   url: string,
@@ -60,8 +69,6 @@ export function inStoreOffer(
     } : undefined,
     availability: product.available ? 'https://schema.org/InStoreOnly' : 'https://schema.org/OutOfStock',
     seller,
-    description: locale === 'ar'
-      ? 'الشراء من المحل مباشرة. تأكّد من السعر والتوفّر قبل الزيارة.'
-      : 'Purchase directly in the store. Confirm price and availability before visiting.',
+    description: purchaseGuidance(product.available, locale),
   };
 }

@@ -113,8 +113,8 @@ export async function CategoryPage({ category, ...props }: CategoryProps & { cat
       <section className="cc-products-grid" aria-label={label}>
         {!catalog ? (
           <CatalogRetry ar={ar} resource="products" />
-        ) : visible.length ? visible.map(product => (
-          <CategoryProductCard key={product.id} product={product} locale={locale} stores={catalog.stores} areas={catalog.areas} />
+        ) : visible.length ? visible.map((product, position) => (
+          <CategoryProductCard key={product.id} product={product} position={position} locale={locale} stores={catalog.stores} areas={catalog.areas} />
         )) : catalog.categoryTotal === 0 ? <CategoryEmptyState locale={locale} /> : !error && active && (
           <p className="cc-filter-empty">
             {ar ? 'لا توجد قطع تطابق اختياراتك. جرّب مقاسًا أو منطقة أخرى، أو ارفع الحد الأقصى للسعر.' :

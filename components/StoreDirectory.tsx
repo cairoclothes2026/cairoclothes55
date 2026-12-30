@@ -69,7 +69,7 @@ export function StoreDirectory({ locale, catalog, category, area: selectedArea, 
             const description = ar ? store.descriptionAr : store.descriptionEn;
             return (
               <a key={store.id} href={`/${locale}/stores/${store.slug}`} className="directory-card">
-                <CatalogImage nearViewport={position >= 6} image={store.image} width={560} height={420} sizes="(max-width: 1280px) 31vw, 396px" alt="" />
+                <CatalogImage priority={position === 0} nearViewport={position >= 6} image={store.image} width={560} height={420} sizes="(max-width: 1280px) 31vw, 396px" alt="" />
                 <div>
                   <h2><bdi>{store[locale]}</bdi></h2>
                   {address && <p className="cc-directory-address">

@@ -108,10 +108,11 @@ export default async function LocationPage(props: PageProps) {
           <section className="cc-stores-grid" aria-labelledby="stores-heading">
             <h2 id="stores-heading">{ar ? 'المحلات' : 'Stores'}</h2>
             <ul>
-              {stores.map(store => (
+              {stores.map((store, position) => (
                 <li key={store.id} className="cc-store-card">
                   <a href={`/${locale}/stores/${encodeURIComponent(store.slug)}`}>
-                    <CatalogImage image={store.image} width={300} height={225} alt={ar ? store.ar : store.en} />
+                    <CatalogImage image={store.image} width={300} height={225} alt={ar ? store.ar : store.en}
+                      priority={position === 0} nearViewport={position >= 6} />
                     <h3>{ar ? store.ar : store.en}</h3>
                     <p className="cc-store-address">
                       {ar ? store.addressAr : store.addressEn}
@@ -133,10 +134,11 @@ export default async function LocationPage(props: PageProps) {
           <section className="cc-products-grid" aria-labelledby="products-heading">
             <h2 id="products-heading">{ar ? 'منتجات مختارة' : 'Featured products'}</h2>
             <ul>
-              {products.map(product => (
+              {products.map((product, position) => (
                 <li key={product.id} className="cc-product-card">
                   <ProductLink href={`/${locale}/products/${encodeURIComponent(product.id)}`}>
-                    <CatalogImage image={product.image} width={300} height={225} alt={ar ? product.ar : product.en} />
+                    <CatalogImage image={product.image} width={300} height={225} alt={ar ? product.ar : product.en}
+                      priority={stores.length === 0 && position === 0} nearViewport={stores.length + position >= 6} />
                     <h3>{ar ? product.ar : product.en}</h3>
                     <p className="cc-product-price">
                       {product.discountPercent ? (

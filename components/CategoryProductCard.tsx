@@ -6,12 +6,13 @@ import { formatNumber, salePrice } from '@/lib/number-format';
 
 type Props = {
   product: Product;
+  position: number;
   locale: Locale;
   stores: Store[];
   areas: Area[];
 };
 
-export function CategoryProductCard({ product, locale, stores, areas }: Props) {
+export function CategoryProductCard({ product, position, locale, stores, areas }: Props) {
   const ar = locale === 'ar';
   const store = stores.find((item) => item.id === product.storeId);
   const area = areas.find((item) => item.id === store?.areaId);
@@ -27,6 +28,8 @@ export function CategoryProductCard({ product, locale, stores, areas }: Props) {
         <div className="cc-category-card-media">
           <CatalogImage
             image={product.image}
+            priority={position === 0}
+            nearViewport={position >= 6}
             width={600}
             height={750}
             alt={ar ? product.ar : product.en}
