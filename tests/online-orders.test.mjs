@@ -74,6 +74,7 @@ test('store cards retain the address in both mobile grids without an alternate a
   const address = readFileSync('components/StoreAddress.tsx', 'utf8');
   assert.match(address, /title=\{address\}>\{address\}/);
   assert.match(css, /\.cc-store-tiles \.cc-full-address\s*\{[^}]*-webkit-line-clamp: 2/);
+  assert.match(css, /\.cc-store-tiles \.cc-full-address\s*\{[^}]*text-align: start/);
   assert.doesNotMatch(css, /cc-compact-area|\.cc-full-address[^}]*display:\s*none/);
   for (const file of ['StoreDirectory', 'OnlineStoresPreview']) {
     assert.match(readFileSync('components/' + file + '.tsx', 'utf8'), /<StoreAddress /);

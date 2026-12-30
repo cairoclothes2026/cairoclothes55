@@ -102,6 +102,7 @@
   }
   .cc-store-tiles .cc-directory-address svg { flex: none; width: 13px; height: 13px; color: var(--orange); margin: 0; }
   .cc-store-tiles .cc-full-address {
+    text-align: start;
     min-width: 0;
     overflow-wrap: anywhere;
     display: -webkit-box;
