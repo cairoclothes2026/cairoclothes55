@@ -63,6 +63,14 @@ async function render(locale, product) {
 
 for (const locale of ['ar', 'en']) {
   const ar = locale === 'ar';
+  test('an existing attribute description appears just once in ' + locale, async () => {
+    const summary = ar ? 'قميص · قطن' : 'Shirt · Cotton';
+    const { html, schema } = await render(locale, {
+      ...item, piece_type: 'Shirt', fabric: 'Cotton', [ar ? 'descriptionAr' : 'descriptionEn']: summary,
+    });
+    assert.equal(html.split(summary).length, 2);
+    assert.equal(schema.material, ar ? 'قطن' : 'Cotton');
+  });
   test('visible garment and store answers match Product markup in ' + locale, async () => {
     const { html, schema } = await render(locale, { ...item, piece_type: 'Shirt', colors: ['Navy', 'White', 'Navy', 'Other'], fabric: 'Cotton', pattern: 'Striped' });
     assert.deepEqual(schema.color, ar ? ['كحلي', 'أبيض'] : ['Navy', 'White']);

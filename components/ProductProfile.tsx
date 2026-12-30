@@ -27,7 +27,9 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
   const currentPrice = product ? salePrice(product.price, discount) : 0;
   const name = product && (product[locale] || product[ar ? 'en' : 'ar']);
   const description = product && (ar ? product.descriptionAr : product.descriptionEn);
-  const facts = product && productFacts(product, locale).summary;
+  const summary = product && productFacts(product, locale).summary;
+  // Earlier listings already use the attribute summary as the description above the price.
+  const facts = summary !== description?.trim() ? summary : undefined;
   const address = store && (ar ? store.addressAr || store.addressEn : store.addressEn || store.addressAr);
   const phone = storeContactNumber(store?.phone ?? '');
   const hasWhatsApp = Boolean(whatsappNumber(store?.whatsapp ?? ''));
