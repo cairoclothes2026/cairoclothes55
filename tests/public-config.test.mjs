@@ -1,7 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkPublicEnv } from '../scripts/check-public-env.mjs';
+import { checkPublicEnv, checkPublicFiles } from '../scripts/check-public-env.mjs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { unsafe } from '../scripts/check-staged.mjs';
+
+test('public tree excludes private artifacts including ignored local files and reports no values', t => {
+  checkPublicFiles();
+  const folder = mkdtempSync(join(tmpdir(), 'cc-public-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(join(folder, 'assets'));
+  for (const name of ['.dev.vars', 'copy.sql.gz', 'index.js.map', 'local.key', 'public.js']) {
+    const path = join(folder, 'assets', name);
+    writeFileSync(path, name === 'public.js' ? 'sb_secret_' + 'fixture'.repeat(5) : 'fixture');
+    assert.throws(() => checkPublicFiles(folder), error =>
+      error.message.includes('Values suppressed') && !error.message.includes(name) && !error.message.includes('fixture'));
+    rmSync(path);
+  }
+});
 
 test('browser config accepts only the site and catalog origins and a publishable key', () => {
   const input = {

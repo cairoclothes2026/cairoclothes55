@@ -1,3 +1,5 @@
+import { privateAsset } from './private-asset.js';
+
 // Mirror proxy.ts at the edge so responses returned before the app still follow
 // the same policy. Authentication and membership checks remain in the handlers.
 const api = /^\/(?:ar\/|en\/)?api(?:\/|$)/i;
@@ -30,12 +32,7 @@ export function guardRequest(request) {
   // or database exports. Keep this check ahead of the static asset handler.
   let assetPath;
   try { assetPath = decodeURIComponent(pathname); } catch { assetPath = pathname; }
-  if (/^\/(?:sage-tee|taupe-shorts|ivory-sweatshirt)-3d\.webp$/i.test(assetPath) ||
-      /^\/garment-credits\.txt\/?$/i.test(assetPath) ||
-      /(?:^|\/)\.(?:git|svn|hg|env(?:\.[\w.-]+)?|npmrc|netrc)(?:\/|$)/i.test(assetPath) ||
-      /\.(?:[cm]?js|css)\.map\/?$/i.test(assetPath) ||
-      /^\/(?:backups?|db-backups?)(?:\/|$)/i.test(assetPath) ||
-      /\.(?:sql|bak|dump|sqlite3?)(?:\.(?:gz|zip|bz2|xz))?\/?$/i.test(assetPath)) {
+  if (privateAsset(assetPath)) {
     return new Response(null, {status:404, headers:{'Cache-Control':privateCache, 'X-Robots-Tag':'noindex'}});
   }
   if (!api.test(pathname)) return null;
@@ -157,6 +154,8 @@ export function wrapSite(site, clock = Date.now) {
   const clicks = optionalBudget(60);
   const clickMetrics = optionalBudget(70);
   const diagnostics = optionalBudget(10);
+  // At most one signal per category and minute in this isolate. No user, IP or URL.
+  const sampled = new Map();
   return {
     ...site,
     async fetch(request,env,ctx) {
@@ -178,6 +177,15 @@ export function wrapSite(site, clock = Date.now) {
       }
       if ((response.status >= 500 || response.status === 429) && diagnostics(start)) {
         reportFailure(env,pathname,response.status,start);
+      }
+      if (response.status === 403 && api.test(pathname)) {
+        const bucket = /^\/api\/admin(?:\/|$)/.test(pathname) ? 'admin' : 'other';
+        if (!sampled.has(bucket) || start - sampled.get(bucket) >= 60_000) {
+          sampled.set(bucket, start);
+          try {
+            env?.CC_PERF?.writeDataPoint({indexes:['api-denial'],blobs:['api-denial',bucket],doubles:[0,403,0]});
+          } catch { /* An unavailable counter must never affect authorization. */ }
+        }
       }
       if (click && clickMetrics(start)) {
         const code = response.status;
