@@ -64,16 +64,28 @@ test('sitemap index splits anonymous projected rows and keeps public paths', asy
   assert.deepEqual(locations(xml),['/sitemap/pages.xml','/sitemap/products-1.xml','/sitemap/products-2.xml',
     '/sitemap/stores-1.xml','/sitemap/locations-1.xml']);
   const pages = await (await part('pages.xml')).text();
-  assert.deepEqual(locations(pages).sort(), ['/','/ar/about','/ar/men','/ar/stores','/ar/women']);
+  assert.deepEqual(locations(pages).sort(), ['/','/ar/about','/ar/men','/ar/stores','/ar/women',
+    '/en','/en/about','/en/men','/en/stores','/en/women']);
+  assert.match(pages, /xmlns:xhtml="http:\/\/www.w3.org\/1999\/xhtml"/);
+  assert.doesNotMatch(pages, /login|admin|online-stores|account|subscriptions|register/);
   assert.match(pages,/\/ar\/men<\/loc><lastmod>2025-04-15T00:00:00.000Z/);
-  assert.match(pages,/\/ar\/about<\/loc><\/url>/);
+  assert.match(pages,/\/ar\/about<\/loc><xhtml:link/);
+  for (const [block] of pages.matchAll(/<url>.*?<\/url>/g)) {
+    const [url] = locations(block);
+    const suffix = url === '/' || url === '/en' ? '' : url.slice(3);
+    const ar = suffix ? '/ar' + suffix : '/';
+    const links = [...block.matchAll(/<xhtml:link rel="alternate" hreflang="([^"]+)" href="([^"]+)"\/>/g)];
+    assert.deepEqual(links.map(([, lang, href]) => [lang,href]), [
+      ['ar',origin+ar],['en',origin+'/en'+suffix],['x-default',origin+ar],
+    ]);
+  }
   const urls = locations(await (await part('products-1.xml')).text());
-  assert.equal(urls.length,1000);
-  assert.equal(urls.at(-1),'/ar/products/p999');
-  assert.deepEqual(locations(await (await part('products-2.xml')).text()),['/ar/products/p1000']);
-  assert.deepEqual(locations(await (await part('locations-1.xml')).text()),['/ar/locations/new%20district']);
+  assert.equal(urls.length,2000);
+  assert.deepEqual(urls.slice(-2),['/ar/products/p999','/en/products/p999']);
+  assert.deepEqual(locations(await (await part('products-2.xml')).text()),['/ar/products/p1000','/en/products/p1000']);
+  assert.deepEqual(locations(await (await part('locations-1.xml')).text()),['/ar/locations/new%20district','/en/locations/new%20district']);
   const stores = await (await part('stores-1.xml')).text();
-  assert.deepEqual(locations(stores),['/ar/stores/a%26b']);
+  assert.deepEqual(locations(stores),['/ar/stores/a%26b','/en/stores/a%26b']);
   assert.doesNotMatch(stores,/lastmod/);
   for (const bad of ['products-0.xml','products-3.xml','products-50001.xml','admin-1.xml','pages']) {
     assert.equal((await part(bad)).status,404);
@@ -89,7 +101,10 @@ test('product lastmod follows stored price and availability updates and ignores 
     row.changed = stamp;
     const response = await part('products-1.xml');
     assert.equal(response.headers.get('Cache-Control'),'no-store');
-    assert.ok((await response.text()).includes('/ar/products/polo</loc><lastmod>'+new Date(stamp).toISOString()+'</lastmod>'));
+    const body = await response.text();
+    for (const locale of ['ar','en']) {
+      assert.ok(body.includes('/'+locale+'/products/polo</loc><lastmod>'+new Date(stamp).toISOString()+'</lastmod>'));
+    }
   }
   for (const invalid of [null,'not-a-date','2999-01-01']) {
     row.changed = invalid;
@@ -116,7 +131,7 @@ test('missing database config never emits demo entries', async () => {
   delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   try {
     assert.deepEqual(locations(await (await index()).text()),['/sitemap/pages.xml']);
-    assert.deepEqual(locations(await (await part('pages.xml')).text()),['/','/ar/about']);
+    assert.deepEqual(locations(await (await part('pages.xml')).text()),['/','/en','/ar/about','/en/about']);
   } finally {
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = key;
   }
@@ -125,19 +140,27 @@ test('missing database config never emits demo entries', async () => {
   assert.equal(shouldIndexPage({ source:'database' }, true),true);
 });
 
-test('only direct Arabic landings advertise canonical and language URLs', () => {
-  assert.deepEqual(localizedAlternates('ar', '/'), { canonical: '/', languages: { ar: '/', 'x-default': '/' } });
-  assert.equal(localizedAlternates('en', '/en'), undefined);
-  for (const path of ['/stores', '/products/p1', '/stores/shop-1', '/men?page=2', '/locations/nasr-city']) {
+test('published Arabic and English URLs self-canonicalize and point to each other', () => {
+  const home = { ar: '/', en: '/en', 'x-default': '/' };
+  for (const locale of ['ar','en']) {
+    assert.deepEqual(localizedAlternates(locale, home[locale], true), { canonical: home[locale], languages: home });
+    const privatePath = '/'+locale+'/delete-account';
+    assert.deepEqual(localizedAlternates(locale, privatePath), { canonical: privatePath });
+  }
+  assert.equal(localizedAlternates('en','/ar/stores',true), undefined);
+  for (const path of ['/stores', '/products/p1', '/stores/shop-1', '/men?page=2', '/locations/nasr%20city']) {
     const input = { path, title: 'Item', description: 'Details', index: true };
-    const ar = catalogMetadata({ ...input, locale: 'ar' });
-    const canonical = '/ar' + path;
-    assert.deepEqual(ar.alternates, { canonical, languages: { ar: canonical, 'x-default': canonical } });
-    assert.deepEqual(ar.robots, { index: true, follow: true });
-    const en = catalogMetadata({ ...input, locale: 'en' });
-    assert.equal(en.alternates, undefined);
-    assert.deepEqual(en.robots, { index: false, follow: true });
-    assert.equal(catalogMetadata({ ...input, locale: 'ar', index: false }).robots.index, false);
+    const languages = { ar:'/ar'+path, en:'/en'+path, 'x-default':'/ar'+path };
+    for (const locale of ['ar','en']) {
+      const page = catalogMetadata({ ...input, locale });
+      const canonical = languages[locale];
+      assert.deepEqual(page.alternates, { canonical, languages });
+      assert.equal(page.openGraph.url, origin+canonical);
+      assert.deepEqual(page.robots, { index: true, follow: true });
+      const filtered = catalogMetadata({ ...input, locale, index: false });
+      assert.deepEqual(filtered.robots, { index: false, follow: true });
+      assert.deepEqual(filtered.alternates, { canonical });
+    }
   }
 });
 

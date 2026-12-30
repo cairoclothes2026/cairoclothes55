@@ -1,6 +1,9 @@
 import { initialGrid } from '@/lib/initial-grid';
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
+// Global storefront styles belong to server routes so the RSC and client
+// bundles do not both emit the same hashed stylesheet.
+import '@/components/home/home.css';
 import { Discovery } from '@/components/Discovery';
 import { JsonLd } from '@/components/JsonLd';
 import type { CatalogData, Locale } from '@/lib/catalog';
@@ -30,6 +33,7 @@ const homeCopy = {
 export function homeMetadata(locale: Locale): Metadata {
   const copy = homeCopy[locale];
   const route = homePath(locale);
+  const index = canIndexHome();
   return {
     title: { absolute: copy.title },
     description: copy.description,
@@ -41,8 +45,8 @@ export function homeMetadata(locale: Locale): Metadata {
       description: copy.description,
       url: absoluteSiteUrl(route),
     },
-    alternates: localizedAlternates(locale, route),
-    robots: { index: locale === 'ar' && canIndexHome(), follow: true },
+    alternates: localizedAlternates(locale, route, index),
+    robots: { index, follow: true },
   };
 }
 
@@ -113,7 +117,7 @@ export async function HomePage({ locale }: { locale: Locale }) {
     <>
       {schema && <JsonLd data={schema} />}
       <Discovery locale={locale} initialCatalog={initialGrid(catalog)} campaign={campaign} />
-      <script type="module" async src="/cc-hero-22.mjs" />
+      <script type="module" async src="/cc-hero-23.mjs" />
     </>
   );
 }

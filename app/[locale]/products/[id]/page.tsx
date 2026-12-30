@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { JsonLd } from '@/components/JsonLd';
+import '@/components/home/home.css';
 import { ProductProfile } from '@/components/ProductProfile';
 import { getPublicCatalog } from '@/lib/catalog-server';
 import { homePath } from '@/lib/home-path';

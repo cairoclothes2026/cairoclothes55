@@ -1,3 +1,4 @@
+import { brotliDecompressSync } from 'node:zlib';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,6 +7,44 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url));
 const globals = read('app/globals.css').toString();
 const home = read('components/home/home.css').toString();
 
+// WOFF2 uses a variable-length table directory before the Brotli stream.
+// These are lossless wraps of the original local fonts, without subsetting
+// or glyph transforms. Verify every compressed table against its source.
+function verifyWebFont(path, data) {
+  assert.equal(data.toString('ascii',0,4), 'wOF2');
+  assert.equal(data.readUInt32BE(8), data.length);
+  const source = read('public'+path.replace('.woff2', path.includes('Cinzel')?'.otf':'.ttf'));
+  assert.equal(data.readUInt32BE(4), source.readUInt32BE(0));
+  const count = data.readUInt16BE(12);
+  assert.equal(count, source.readUInt16BE(4));
+  assert.ok(data.length < source.length);
+  let cursor = 48;
+  for (let i=0;i<count;i++) {
+    const flag = data.readUInt8(cursor++);
+    if ((flag & 63) === 63) cursor += 4;
+    const isGlyphTable = [10,11].includes(flag & 63);
+    assert.equal(flag >>> 6, isGlyphTable ? 3 : 0, 'Unexpected WOFF2 transform');
+    let value = 0, octet;
+    do {
+      octet = data.readUInt8(cursor++);
+      value = value * 128 + (octet & 127);
+    } while (octet & 128);
+    assert.equal(value, source.readUInt32BE(12+16*i+12));
+  }
+  const raw = brotliDecompressSync(data.subarray(cursor, cursor+data.readUInt32BE(20)));
+  let offset = 0;
+  for (let i=0;i<count;i++) {
+    const start = 12+16*i, pos = source.readUInt32BE(start+8), length = source.readUInt32BE(start+12);
+    // Container checksum changes when repacking.
+    if(source.toString('ascii',start,start+4)!=='head'){
+      assert.ok(raw.subarray(offset,offset+length).equals(source.subarray(pos,pos+length)),path);
+    }
+    offset += length;
+  }
+  assert.equal(offset,raw.length);
+  return source;
+}
+
 test('catalog fonts are local, declared once and backed by readable font tables', () => {
   const fonts = [...(globals + home).matchAll(/@font-face\s*\{([^}]+)\}/g)];
   const paths = new Set();
@@ -13,7 +52,8 @@ test('catalog fonts are local, declared once and backed by readable font tables'
     const src = block.match(/url\(['"]?(\/fonts\/[^'")]+)['"]?\)/)?.[1];
     assert.ok(src && !paths.has(src), 'missing or duplicate font URL ' + src);
     paths.add(src);
-    const file = read('public' + src);
+    const data = read('public' + src);
+    const file = src.endsWith('.woff2') ? verifyWebFont(src, data) : data;
     assert.ok(['00010000', '4f54544f'].includes(file.subarray(0, 4).toString('hex')), src);
     const tables = new Set();
     for (let i = 0; i < file.readUInt16BE(4); i++) {
@@ -124,7 +164,7 @@ test('the hero has no legacy poster and only falls back to the current first fra
   assert.ok(sections.includes('media="(max-width: 600px)" srcSet="data:image/gif;'));
   assert.ok(!sections.includes('cairo-shopping-family-mobile.webp'));
   assert.match(read('app/storefront.css').toString(), /@media\s*\(max-width:\s*600px\)\s*\{\s*[^{}]*section\.cc-hero\s*\{\s*display:\s*none/);
-  assert.doesNotMatch(sections + read('public/cc-hero-22.mjs').toString(), /cairo-shopping-family|cc-walk-frame-(?:17|20)/);
+  assert.doesNotMatch(sections + read('public/cc-hero-23.mjs').toString(), /cairo-shopping-family|cc-walk-frame-(?:17|20)/);
   assert.match(sections, /<Image src=\{still\} alt="" width=\{1920\} height=\{1080\}/);
   assert.ok(sections.includes('/images/cc-walk-frame-22.webp'));
   assert.ok(home.includes('/images/cairo-terrace-781.webp'));

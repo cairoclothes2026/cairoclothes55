@@ -26,7 +26,7 @@ for (const marker of ['catalog_cache_revision', 'X-CC-Revision', 'arrivals_recov
   assert.ok(bundle.includes(marker), 'Missing '+marker);
 }
 
-let outbound = 0, projections = 0;
+let outbound = 0, projections = 0, searches = 0;
 const mf = new Miniflare(convertV4MiniflareOptions({
   cf: false,
   modulesRoot: root,
@@ -35,6 +35,13 @@ const mf = new Miniflare(convertV4MiniflareOptions({
   compatibilityFlags: config.compatibilityFlags,
   outboundService: req => {
     const url = new URL(req.url);
+    if (req.method === 'GET' && url.pathname === '/rest/v1/rpc/catalog_cache_revision') {
+      return Response.json('b'.repeat(32));
+    }
+    if (req.method === 'POST' && url.pathname === '/rest/v1/rpc/cc_discovery_page') {
+      searches++;
+      return Response.json({ rows: [], stores: [], total: 0, cursor: null, badges: [] });
+    }
     if (req.method === 'GET' && url.pathname === '/rest/v1/rpc/catalog_sitemap') {
       projections++;
       const data = url.searchParams.get('p_kind') === 'index'
@@ -66,8 +73,27 @@ try {
     Origin:'https://local.invalid', 'Content-Type':'application/json', 'X-CC-Screen':'mobile', 'X-CC-Metric':'INP','X-CC-Time':'180',
   }});
   assert.equal(timing.status,204);
+  const filter = filters => mf.dispatchFetch('https://local.invalid/api/catalog/page', {
+    method: 'POST', headers: { Origin: 'https://local.invalid', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filters }),
+  });
+  assert.equal((await filter({ latitude: 12 })).status, 400);
+  assert.equal(searches, 0);
+  const result = await filter({ category: 'men', query: 'قميص', columns: 3 });
+  assert.equal(result.headers.get('cache-control'), 'private, no-store');
+  assert.equal(result.status, 200, 'Anonymous discovery handler');
+  assert.equal((await result.json()).discovery.total, 0);
+  assert.equal(searches, 1);
   const css = await check('/cc-header-17.css?v=2', 200);
   assert.match(await css.text(), /cc-header-ink/);
+  for (const file of readdirSync('public/fonts').filter(name=>name.endsWith('.woff2'))) {
+    const response = await check('/fonts/'+file, 200);
+    assert.equal(response.headers.get('content-type'), 'font/woff2');
+    assert.ok(readFileSync('public/fonts/'+file).equals(Buffer.from(await response.arrayBuffer())));
+  }
+  const archivedPlayer = await check('/cc-hero-22.mjs', 200);
+  assert.match(archivedPlayer.headers.get('cache-control'), /no-cache/);
+  assert.equal(await archivedPlayer.text(), await (await check('/cc-hero-23.mjs', 200)).text());
   const film = await check('/cc-walk-22.webm', 200);
   assert.equal(film.headers.get('content-type'), 'video/webm');
   assert.ok(readFileSync('public/cc-walk-22.webm').equals(Buffer.from(await film.arrayBuffer())));
@@ -97,8 +123,33 @@ try {
   if (projections) {
     assert.ok(xml.includes('/sitemap/products-1.xml'));
     const part = await check('/sitemap/products-1.xml', 200);
-    assert.ok((await part.text()).includes('/ar/products/smoke'));
+    const productXml = await part.text();
+    for (const locale of ['ar', 'en']) {
+      assert.ok(productXml.includes('/'+locale+'/products/smoke</loc>'));
+      assert.ok(productXml.includes('hreflang="'+locale+'" href="https://cairoclothes.com/'+locale+'/products/smoke"'));
+    }
     assert.equal(projections, 2);
+    const crawlerHead = async path => {
+      const response = await mf.dispatchFetch('https://local.invalid' + path, {
+        headers: { 'User-Agent': 'Googlebot/2.1' }, redirect: 'manual',
+      });
+      assert.equal(response.status, 200, path);
+      return (await response.text()).split('</head>')[0];
+    };
+    for (const locale of ['ar', 'en']) {
+      const path = '/'+locale+'/about';
+      const head = await crawlerHead(path);
+      assert.match(head, /name="robots" content="index, follow"/i);
+      const tags = head.match(/<link\b[^>]+>/g) ?? [];
+      assert.ok(tags.some(t => t.includes('rel="canonical"') && t.includes('href="https://cairoclothes.com'+path+'"')));
+      for (const lang of ['ar','en','x-default']) {
+        const href = 'https://cairoclothes.com/'+(lang === 'en' ? 'en' : 'ar')+'/about';
+        assert.ok(tags.some(t => t.toLowerCase().includes('hreflang="'+lang+'"') && t.includes('href="'+href+'"')), lang);
+      }
+      const login = await crawlerHead('/'+locale+'/login');
+      assert.match(login, /name="robots" content="noindex, follow"/i);
+      assert.doesNotMatch(login, /hreflang=/i);
+    }
   } else {
     assert.ok(!xml.includes('<loc>'), 'No products without public indexing');
   }

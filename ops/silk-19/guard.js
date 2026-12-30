@@ -130,7 +130,7 @@ export async function guardResponse(request, response) {
   return new Response(body, { status:response.status, statusText:redact ? '' : response.statusText, headers });
 }
 
-// Isolate-local backpressure only for nonessential traffic. Do not keep IPs
+// Separate isolate-local budgets for public traffic. Do not keep IPs
 // or request objects, or ever suppress a save when diagnostics are busy.
 function optionalBudget(limit) {
   let until = 0, count = 0;
@@ -141,7 +141,7 @@ function optionalBudget(limit) {
 }
 
 function reportFailure(env, path, code, started) {
-  const group = /^\/api\/(account|admin|merchant|stores|online-stores|product-click)(?:\/|$)/.exec(path);
+  const group = /^\/api\/(account|admin|merchant|stores|online-stores|product-click|catalog)(?:\/|$)/.exec(path);
   if (!group || (code < 500 && code !== 429)) return;
   try {
     env?.CC_PERF?.writeDataPoint({indexes:['api-failure'],blobs:['api-failure',group[1]],
@@ -154,6 +154,10 @@ export function wrapSite(site, clock = Date.now) {
   const clicks = optionalBudget(60);
   const clickMetrics = optionalBudget(70);
   const diagnostics = optionalBudget(10);
+  // Protect revision lookups as well as the concurrency-limited catalog fills.
+  // Public searches must not draw from the save or measurement budgets.
+  const catalogReads = optionalBudget(96);
+  let failures = 0, until = 0, muted = 0;
   // At most one signal per category and minute in this isolate. No user, IP or URL.
   const sampled = new Map();
   return {
@@ -166,7 +170,8 @@ export function wrapSite(site, clock = Date.now) {
       let localLimit = false;
       try {
         const denied = guardRequest(request);
-        const budget = pathname === '/api/ui-timing' ? timing : pathname === '/api/product-click' ? clicks : null;
+        const budget = pathname === '/api/ui-timing' ? timing : pathname === '/api/product-click' ? clicks
+          : /^\/api\/catalog\/page\/?$/.test(pathname) ? catalogReads : null;
         localLimit = !denied && request.method === 'POST' && !!budget && !budget(start);
         response = denied || (localLimit
           ? new Response(null,{status:429,headers:{'Retry-After':'1'}})
@@ -174,6 +179,17 @@ export function wrapSite(site, clock = Date.now) {
         response = await guardResponse(request,response);
       } catch {
         response = await guardResponse(request,new Response(null,{status:503}));
+      }
+      // Only repeated upstream failures trigger an incident. No input values,
+      // addresses, credentials, URLs or per-user state enter this signal.
+      if (pathname === '/api/catalog/page' && request.method === 'POST' && response.status >= 500 && start >= muted) {
+        if (start >= until) { failures = 0; until = start + 60_000; }
+        if (++failures === 5) {
+          muted = start + 300_000;
+          try {
+            env?.CC_PERF?.writeDataPoint({ indexes:['catalog'], blobs:['catalog','repeated_failures'], doubles:[0,503,0] });
+          } catch { /* A measurement must not alter the response. */ }
+        }
       }
       if ((response.status >= 500 || response.status === 429) && diagnostics(start)) {
         reportFailure(env,pathname,response.status,start);

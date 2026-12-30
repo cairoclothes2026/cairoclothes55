@@ -89,6 +89,17 @@ test('public timings accept fixed groups and ordered durations only',async()=>{
   assert.deepEqual(events,[{indexes:['LCP'],blobs:['LCP','mobile','products'],doubles:[1600,300,475]}]);
 });
 
+test('CLS is sent in thousandths and stored as a layout score without identifiers',async()=>{
+  const events=[];
+  const post=value=>uiTiming(new Request(origin+'/api/ui-timing',{method:'POST',headers:{
+    origin,'X-CC-Screen':'wide','X-CC-Metric':'CLS','X-CC-Time':value,'X-CC-Page':'products',
+  }}),metrics(events));
+  assert.equal((await post('37')).status,204);
+  assert.equal((await post('0.037')).status,400);
+  assert.equal((await post('NaN')).status,400);
+  assert.deepEqual(events,[{indexes:['CLS'],blobs:['CLS','wide','products'],doubles:[0.037,0,0]}]);
+});
+
 test('click diagnostics separate database throttling from rejection without recording the URL',async()=>{
   const events=[];
   for(const status of [429,400,503]){

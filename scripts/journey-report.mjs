@@ -47,7 +47,9 @@ async function capture(origin, device) {
           'Access-Control-Allow-Headers':'*',
         }});
       }
-      const allowed = (read && url.origin === base && !/^\/(?:api|auth)(?:\/|$)/.test(p)) ||
+      const catalogPage = method === 'POST' && url.origin === base && p === '/api/catalog/page' &&
+        req.headers()['content-type'] === 'application/json';
+      const allowed = catalogPage || (read && url.origin === base && !/^\/(?:api|auth)(?:\/|$)/.test(p)) ||
         (read && url.origin === 'https://static.cloudflareinsights.com' && p.startsWith('/beacon.min.js/')) ||
         (data && read && (/^\/rest\/v1\/(?:areas|stores|products|coupons|catalog_search_settings)$/.test(p) ||
           p.startsWith('/storage/v1/object/public/product-images/'))) ||
@@ -55,7 +57,7 @@ async function capture(origin, device) {
       if (!allowed) { blocked++; return route.abort(); }
       const sample = rows[current];
       sample.requests++;
-      if (data && p.startsWith('/rest/') && method !== 'OPTIONS') sample.catalogReads++;
+      if (catalogPage || (data && p.startsWith('/rest/') && method !== 'OPTIONS')) sample.catalogReads++;
       samples.set(req, sample);
       return route.continue();
     });
@@ -110,8 +112,11 @@ async function capture(origin, device) {
     await page.keyboard.press('Escape');
     await first('.cc-compare-panel').waitFor({state:'detached'});
     const action = async fn => {
-      const response = page.waitForResponse(res => new URL(res.url()).origin === catalog &&
-        rpc.test(new URL(res.url()).pathname) && res.request().method() === 'POST');
+      const response = page.waitForResponse(res => {
+        const url = new URL(res.url());
+        return res.request().method() === 'POST' && ((url.origin === base && url.pathname === '/api/catalog/page') ||
+          (url.origin === catalog && rpc.test(url.pathname)));
+      });
       const [result] = await Promise.all([response, fn()]);
       assert.equal(result.status(),200);
       await result.finished();

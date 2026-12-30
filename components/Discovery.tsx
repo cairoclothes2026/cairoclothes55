@@ -32,7 +32,6 @@ import { SearchExampleInput } from '@/components/home/SearchExampleInput';
 import { CampaignBanner } from './HomeCampaign';
 import type { HomeCampaign } from '@/lib/home-campaign';
 import { flyToComparison, pulseComparisonCount, pulseHeart } from '@/components/home/product-motion';
-import './home/home.css';
 import './home/discovery-tools.css';
 
 const ComparisonPanel = dynamic(() => import('./home/ComparisonPanel').then(m => m.ComparisonPanel), {
@@ -315,6 +314,8 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
   const results = useDiscoveryPage(catalog, productFilterKey, useInitial && !resume,
     visibleProductLimit, search.refresh, search.prepared, resume);
   function submitSearch() {
+    cancelRestore();
+    setReturnLimit(null);
     setBookmark(undefined);
     setProductPage({ key: '', limit: DISPLAY_BATCH });
     void search.submit(term => prepareSearch(productFilterKey, term));
@@ -404,7 +405,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
     return () => cancelAnimationFrame(frame);
   }, [selectionReady, selectedIds, catalog, loadingMore, comparison.ready, catalogError, productIndex, locale]);
 
-  useDiscoveryHistory({
+  const cancelRestore = useDiscoveryHistory({
     ready: Boolean(catalog && (!isSupabaseConfigured() || (authReady && (accountId || searchSettings)))),
     loading: loadingMore, pieces: visibleProducts, nearby: Boolean(nearbyLocation),
     filters: { account: accountId, category, size, order, price: priceText, available: onlyAvailable,
@@ -430,6 +431,9 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
   });
 
   const resetFilters = () => {
+    cancelRestore();
+    setReturnLimit(null);
+    setProductPage({ key: '', limit: DISPLAY_BATCH });
     setBookmark(undefined);
     clearNearby();
     setAttributes(emptyAttributes);
@@ -707,6 +711,9 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
             {hasActiveFilters && <button type="button" onClick={resetFilters}>{t(locale, 'مسح التصفية', 'Clear filters')}</button>}
           </div>
         )}
+        {comparison.loading && <p className="cc-data-message" role="status">
+          {t(locale, 'جارٍ تحميل قطع المقارنة…', 'Loading comparison pieces…')}
+        </p>}
         {comparison.error && <p className="cc-data-message is-error" role="alert">
           {t(locale, 'تعذر تحميل بعض قطع المقارنة.', 'Some comparison pieces could not load.')}
           {' '}<button type="button" className="cc-chip-clear" onClick={comparison.retry}>{t(locale, 'إعادة المحاولة', 'Retry')}</button>

@@ -12,7 +12,7 @@ export async function uiTiming(request,env) {
   const pair=first!==null || end!==null;
   if(request.method!=='POST' || request.headers.get('Origin')!==new URL(request.url).origin ||
     request.headers.get('Sec-Fetch-Site')==='cross-site' ||
-    !['INP','LCP'].includes(metric) || !['wide','mobile'].includes(screen) ||
+    !['INP','LCP','CLS'].includes(metric) || !['wide','mobile'].includes(screen) ||
     (page!==null && !validBucket(page)) ||
     (pair && (!duration(first)||!duration(end)||Number(first)>Number(end))) ||
     !duration(value) || Number(request.headers.get('content-length'))>0)
@@ -38,7 +38,8 @@ export async function uiTiming(request,env) {
   try {
     env.CC_PERF?.writeDataPoint({
       indexes:[metric],blobs:page ? [metric,screen,page] : [metric,screen],
-      doubles:[Number(value),Number(first),Number(end)]
+      // CLS travels as integer thousandths to keep the header grammar strict.
+      doubles:[Number(value)/(metric==='CLS'?1000:1),Number(first),Number(end)]
     });
   } catch { /* Telemetry must never interfere with a visit. */ }
   return new Response(null,{status:204,headers});

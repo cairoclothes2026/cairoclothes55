@@ -3,14 +3,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CatalogData } from './catalog';
 import { sharePublicRead } from './catalog-pending';
-import { publicReader } from './catalog-client';
-import { readDiscoveryPage, type DiscoveryFilters } from './catalog-reader';
+import { requestDiscoveryPage } from './discovery-request';
+import type { DiscoveryFilters } from './catalog-reader';
 import type { PageBookmark } from './discovery-state';
 
 export type PreparedPage = { key: string; data: CatalogData };
 export async function prepareSearch(key: string, term: string): Promise<PreparedPage> {
   const filters = { ...JSON.parse(key), query: term };
-  const data = await readDiscoveryPage(publicReader(), filters);
+  const data = await requestDiscoveryPage(filters);
   return { key: JSON.stringify(filters), data };
 }
 
@@ -63,7 +63,7 @@ export function useDiscoveryPage(
         const after = data?.discovery?.after ?? resume?.after;
         if (data && after && Number.isFinite(data.discovery?.total)) filters.skipTotal = true;
         const next = await sharePublicRead(`page:${JSON.stringify([key, after, refresh])}`, signal, shared =>
-          readDiscoveryPage(publicReader(), filters, after, shared));
+          requestDiscoveryPage(filters, after, shared));
         if (signal.aborted) return;
         const bookmarks = state?.bookmarks ?? [];
         const start = data?.products.length ?? 0;
@@ -76,24 +76,31 @@ export function useDiscoveryPage(
     return () => { clearTimeout(timer); controller.abort(); };
   }, [data, key, refresh, request, needsPage, resume, state]);
 
-  return { data, error, bookmarks: state?.bookmarks, loading: needsPage, retry: () => setLoaded(current => current && { ...current, error: false }) };
+  return { data, error, bookmarks: state?.bookmarks, loading: needsPage, retry: () => {
+    if (state?.error) setLoaded(current => current === state ? { ...state, error: false } : current);
+  } };
 }
 
 // A saved comparison may point well beyond the first page or current filter.
 export function useComparisonRecords(ids: string[]) {
   const key = ids.filter(id => /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id)).slice(0, 3).join(',');
-  const [state, setState] = useState<(PageState & { key: string }) | null>(null);
-  const [attempt, retry] = useState(0);
+  const request = useMemo(() => ({ key }), [key]);
+  const [state, setState] = useState<{ request: typeof request; data: CatalogData | null } | null>(null);
+  const current = state?.request === request ? state : null;
+  const loading = Boolean(key) && !current;
   useEffect(() => {
-    if (!key) return;
+    if (!loading) return;
     const controller = new AbortController();
     const { signal } = controller;
-    sharePublicRead(`compare:${key}`, signal, shared =>
-      readDiscoveryPage(publicReader(), { ids: key.split(',') }, undefined, shared))
-      .then(data => { if (!signal.aborted) setState({ key, data }); })
-      .catch(() => { if (!signal.aborted) setState({ key, data: null, error: true }); });
+    sharePublicRead(`compare:${request.key}`, signal, shared =>
+      requestDiscoveryPage({ ids: request.key.split(',') }, undefined, shared))
+      .then(data => { if (!signal.aborted) setState({ request, data }); })
+      .catch(() => { if (!signal.aborted) setState({ request, data: null }); });
     return () => controller.abort();
-  }, [key, attempt]);
-  const current = state?.key === key ? state : null;
-  return { data: current?.data, ready: !key || Boolean(current?.data), error: current?.error, retry: () => retry(n => n + 1) };
+  }, [request, loading]);
+  // Only the visible failure can be retried. A second click cannot restart
+  // the pending read or discard a later successful comparison.
+  const error = current?.data === null;
+  const retry = () => { if (error) setState(previous => previous === current ? null : previous); };
+  return { data: current?.data, ready: !key || Boolean(current?.data), loading, error, retry };
 }

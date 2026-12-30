@@ -1,4 +1,5 @@
 import { StoreAreaSelect } from './StoreAreaSelect';
+import { StoreAddress } from './StoreAddress';
 import { CatalogRetry } from './CatalogRetry';
 import type { DirectoryCategory } from '@/lib/directory-inventory';
 
@@ -63,22 +64,13 @@ export function StoreDirectory({ locale, catalog, category, area: selectedArea, 
         <div className="directory-grid cc-store-tiles">
           {stores.map((store, position) => {
             const area = areas.find((item) => item.id === store.areaId)?.[locale];
-            const street = (ar ? store.addressAr : store.addressEn)?.trim() || store.addressAr?.trim() || store.addressEn?.trim();
-            const address = [street, area && !street?.toLowerCase().includes(area.toLowerCase()) ? area : null]
-              .filter(Boolean).join(ar ? '، ' : ', ');
             const description = ar ? store.descriptionAr : store.descriptionEn;
             return (
               <a key={store.id} href={`/${locale}/stores/${store.slug}`} className="directory-card">
                 <CatalogImage priority={position === 0} nearViewport={position >= 6} image={store.image} width={560} height={420} sizes="(max-width: 1280px) 31vw, 396px" alt="" />
                 <div>
                   <h2><bdi>{store[locale]}</bdi></h2>
-                  {address && <p className="cc-directory-address">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                      <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.8" />
-                    </svg>
-                    {area && <bdi className="cc-compact-area">{area}</bdi>}
-                    <bdi className={area ? 'cc-full-address' : undefined}>{address}</bdi>
-                  </p>}
+                  <StoreAddress locale={locale} area={area} store={store} />
                   {description && <p className="cc-store-description">{description}</p>}
                   <b>{store.products} {ar ? 'قطعة' : store.products === 1 ? 'piece' : 'pieces'}</b>
                 </div>

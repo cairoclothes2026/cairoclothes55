@@ -8,7 +8,6 @@ import { ReportListing } from './ReportListing';
 import { PageBrand } from '@/components/PageBrand';
 import { DemoNotice } from '@/components/home/HomeSections';
 import { CatalogImage } from '@/components/CatalogImage';
-import '@/components/home/home.css';
 import { useCatalog } from '@/lib/catalog-client';
 import { CatalogRetry } from './CatalogRetry';
 import type { CatalogData, Locale } from '@/lib/catalog';

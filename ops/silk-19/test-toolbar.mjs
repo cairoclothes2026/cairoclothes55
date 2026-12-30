@@ -6,16 +6,27 @@ const read = name => readFileSync(new URL(name,root),'utf8').replaceAll('\r\n','
 const names = ["cc-header-16.css","cc-interface-16.css","cc-interface-16.mjs","cc-nav-16.mjs"];
 const assets = Object.fromEntries(names.map(name=>['/'+name, read('public/'+name)]));
 const entries = ['_next/static/worker-entry-_JldUzuT.js','_next/static/layout-CP-Swm2_.js'];
-const layouts = ['app/(default)/layout.tsx','app/[locale]/layout.tsx'].map(path=>{
-  // Reconstruct the v16.1 fixture from the current layout.
-  const layout=read(path).replaceAll('-17.','-16.')
-    .replace('cc-header-16.css?v=2','cc-header-16.css')
-    .replace('cc-interface-16.css?v=6','cc-interface-16.css?v=2')
-    .replace('cc-interface-16.mjs?v=6','cc-interface-16.mjs')
-    .replace(/^.*cc-strip-16.*\n/m,'');
-  assert.equal(layout.match(/href="\/cc-interface-16\.css\?v=2"/g)?.length,1);
-  return layout;
-});
+// Exercise the live SSR registration independently of the historical v16 adapter.
+const styles = read('components/StorefrontStyles.tsx');
+const sheets = ['/cc-header-17.css?v=2', '/cc-interface-17.css?v=6', '/cc-strip-17.css?v=4'];
+assert.deepEqual([...styles.matchAll(/'(\/cc-[^']+\.css\?v=\d+)'/g)].map(match=>match[1]),sheets);
+assert.match(styles,/preinit\(href,.*as: 'style'.*precedence: 'storefront'/);
+const builds = read('ops/silk-19/build-assets.mjs');
+for(const name of [...sheets,'/cc-interface-17.mjs','/cc-nav-17.mjs','/cc-hero-23.mjs']){
+  const file = name.slice(1).split('?')[0];
+  assert.ok(builds.includes('"'+file+'"') && read('public/'+file).length > 0,file);
+}
+for (const path of ['app/(default)/layout.tsx','app/[locale]/layout.tsx']){
+  const layout=read(path);
+  assert.equal(layout.split('<StorefrontStyles />').length,2);
+  assert.equal(layout.split('src="/cc-interface-17.mjs?v=6"').length,2);
+  assert.doesNotMatch(layout,/cc-(?:interface|header|nav)-16/);
+}
+assert.match(read('public/cc-interface-17.mjs'),/cc-nav-17\.mjs/);
+assert.match(read('public/cc-nav-17.mjs'),/ccu-language/);
+// Keep the archived migration's exact input rather than synthesizing it
+// from production layouts whose registration API has since changed.
+const layouts = entries.map(name=>name+'<link href="/cc-header-16.css"><link href="/cc-interface-16.css?v=2"><script src="/cc-interface-16.mjs"></script>');
 const unversioned=layouts.map(html=>html.replace('cc-interface-16.css?v=2','cc-interface-16.css'));
 const mods = new Map(Array.from({length:223},(_,i)=>[i,'fixture']));
 mods.set('cc-protected.js','entry');
@@ -50,6 +61,6 @@ assert.ok(assets['/cc-interface-16.mjs'].includes('/cc-nav-16.mjs'));
 const header=assets['/cc-header-16.css'];
 assert.match(header,/cc-field-left 8s linear infinite/);
 assert.match(header,/linear-gradient\(to bottom|linear-gradient\(180deg|linear-gradient\(\s*(?:rgba|#)/);
-assert.ok(read('components/HomePage.tsx').includes('cc-hero-22.mjs'));
+assert.ok(read('components/HomePage.tsx').includes('cc-hero-23.mjs'));
 for(const name of names) assert.ok(read('ops/silk-19/build-assets.mjs').includes('"'+name+'"'));
 console.log('Pass: guarded toolbar update, both layouts, language link, gradient, retained hero and prior assets');

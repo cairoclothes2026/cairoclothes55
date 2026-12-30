@@ -9,8 +9,8 @@ const fixture = 'data:text/javascript,' + encodeURIComponent(`
   export const api = {};
   export const createSupabaseBrowserClient = () => api;
   export const readSearchSettings = async () => ({ hide_guest_search: api.hidden });
-  export const publicReader = () => api;
-  export const readDiscoveryPage = async (db, filters, after, signal) => {
+  export const requestDiscoveryPage = async (filters, after, signal) => {
+    const db = api;
     db.reads.push({ filters, after });
     if (db.onRead) return db.onRead(filters, signal);
     return { products: [{ id: db.reads.length }], stores: [] };
@@ -18,20 +18,21 @@ const fixture = 'data:text/javascript,' + encodeURIComponent(`
 `);
 const hooks = registerHooks({
   resolve(id, context, next) {
-    if (['./supabase', './search-settings', './catalog-reader', './catalog-client'].includes(id)) return next(fixture, context);
+    if (['./supabase', './search-settings', './discovery-request'].includes(id)) return next(fixture, context);
     if (id.startsWith('./') && context.parentURL?.includes('/lib/')) id += '.ts';
     return next(id, context);
   },
 });
 const { api } = await import(fixture);
 const { useWeeklySearch } = await import('../lib/use-weekly-search.ts');
-const { useDiscoveryPage, prepareSearch } = await import('../lib/use-discovery-page.ts');
+const { useDiscoveryHistory } = await import('../lib/use-discovery-history.ts');
+const { useComparisonRecords, useDiscoveryPage, prepareSearch } = await import('../lib/use-discovery-page.ts');
 hooks.deregister();
 
 // Mount real React hooks without rendering any DOM nodes.
-async function mount(t, owner) {
+async function mount(t, owner, historyOptions = { ready: false, restoring: null }) {
   const doc = Object.assign(new EventTarget(), { nodeType: 9, documentElement: {} });
-  globalThis.window = doc.defaultView = { document: doc, HTMLIFrameElement: class {} };
+  globalThis.window = doc.defaultView = Object.assign(new EventTarget(), { document: doc, HTMLIFrameElement: class {} });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const root = createRoot(Object.assign(new EventTarget(), { nodeType: 1, tagName: 'DIV', ownerDocument: doc }));
   t.after(async () => {
@@ -41,16 +42,18 @@ async function mount(t, owner) {
   });
   const initial = { source: 'database', products: [], stores: [] };
   const current = {
-    render: account => act(async () => root.render(createElement(Probe, { account }))),
+    render: (account, ids = []) => act(async () => root.render(createElement(Probe, { account, ids }))),
     filter: size => act(async () => root.render(createElement(Probe, { account: owner, size }))),
     submit: async term => {
       await act(() => current.search.setDraft(term));
       await act(() => current.search.submit(value => prepareSearch('{"query":""}', value)));
     },
   };
-  function Probe({ account, size }) {
+  function Probe({ account, size, ids = [] }) {
     const search = useWeeklySearch(account, true);
+    current.cancelRestore = useDiscoveryHistory(historyOptions);
     current.search = search;
+    current.comparison = useComparisonRecords(ids);
     current.page = useDiscoveryPage(initial, JSON.stringify({ query: search.term, size }), !search.term && !size, 20, search.refresh, search.prepared);
     return null;
   }
@@ -69,6 +72,31 @@ async function mount(t, owner) {
   await current.render(owner);
   return current;
 }
+
+test('a new action cancels the pending Back scroll and the larger result window', async t => {
+  const state = { account: 'customer', term: 'shirt', category: null, price: '', available: false,
+    size: '', limit: 40, offset: 270, attributes: { color: '', fabric: '', pattern: '', piece_type: '' } };
+  const frames = [];
+  globalThis.requestAnimationFrame = callback => frames.push(callback);
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.history = { state: { ccDiscovery: state } };
+  t.mock.method(performance, 'getEntriesByType', () => [{ type: 'back_forward' }]);
+  const restored = [];
+  const options = { ready: true, restoring: null, filters: state,
+    apply: saved => restored.push(saved.limit), finish: () => assert.fail('late restore') };
+  const view = await mount(t, 'customer', options);
+  t.after(() => {
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+    delete globalThis.history;
+  });
+  await act(() => frames.shift()());
+  assert.deepEqual(restored, [40]);
+  options.restoring = 40;
+  await view.render('customer');
+  view.cancelRestore();
+  await act(() => frames.shift()());
+});
 
 test('repeating the active query refreshes the first page on a single weekly credit', async t => {
   const view = await mount(t, 'customer');
@@ -176,4 +204,27 @@ test('only valid 499/500 searches consume a credit; 501 and failed first pages d
   assert.equal(view.search.message, 'error');
   assert.equal(api.requests.length, 2);
   assert.equal(view.search.remaining, 3);
+});
+
+test('a comparison retry clears the error and duplicate clicks cannot restart the read', async t => {
+  const view = await mount(t, 'customer');
+  const id = '12345678-1234-1234-1234-123456789abc';
+  api.onRead = () => { throw new Error('offline'); };
+  await view.render('customer', [id]);
+  assert.equal(view.comparison.error, true);
+  assert.equal(view.comparison.ready, false);
+  const pending = Promise.withResolvers();
+  api.onRead = () => pending.promise;
+  const retry = view.comparison.retry;
+  await act(() => retry());
+  assert.equal(view.comparison.error, false);
+  assert.equal(view.comparison.loading, true);
+  await act(() => { retry(); view.comparison.retry(); });
+  assert.equal(api.reads.length, 2);
+  await act(() => pending.resolve({ products: [{ id }], stores: [] }));
+  await act(() => retry());
+  assert.equal(view.comparison.data.products[0].id, id);
+  assert.equal(view.comparison.ready, true);
+  assert.equal(view.comparison.loading, false);
+  assert.equal(api.reads.length, 2);
 });

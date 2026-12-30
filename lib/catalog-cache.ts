@@ -117,9 +117,12 @@ export async function readVersionedCatalog(
 }
 
 function publicSnapshot(result: CatalogData, scope: string, healthy: boolean) {
+  // A successful search with no matches is still a complete page. A keyed
+  // empty response becomes obsolete on the next product or shop revision.
+  const emptySearch = scope.startsWith('paged:discovery-v1:') && result.discovery?.total === 0;
   const areaList = scope === 'catalog:areas' && result.areas.length > 0;
   if (!healthy || result.source !== 'database' || result.products.length > 500 || result.stores.length > 500 ||
-    (!result.products.length && !areaList && !(scope.startsWith('paged:') && result.stores.length) && !/^(catalog:(all|discovery|discovery-v2)|category:(men|women|kids))$/.test(scope))) return null;
+    (!result.products.length && !areaList && !emptySearch && !(scope.startsWith('paged:') && result.stores.length) && !/^(catalog:(all|discovery|discovery-v2)|category:(men|women|kids))$/.test(scope))) return null;
   const json = JSON.stringify(result);
   return new TextEncoder().encode(json).byteLength <= 524288 ? json : null;
 }

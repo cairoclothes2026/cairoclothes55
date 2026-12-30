@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { Area, CatalogData, Locale, Product } from '@/lib/catalog';
 import { catalogImageUrl, IMAGE_FALLBACK } from '@/lib/catalog-image-url';
 import { productImagePath } from '@/lib/product-image-path';
+import { homePath } from '@/lib/home-path';
 
 const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
@@ -32,14 +33,21 @@ export function canIndexSite() {
   return canIndexHome() && hasPublicDatabase;
 }
 
-// Only Arabic URLs can open directly. Internal English pages must not advertise
-// the redirecting /en URL as canonical or publish one-way hreflang links.
-export function localizedAlternates(locale: Locale, route: string) {
-  if (!SITE_ORIGIN || locale !== 'ar') return undefined;
-  return {
-    canonical: route,
-    languages: { ar: route, 'x-default': route },
-  };
+// The home page is the sole exception to the /<locale>/<path> convention.
+// Use the same pair in HTML and XML, including encoded slugs and pagination.
+export function languageRoutes(path: string) {
+  const ar = path ? '/ar' + path : homePath('ar');
+  const en = path ? '/en' + path : homePath('en');
+  return { ar, en, 'x-default': ar };
+}
+
+export function localizedAlternates(locale: Locale, route: string, index = false) {
+  if (!SITE_ORIGIN) return undefined;
+  const home = route === homePath(locale);
+  if (!home && !route.startsWith(`/${locale}/`)) return undefined;
+  // Private and filtered pages must not join a public language cluster.
+  if (!index) return { canonical: route };
+  return { canonical: route, languages: languageRoutes(home ? '' : route.slice(3)) };
 }
 
 export function safeJsonLd(value: unknown) {
@@ -62,7 +70,6 @@ export const categoryLabels = {
 } as const;
 
 // Catalog pages use the same path for canonical, sharing, and language tags.
-// The public entry policy in proxy.ts still sends external English visits to Arabic.
 export function catalogMetadata({
   locale, path, title, description, index, image,
 }: {
@@ -77,8 +84,8 @@ export function catalogMetadata({
   return {
     title,
     description,
-    alternates: localizedAlternates(locale, route),
-    robots: { index: locale === 'ar' && index, follow: true },
+    alternates: localizedAlternates(locale, route, index),
+    robots: { index, follow: true },
     openGraph: {
       type: 'website',
       siteName: 'CAIRO CLOTHES',
