@@ -6,8 +6,9 @@ import {validId,record,recordPhotoFailure} from "./metrics.js";
 import artwork from "./silk-assets.js";
 
 function staticArt(text,path,head,range){
-  const binary=/\.(?:webp|png|ico|webm)$/.test(path);
-  const type=path.endsWith('.ico')?'image/x-icon':path.endsWith('.png')?'image/png':path.endsWith('.webm')?'video/webm':binary?'image/webp':/\.m?js$/.test(path)?'text/javascript; charset=utf-8':
+  const binary=/\.(?:webp|png|ico|webm|woff2)$/.test(path);
+  const type=path.endsWith('.woff2')?'font/woff2':path.endsWith('.txt')?'text/plain; charset=utf-8':
+    path.endsWith('.ico')?'image/x-icon':path.endsWith('.png')?'image/png':path.endsWith('.webm')?'video/webm':binary?'image/webp':/\.m?js$/.test(path)?'text/javascript; charset=utf-8':
     path.endsWith('.css')?'text/css; charset=utf-8':'image/svg+xml; charset=utf-8';
   // One decoded film serves every visitor of this worker: it is several megabytes.
   const film=path.endsWith('.webm'),whole=film&&!head?films[path]??=Buffer.from(text,'base64'):null;
@@ -104,6 +105,12 @@ const storefront = {
     if(read && artwork[frame] && ['/images/cc-walk-frame-21.webp','/images/cc-walk-frame-17-3.webp','/images/cc-walk-frame-17-2.webp','/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp',
       '/images/cairo-shopping-hero.webp','/images/cairo-shopping-hero-framed.webp','/images/cairo-shopping-hero.png'].includes(path)){
       const response=staticArt(artwork[frame],frame,request.method==="HEAD");
+      response.headers.set('Cache-Control','public, no-cache');
+      return response;
+    }
+    // Old cached documents must still start the current film.
+    if(read && path==='/cc-hero-22.mjs' && artwork['/cc-hero-23.mjs']){
+      const response=staticArt(artwork['/cc-hero-23.mjs'],path,request.method==="HEAD");
       response.headers.set('Cache-Control','public, no-cache');
       return response;
     }

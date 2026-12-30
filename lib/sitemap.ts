@@ -1,5 +1,4 @@
-import { absoluteSiteUrl, canIndexHome, canIndexSite, categoryLabels } from '@/lib/site-seo';
-import { homePath } from '@/lib/home-path';
+import { absoluteSiteUrl, canIndexHome, canIndexSite, categoryLabels, languageRoutes } from '@/lib/site-seo';
 
 const kinds = ['products', 'stores', 'locations'] as const;
 type Kind = (typeof kinds)[number];
@@ -18,22 +17,26 @@ const namespace = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 
 function documentXml(root: 'sitemapindex' | 'urlset', entries: string[]) {
   if (entries.length > limit) throw Error('Sitemap too large');
-  return xmlHeader + '<' + root + ' xmlns="' + namespace + '">\n' +
+  const languages = root === 'urlset' ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : '';
+  return xmlHeader + '<' + root + ' xmlns="' + namespace + '"' + languages + '>\n' +
     entries.join('\n') + '\n</' + root + '>\n';
 }
 
-function loc(path: string) {
+function xmlUrl(path: string) {
   const url = absoluteSiteUrl(path);
   if (!url || url.length >= 2048) throw Error('Invalid sitemap URL');
-  return '<loc>' + url.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;').replaceAll("'", '&apos;') + '</loc>';
+  return url.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 }
 
-function entry(path: string, changed?: unknown) {
+function entries(path: string, changed?: unknown) {
   const ms = typeof changed === 'string' ? Date.parse(changed) : NaN;
   const lastmod = Number.isFinite(ms) && ms <= Date.now()
     ? '<lastmod>' + new Date(ms).toISOString() + '</lastmod>' : '';
-  return '<url>' + loc(path) + lastmod + '</url>';
+  const paths = languageRoutes(path);
+  const links = Object.entries(paths).map(([language, href]) =>
+    `<xhtml:link rel="alternate" hreflang="${language}" href="${xmlUrl(href)}"/>`).join('');
+  return [paths.ar, paths.en].map(href => `<url><loc>${xmlUrl(href)}</loc>${lastmod}${links}</url>`);
 }
 
 // Always use public anonymous credentials. Never forward a crawler's cookies or auth.
@@ -77,15 +80,15 @@ function indexXml(data: Summary) {
     for (let page = 1; page <= count; page++) parts.push(kind + '-' + page + '.xml');
   }
   // No synthetic modification times for the XML files themselves.
-  return documentXml('sitemapindex', parts.map(part => '<sitemap>' + loc('/sitemap/' + part) + '</sitemap>'));
+  return documentXml('sitemapindex', parts.map(part => '<sitemap><loc>' + xmlUrl('/sitemap/' + part) + '</loc></sitemap>'));
 }
 
 function pagesXml(data: Summary) {
-  const urls = [entry(homePath('ar'), data.latest), entry('/ar/about')];
-  if (data.stores > 0) urls.push(entry('/ar/stores', data.latest));
+  const urls = [...entries('', data.latest), ...entries('/about')];
+  if (data.stores > 0) urls.push(...entries('/stores', data.latest));
   for (const category of Object.keys(categoryLabels)) {
     if (Object.hasOwn(data.categories, category)) {
-      urls.push(entry('/ar/' + category, data.categories[category]));
+      urls.push(...entries('/' + category, data.categories[category]));
     }
   }
   return documentXml('urlset', urls);
@@ -99,11 +102,11 @@ async function partXml(part: string) {
   const rows = await projection(kind, Number(match[2]));
   if (!Array.isArray(rows) || rows.length > pageSize) throw Error('Invalid sitemap part');
   if (!rows.length) return null;
-  return documentXml('urlset', rows.map(row => {
+  return documentXml('urlset', rows.flatMap(row => {
     if (!row || typeof row.id !== 'string' || !row.id || row.id === '.' || row.id === '..') {
       throw Error('Invalid sitemap row');
     }
-    return entry('/ar/' + kind + '/' + encodeURIComponent(row.id), row.changed);
+    return entries('/' + kind + '/' + encodeURIComponent(row.id), row.changed);
   }));
 }
 

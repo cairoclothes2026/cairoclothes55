@@ -40,7 +40,7 @@ export default async function LocaleLayout({
         <script type="module" async src="/cc-interface-17.mjs?v=6" />
         <link rel="preload" href="/fonts/Impact.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
         {locale === 'ar' && (
-          <link rel="preload" href="/fonts/Alyamama-Regular.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
+          <link rel="preload" href="/fonts/Alyamama-Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         )}
       </head>
       <body>

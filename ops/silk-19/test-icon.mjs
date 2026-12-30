@@ -5,7 +5,7 @@ const raw=src('./cc-release.js');
 const png='/cairo-clothes-hanger.png',ico='/favicon.ico';
 const readAsset=route=>readFileSync(new URL('../../public'+route,import.meta.url)).toString('base64');
 const assets=Object.fromEntries([png,ico].map(route=>[route,readAsset(route)]));
-const site=Function('app','artwork',raw.slice(raw.indexOf('function staticArt')).replace('export default {','return {'))({},assets);
+const site=Function('app','artwork',raw.slice(raw.indexOf('function staticArt')).replace('export default storefront;','return storefront;'))({},assets);
 const paths=[png,ico,'/cairo-clothes-shirt.png','/cairo-clothes-mark.png','/favicon.png','/icon.png','/apple-icon.png','/apple-touch-icon.png'];
 for(const url of paths){
   assert.ok(readAsset(url)===assets[url===ico?ico:png], 'Stale public icon: '+url);

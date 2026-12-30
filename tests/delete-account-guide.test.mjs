@@ -28,7 +28,7 @@ const draftPath = 'app/[locale]/delete-account/DeletionRequest.tsx';
 function requestComponent(ready) {
   return load(draftPath, {
     react: { useState: () => [null, () => {}], useSyncExternalStore: (_, browser, server) => ready ? browser() : server() },
-    './guide.module.css': { default: {} },
+    './request.module.css': { default: {} },
   });
 }
 

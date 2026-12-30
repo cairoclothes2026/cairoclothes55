@@ -13,7 +13,7 @@ for(const path of retired) {
   assert.ok(!text('./build-assets.mjs').includes(path.slice(1)));
   assert.ok(!text('./consumer.js').includes(path));
 }
-for(const url of ['/cc-hero-22.mjs',film])assert.ok(text('./consumer.js').includes(url));
+for(const url of ['/cc-hero-23.mjs',film])assert.ok(text('./consumer.js').includes(url));
 const release=text('./cc-release.js');
 const run=Function('app','artwork',release.slice(release.indexOf('function staticArt')).replace('export default storefront;','return storefront;'));
 const site=run({fetch(){throw Error('Retired image leaked to the old asset store')}},{[frame]:bytes.toString('base64'),[film]:walk.toString('base64')});

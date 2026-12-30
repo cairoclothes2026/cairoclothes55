@@ -4,7 +4,6 @@ import { useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type { Area, Locale } from '@/lib/catalog';
 import { AreaSelect } from './AreaSelect';
-import './store-directory-area.css';
 
 const phone = '(max-width: 600px)';
 function subscribe(notify: () => void) {

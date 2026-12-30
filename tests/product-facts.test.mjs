@@ -41,7 +41,7 @@ const profile = load('components/ProductProfile.tsx', {
   '@/lib/catalog-client': { useCatalog: data => ({ data }) }, '@/lib/whatsapp': contact,
   './WhatsAppLink': { WhatsAppLink: stub }, './StoreDirections': { StoreDirections: stub },
   './ReportListing': { ReportListing: stub }, './CatalogRetry': { CatalogRetry: stub },
-  '@/components/home/home.css': {}, '@/components/PageBrand': { PageBrand: stub },
+  '@/components/PageBrand': { PageBrand: stub },
   '@/components/CatalogImage': { CatalogImage: stub }, '@/components/home/HomeSections': { DemoNotice: stub },
 });
 const store = { id: 's', slug: 'shop', ar: 'المحل', en: 'Shop', areaId: 'a', addressAr: 'شارع النيل', addressEn: 'Nile Street' };
@@ -51,6 +51,7 @@ const item = { id: 'p', storeId: 's', category: 'men', ar: 'قميص', en: 'Shir
 async function render(locale, product) {
   let graph;
   const { default: Page } = load('app/[locale]/products/[id]/page.tsx', {
+    '@/components/home/home.css': {},
     'next/server': { connection: stub }, 'next/navigation': { notFound: assert.fail },
     '@/components/ProductProfile': profile, '@/components/JsonLd': { JsonLd: ({ data }) => { graph = data['@graph']; return null; } },
     '@/lib/catalog-server': { getPublicCatalog: () => ({ source: 'database', products: [product], stores: [store], areas: [area] }) },

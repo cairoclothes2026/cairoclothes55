@@ -30,7 +30,10 @@ export async function publicRead(
       global: {
         fetch: async (input, init) => {
           try {
-            const response = await fetch(input, { ...(init ?? {}), cache: 'no-store' });
+            // The Worker has no browser cookie jar. Only the anonymous client's
+            // headers are sent. Stop redirects before forwarding them to any other origin.
+            const response = await fetch(input, { ...(init ?? {}), cache: 'no-store', credentials: 'omit', redirect: 'manual' });
+            if (response.status >= 300 && response.status < 400) throw new Error('unexpected_catalog_redirect');
             if (!response.ok) healthy = false;
             return response;
           } catch (error) { healthy = false; throw error; }

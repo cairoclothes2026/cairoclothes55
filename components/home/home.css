@@ -4,7 +4,7 @@
 
 @font-face {
   font-family: 'Aref Ruqaa';
-  src: url('/fonts/ArefRuqaa-Regular.ttf') format('truetype');
+  src: url('/fonts/ArefRuqaa-Regular.woff2') format('woff2');
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -1642,7 +1642,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 }
 
 /* The family's 16:9 frame is as wide as the hero, but on short screens it shrinks
-   before a head or a shoe is cut. cc-hero-22.mjs lays the film over the picture in
+   before a head or a shoe is cut. cc-hero-23.mjs lays the film over the picture in
    the same box. English mirrors both, so the frame always fades out under the words. */
 @media (min-width: 621px) {
   .cc-home[lang] .cc-home-first-screen .cc-hero-media { container-type: size; overflow: hidden; }

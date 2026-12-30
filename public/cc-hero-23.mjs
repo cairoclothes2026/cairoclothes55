@@ -50,6 +50,7 @@ function canPlay(lang) {
 function attach(media, lang) {
   const hero = media.closest('.cc-hero');
   const ar = lang === 'ar';
+  const still = media.querySelector('img');
   const video = document.createElement('video');
   video.muted = video.loop = video.playsInline = video.disablePictureInPicture = true;
   video.setAttribute('aria-hidden', 'true');
@@ -88,6 +89,7 @@ function attach(media, lang) {
     document.removeEventListener('visibilitychange', sync);
     video.pause();
     video.remove();
+    still.style.opacity = '';
     button.remove();
   }
 
@@ -99,7 +101,11 @@ function attach(media, lang) {
       video.addEventListener('error', close, { once: true });
       video.src = endless(video, film);
       video.currentTime = pausedAt ?? 0;
-      // The picture shows through until the film paints the same first frame.
+      // The picture shows through until the film paints. The film fades out under the
+      // words, so the picture then leaves, or its shops would stand still behind them.
+      const uncover = () => { if (!closed) still.style.opacity = '0'; };
+      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(uncover);
+      else video.addEventListener('loadeddata', uncover, { once: true });
       media.append(video);
       describe();
       hero.append(button);

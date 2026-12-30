@@ -6,6 +6,43 @@ const site='https://shop.invalid';
 const req=(path,method='GET',headers={})=>new Request(site+path,{method,headers});
 const write={origin:site,'content-type':'application/json'};
 const product='/api/merchant/products';
+test('public catalog bursts never block unrelated operations or capture request contents', async () => {
+  let now = Date.now();
+  const events = [];
+  const worker = wrapSite({ fetch: async () => new Response(null, { status: 204 }) }, () => now);
+  const submit = path => worker.fetch(req(path, 'POST', write), { CC_PERF: { writeDataPoint: e => events.push(e) } });
+  const path = '/api/catalog/page';
+  for (let i = 0; i < 96; i++) assert.equal((await submit(path)).status, 204);
+  const wait = await submit(path + '/?q=private');
+  assert.equal(wait.status, 429);
+  assert.equal(wait.headers.get('Retry-After'), '1');
+  assert.equal((await submit(product)).status, 204);
+  assert.equal((await submit('/api/ui-timing')).status, 204);
+  assert.equal(JSON.stringify(events).includes('private'), false);
+  assert.deepEqual(events.map(e => e.blobs), [['api-failure','catalog']]);
+  now += 1000;
+  assert.equal((await submit(path)).status, 204);
+});
+
+test('catalog outages emit one aggregate signal and cool down independently of analytics failures', async () => {
+  let now = Date.now();
+  const incidents = [];
+  const worker = wrapSite({ fetch: async () => new Response(null, { status: 503 }) }, () => now);
+  const env = { CC_PERF: { writeDataPoint(e) {
+    if (e.indexes[0] === 'catalog') incidents.push(e);
+    throw Error('unavailable');
+  } } };
+  const fail = () => worker.fetch(req('/api/catalog/page', 'POST', write), env);
+  for (let i = 0; i < 4; i++) await fail();
+  now += 60_000;
+  assert.equal((await fail()).status, 503);
+  assert.equal(incidents.length, 0);
+  for (let i = 0; i < 15; i++) await fail();
+  assert.deepEqual(incidents.map(e => e.blobs), [['catalog', 'repeated_failures']]);
+  now += 300_000;
+  for (let i = 0; i < 5; i++) await fail();
+  assert.equal(incidents.length, 2);
+});
 test('denial diagnostics are sampled, anonymous and independent of the actual denial', async () => {
   let time = 0;
   const events = [];

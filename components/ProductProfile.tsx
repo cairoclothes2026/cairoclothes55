@@ -10,7 +10,6 @@ import { CatalogImage } from '@/components/CatalogImage';
 import { DemoNotice } from '@/components/home/HomeSections';
 import { useCatalog } from '@/lib/catalog-client';
 import { CatalogRetry } from './CatalogRetry';
-import '@/components/home/home.css';
 import type { CatalogData, Locale } from '@/lib/catalog';
 import { formatNumber, salePrice } from '@/lib/number-format';
 import { productFacts } from '@/lib/product-facts';

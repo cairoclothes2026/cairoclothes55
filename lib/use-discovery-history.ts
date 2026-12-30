@@ -69,7 +69,17 @@ export function useDiscoveryHistory(options: HistoryOptions) {
   });
   useEffect(() => {
     if (restoring === null || loading) return;
-    const frame = requestAnimationFrame(() => scroll(restoring));
+    const frame = requestAnimationFrame(() => {
+      if (returnOffset.current !== null) scroll(restoring);
+    });
     return () => cancelAnimationFrame(frame);
   }, [loading, restoring]);
+
+  // A submitted search or clear action always takes precedence over a
+  // still-loading browser Back window, including its scheduled scroll.
+  return function cancelRestore() {
+    didRestore.current = true;
+    returnOffset.current = null;
+    returnAnchor.current = null;
+  };
 }

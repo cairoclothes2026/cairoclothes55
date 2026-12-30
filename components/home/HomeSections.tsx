@@ -50,7 +50,7 @@ export function Hero({ locale }: { locale: Locale }) {
       </div>
       <figure className="cc-hero-media" role="img"
         aria-label={t(locale, 'رجل وسيدة تتوسطهما طفلة بفستان برتقالي في شارع محلات ملابس بالقاهرة', 'A man and woman walking with a girl in an orange dress between them, outside Cairo clothing shops')}>
-        {/* Phones hide the hero, so they skip the picture. cc-hero-22.mjs adds the film. */}
+        {/* Phones hide the hero, so they skip the picture. cc-hero-23.mjs adds the film. */}
         <picture>
           <source media="(max-width: 600px)" srcSet="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" />
           <Image src={still} alt="" width={1920} height={1080} loading="eager" fetchPriority="high" unoptimized />

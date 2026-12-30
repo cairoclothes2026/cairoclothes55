@@ -34,12 +34,13 @@ export async function generateMetadata({ params }: PageProps) {
   if (locale !== 'ar' && locale !== 'en') notFound();
   const route = '/' + locale + '/about';
   const text = copy[locale];
+  const index = canIndexHome();
   return {
     title: { absolute: locale === 'ar' ? 'عن كايرو كلوثز | CAIRO CLOTHES' : text.title },
     description: text.summary,
-    alternates: localizedAlternates(locale, route),
+    alternates: localizedAlternates(locale, route, index),
     openGraph: { type: 'website' as const, siteName: 'CAIRO CLOTHES', title: text.title, description: text.summary, url: absoluteSiteUrl(route) },
-    robots: { index: locale === 'ar' && canIndexHome(), follow: true },
+    robots: { index, follow: true },
   };
 }
 

@@ -9,8 +9,8 @@ test('local text faces swap in and only Arabic routes preload the Arabic font', 
   const css = read('app/globals.css') + read('components/home/home.css');
   for (const [face] of css.matchAll(/@font-face\s*\{[^}]+\}/g)) assert.match(face, /font-display:\s*swap/);
   const layout = read('app/[locale]/layout.tsx');
-  assert.match(layout, /locale === 'ar' && \(\s*<link rel="preload" href="\/fonts\/Alyamama-Regular\.ttf"/);
-  assert.match(read('app/(default)/layout.tsx'), /rel="preload" href="\/fonts\/Alyamama-Regular\.ttf"/);
+  assert.match(layout, /locale === 'ar' && \(\s*<link rel="preload" href="\/fonts\/Alyamama-Regular\.woff2"/);
+  assert.match(read('app/(default)/layout.tsx'), /rel="preload" href="\/fonts\/Alyamama-Regular\.woff2"/);
 });
 
 test('only the leading card is promoted on category and shop grids', () => {

@@ -9,10 +9,10 @@ WHERE timestamp >= NOW() - INTERVAL '24' HOUR
 GROUP BY operation, state, response_status
 ORDER BY operation, state, response_status;
 
--- Compare interaction and content timing per device without collecting URLs.
+-- Compare timings in milliseconds and layout stability as a unitless score.
 SELECT blob1 AS metric, blob2 AS screen, SUM(_sample_interval) AS samples,
-       quantileExactWeighted(0.75)(double1, _sample_interval) AS p75_ms
+       quantileExactWeighted(0.75)(double1, _sample_interval) AS p75_value
 FROM cc_performance_v1
-WHERE timestamp >= NOW() - INTERVAL '24' HOUR AND blob1 IN ('LCP','INP')
+WHERE timestamp >= NOW() - INTERVAL '24' HOUR AND blob1 IN ('LCP','INP','CLS')
 GROUP BY metric, screen
 ORDER BY metric, screen

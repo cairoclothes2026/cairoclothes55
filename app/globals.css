@@ -2,7 +2,7 @@
 
 @font-face {
   font-family: 'Cinzel Brand';
-  src: url('/fonts/Cinzel-Regular.otf') format('opentype');
+  src: url('/fonts/Cinzel-Regular.woff2') format('woff2');
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -11,7 +11,7 @@
 
 @font-face {
   font-family: 'Cinzel Brand';
-  src: url('/fonts/Cinzel-Bold.otf') format('opentype');
+  src: url('/fonts/Cinzel-Bold.woff2') format('woff2');
   font-style: normal;
   font-weight: 700;
   font-display: swap;
@@ -29,7 +29,7 @@
 
 @font-face {
   font-family: 'Alyamama Arabic';
-  src: url('/fonts/Alyamama-Regular.ttf') format('truetype');
+  src: url('/fonts/Alyamama-Regular.woff2') format('woff2');
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -38,7 +38,7 @@
 
 @font-face {
   font-family: 'Andada Pro';
-  src: url('/fonts/AndadaPro-Regular.ttf') format('truetype');
+  src: url('/fonts/AndadaPro-Regular.woff2') format('woff2');
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -47,7 +47,7 @@
 
 @font-face {
   font-family: 'Courgette';
-  src: url('/fonts/Courgette-Regular.ttf') format('truetype');
+  src: url('/fonts/Courgette-Regular.woff2') format('woff2');
   font-style: normal;
   font-weight: 400;
   font-display: swap;

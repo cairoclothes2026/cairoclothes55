@@ -76,13 +76,16 @@ test('Bilingual visit steps, category selection and live comparison progress wor
 });
 
 test('The hero is one silent endless film over its own first frame',()=>{
-  const hero=read('public/cc-hero-22.mjs');
-  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-22.mjs'));
+  const hero=read('public/cc-hero-23.mjs');
+  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-23.mjs'));
   assert.match(hero,/video\.muted = video\.loop = video\.playsInline/);
   assert.ok(hero.includes("fetch('/cc-walk-22.webm')"));
   // Visitors can stop it, and it rests off screen and in background tabs.
   assert.match(hero,/!visible \|\| pausedAt !== null \|\| document\.hidden\) video\.pause\(\)/);
   for(const label of ['إيقاف الحركة مؤقتًا','تشغيل الحركة','Pause animation','Play animation'])assert.ok(hero.includes(label));
+  // The film fades out under the words: the picture must not stay behind it, but must return without it.
+  assert.match(hero,/requestVideoFrameCallback\(uncover\)/);
+  assert.ok(hero.includes("still.style.opacity = '0'")&&hero.includes("still.style.opacity = '';"));
   // WebM with a VP9 track and no sound, light enough for visitors to fetch whole.
   const film=readFileSync(new URL('../public/cc-walk-22.webm',import.meta.url));
   assert.equal(film.readUInt32BE(0),0x1a45dfa3);
@@ -96,7 +99,7 @@ test('The hero is one silent endless film over its own first frame',()=>{
 });
 
 test('The hero film loads early but never for reduced motion, data saving or phones',()=>{
-  const hero=read('public/cc-hero-22.mjs');
+  const hero=read('public/cc-hero-23.mjs');
   assert.match(hero,/return playable && motion\.matches && !navigator\.connection\?\.saveData && \(lang === 'ar' \? wideAR : wideEN\)\.matches/);
   assert.match(hero,/if \(canPlay\([^\n]+\)\) loadFilm\(\)\.catch/);
   assert.match(hero,/wideAR = matchMedia\('\(min-width: 621px\)'\)/);

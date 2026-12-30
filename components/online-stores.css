@@ -16,7 +16,7 @@
 .online-wrap h2, .online-wrap h3, .online-wrap p { margin: 0; }
 .online-wrap h2 { font-size: clamp(21px, 3vw, 30px); }
 .online-market a:not(.brand):not(.online-card) { color: var(--burgundy); text-decoration: underline; text-underline-offset: .2em; }
-.online-notice { padding: 12px 16px; border-inline-start: 3px solid var(--orange); color: var(--cream); background: var(--green); border-radius: 8px; }
+.online-notice { padding: 12px 16px; border-inline-start: 3px solid var(--orange); color: var(--green); background: var(--cream); border-radius: 8px; line-height: 1.7; }
 .online-wrap [role="status"] { margin-bottom: 16px; }
 .online-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 22px 0; }
 .online-market button, .online-market summary { cursor: pointer; }
@@ -49,3 +49,22 @@
 .online-market button:not(.online-action):hover:not(:disabled),
 .online-card:hover { color: var(--green); background: var(--stone); border-color: var(--green); }
 .online-market :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.online-wrap .online-samples { margin-block: 26px 10px; }
+.online-wrap > .cc-directory-address { display: flex; gap: 4px; align-items: center; margin-block: 8px 12px; overflow-wrap: anywhere; }
+.online-wrap > .cc-directory-address svg { flex: none; color: var(--orange); }
+.online-basket { display: grid; gap: 10px; overflow-wrap: anywhere; }
+.online-basket fieldset {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 8px;
+  margin: 0; min-width: 0; padding: 10px;
+  border: 1px solid var(--border); border-radius: 10px;
+}
+.online-basket label { flex: 1 1 5rem; }
+.online-basket legend { font-weight: 700; padding-inline: 5px; max-width: 100%; }
+.online-basket .online-draft { white-space: pre-line; }
+.online-market .online-basket a.cc-whatsapp {
+  display: flex; align-items: center; justify-content: center; min-height: 48px;
+  background: var(--navy); color: var(--paper); text-decoration: none;
+  border-radius: 10px; padding: 8px 12px;
+}
+.online-market .online-grid article.online-card h2 { font-size: clamp(14px, 3.5vw, 18px); }
+.online-market .online-grid article.online-card button:disabled { opacity: .65; cursor: default; }
