@@ -1590,7 +1590,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 }
 
 @media (min-width: 601px) {
-  .cc-home[lang] .cc-home-first-screen .cc-hero-media img { object-position: 16% top; }
+  .cc-home[lang] .cc-home-first-screen .cc-hero-media :is(img, video) { object-fit: cover; object-position: 0 top; }
   .cc-home[lang] .cc-hero .cc-hero-copy { background: var(--green); }
   .cc-home[lang] .cc-hero .cc-btn-ghost { background: var(--cream); color: var(--green); border-color: var(--cream); }
   .cc-home[lang] .cc-hero .cc-btn-ghost:hover { background: var(--stone); color: var(--green); }
@@ -1598,7 +1598,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home[lang] .cc-hero .cc-hero-copy :is(h1, .cc-hero-wordmark, .cc-hero-lead, .cc-eyebrow, .cc-hero-title-detail) { color: var(--paper); }
 }
 
-/* The words sit beside the family on plain ink, so the picture needs no shade.
+/* No shade over the whole picture: only a light one behind the words, further down.
    The split English tablet layout keeps its own. */
 @media (min-width: 621px) {
   .cc-home[lang='ar'] .cc-hero .cc-hero-media::after { content: none; }
@@ -1640,31 +1640,49 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   }
 }
 
-/* The film stands on the hero's lower edge, as tall as the hero. The family fills 88%
-   of its width and must stop at --cc-family-end, before the words: on squarer screens
-   the film first slides out by up to 8%, then shrinks. Its top 200 of 1280 rows only
-   continue the shop fronts, so they can fade out above the heads. cc-hero-24.mjs lays
-   the film over the picture in the same box, and English mirrors both. */
+/* The film is two equal halves: the family, and the street it has just passed, which
+   moves on behind the words. --cc-film is the width of the family's half. The film
+   stands on the hero's lower edge, as tall as the hero, and reaches its far side: on
+   short wide screens it grows and --cc-cut takes the excess off the legs, not the
+   heads. The family fills 88% of its half and must stop at --cc-family-end, before the
+   words: on squarer screens the film first slides out by up to 8%, then shrinks. The
+   top 200 of 1280 rows only continue the shop fronts, so they can fade out above the
+   heads. cc-hero-25.mjs lays the film over the picture, and English mirrors both. */
 @media (min-width: 621px) {
   .cc-home[lang] .cc-home-first-screen .cc-hero-media { --cc-family-end: min(60cqw, 100cqw - 575px); container-type: size; overflow: hidden; background: var(--green); }
   .cc-home[lang='en'] .cc-home-first-screen .cc-hero-media { --cc-family-end: min(64cqw, 100cqw - 450px); }
   .cc-home[lang='en'] .cc-hero .cc-hero-title-detail { max-width: 15em; }
   .cc-home[lang] .cc-home-first-screen .cc-hero-media :is(img, video) {
-    --cc-film: min(177.8cqh, var(--cc-family-end) / .8);
+    --cc-film: min(max(177.8cqh, 50cqw), var(--cc-family-end) / .8);
+    --cc-cut: min(0px, 100cqh - .575 * var(--cc-film));
     position: absolute; inset-block: auto 0; inset-inline: auto min(0px, var(--cc-family-end) - .88 * var(--cc-film));
-    width: var(--cc-film); max-width: none; height: auto; aspect-ratio: 3 / 2; mask-composite: intersect; mask-repeat: no-repeat;
-    mask-image: linear-gradient(to right, #252422 87%, transparent 99%), linear-gradient(transparent, #252422 15%);
+    width: calc(2 * var(--cc-film)); max-width: none; height: calc(var(--cc-film) / 1.5 + var(--cc-cut));
+    mask-image: linear-gradient(transparent, #252422 calc(.1 * var(--cc-film)));
   }
 }
-/* A pixel narrower than the picture, on its faded side: at equal size, browsers can
-   count the late film instead of the picture as the page's main paint. */
 @media (min-width: 621px) and (orientation: landscape) {
-  .cc-home[lang] .cc-home-first-screen .cc-hero-media video { width: calc(var(--cc-film) - 1px); }
+  /* The film ends a pixel above the picture: at equal size, browsers can count the
+     late film instead of the picture as the page's main paint. */
+  .cc-home[lang] .cc-home-first-screen .cc-hero-media video { inset-block-end: 1px; height: calc(var(--cc-film) / 1.5 + var(--cc-cut) - 1px); }
+  /* A very light shade, and a soft edge on the letters, keep the words readable while
+     bright windows pass behind them. The small line needs a firmer edge. */
+  .cc-home[lang='ar'] .cc-hero .cc-hero-media::after { content: ''; background: linear-gradient(to left, rgb(37 36 34 / .3) 40%, transparent 58%); }
+  .cc-home[lang='ar'] .cc-hero .cc-hero-copy > :not(.cc-hero-actions) { text-shadow: 0 1px 2px rgb(37 36 34 / .7), 0 0 14px rgb(37 36 34 / .7); }
+  .cc-home[lang='ar'] .cc-hero .cc-hero-copy > .cc-hero-lead { text-shadow: 0 1px 2px rgb(37 36 34 / .9), 0 0 6px rgb(37 36 34 / .7), 0 0 12px rgb(37 36 34 / .9); }
+}
+@media (min-width: 861px) and (orientation: landscape) {
+  .cc-home[lang='en'] .cc-hero .cc-hero-media::after { content: ''; background: linear-gradient(to right, rgb(37 36 34 / .3) 30%, transparent 50%); }
+  .cc-home[lang='en'] .cc-hero .cc-hero-copy > :not(.cc-hero-actions) { text-shadow: 0 1px 2px rgb(37 36 34 / .7), 0 0 14px rgb(37 36 34 / .7); }
+  .cc-home[lang='en'] .cc-hero .cc-hero-copy > .cc-hero-lead { text-shadow: 0 1px 2px rgb(37 36 34 / .9), 0 0 6px rgb(37 36 34 / .7), 0 0 12px rgb(37 36 34 / .9); }
 }
 /* The one-line Arabic name stops short of the family on small landscape screens. */
 @media (min-width: 621px) and (max-width: 1199px) and (orientation: landscape) {
   .cc-home[lang='ar'] .cc-hero .cc-hero-wordmark { font-size: min(4.4vw, 52.5px); }
   .cc-home[lang='ar'] .cc-home-first-screen .cc-hero-media { --cc-family-end: 52.5cqw; }
+}
+/* From here the Arabic sentence is one line, up to 43.4vw or 730px long. */
+@media (min-width: 1500px) and (orientation: landscape) {
+  .cc-home[lang='ar'] .cc-home-first-screen .cc-hero-media { --cc-family-end: min(60cqw, max(55.5cqw, 100cqw - 750px)); }
 }
 /* The split English tablet layout has its own picture above the words. */
 @media (min-width: 621px) and (max-width: 860px) {
@@ -1683,7 +1701,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home[lang='ar'] .cc-hero .cc-hero-title-detail { text-align: center; text-wrap: balance; }
   .cc-home[lang='ar'] .cc-hero .cc-hero-actions { justify-content: center; }
   .cc-home[lang='ar'] .cc-home-first-screen .cc-hero-media :is(img, video) {
-    --cc-film: 100cqw; inset-block: auto min(0px, 100cqh - 56.25cqw - 265px); inset-inline: auto 0; mask-image: linear-gradient(transparent, #252422 15%);
+    --cc-film: 100cqw; --cc-cut: 0px; inset-block: auto min(0px, 100cqh - 56.25cqw - 265px); inset-inline: auto 0;
   }
 }
 @media (min-width: 861px) and (orientation: portrait) {
@@ -1696,7 +1714,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home[lang='en'] .cc-hero .cc-hero-title-detail { text-align: center; text-wrap: balance; }
   .cc-home[lang='en'] .cc-hero .cc-hero-actions { justify-content: center; }
   .cc-home[lang='en'] .cc-home-first-screen .cc-hero-media :is(img, video) {
-    --cc-film: 100cqw; inset-block: auto min(0px, 100cqh - 56.25cqw - 420px); inset-inline: auto 0; mask-image: linear-gradient(transparent, #252422 15%);
+    --cc-film: 100cqw; --cc-cut: 0px; inset-block: auto min(0px, 100cqh - 56.25cqw - 420px); inset-inline: auto 0;
   }
 }
 

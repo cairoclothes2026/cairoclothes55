@@ -5,7 +5,7 @@ const finalAttempt = 1 + 3;
 async function checkRelease(env){
   // Only a private check-release message starts these anonymous, fixed-origin GETs.
   const header="/cc-header-17.css?v=2",styles="/cc-interface-17.css?v=6",tools="/cc-interface-17.mjs?v=6";
-  const hero="/cc-hero-24.mjs",film="/cc-walk-24.webm",strip="/cc-strip-17.css?v=4";
+  const hero="/cc-hero-25.mjs",film="/cc-walk-25.webm",strip="/cc-strip-17.css?v=4";
   const nav="/cc-nav-17.mjs?v=6",price="/cc-price-19.mjs";
   const layout=[header,styles,tools,"cc-header-ink"];
   const home=[...layout,hero,strip,"cc-strip-window"];
@@ -21,7 +21,7 @@ async function checkRelease(env){
     ["strip",strip,["cc-steps","cc-strip-track"]],
     ["hero",hero,[film]],
     ["film",film],
-    ["still","/images/cc-walk-frame-24.webp"],
+    ["still","/images/cc-walk-frame-25.webp"],
     ["logo","/cairo-signature-cream.webp"]
   ];
   for(const [kind,path,markers] of checks){
@@ -43,7 +43,7 @@ async function checkRelease(env){
       }else{
         size=(await r.arrayBuffer()).byteLength;
         const type=r.headers.get("content-type")||"";
-        ok=size>0&&size<=(path===film?9e6:5242880)&&(kind.startsWith("grid-")
+        ok=size>0&&size<=(path===film?12e6:5242880)&&(kind.startsWith("grid-")
           ? /^image\/(?:webp|jpeg|png)(?:;|$)/i.test(type)
           : type.split(";")[0]===(path===film?"video/webm":"image/webp"));
       }

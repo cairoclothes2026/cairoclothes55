@@ -7,12 +7,11 @@ const type = 'video/webm; codecs="vp9"';
 const seconds = 1388 / 60;
 const playable = document.createElement('video').canPlayType(type) !== '';
 let current = null;
-let pausedAt = null;
 
 // The whole film is fetched first, so it never stalls.
 let film = null;
 function loadFilm() {
-  film ??= fetch('/cc-walk-24.webm').then(response => {
+  film ??= fetch('/cc-walk-25.webm').then(response => {
     if (!response.ok) throw new Error('Film unavailable');
     return response.arrayBuffer();
   }).catch(error => { film = null; throw error; });
@@ -48,38 +47,17 @@ function canPlay(lang) {
 }
 
 function attach(media, lang) {
-  const hero = media.closest('.cc-hero');
-  const ar = lang === 'ar';
   const still = media.querySelector('img');
   const video = document.createElement('video');
   video.muted = video.loop = video.playsInline = video.disablePictureInPicture = true;
   video.setAttribute('aria-hidden', 'true');
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.style.cssText = 'position:absolute;bottom:13px;' + (ar ? 'left' : 'right') +
-    ':14px;display:grid;place-items:center;width:34px;height:34px;z-index:3;cursor:pointer;background:rgba(37,36,34,.64);color:#fffcf2;border:1px solid rgba(255,252,242,.52);border-radius:50%;padding:0';
   let visible = false, loading = false, closed = false;
-
-  function describe() {
-    const paused = pausedAt !== null;
-    button.setAttribute('aria-label', paused
-      ? (ar ? 'تشغيل الحركة' : 'Play animation')
-      : (ar ? 'إيقاف الحركة مؤقتًا' : 'Pause animation'));
-    button.innerHTML = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="' +
-      (paused ? 'M4 2L14 8L4 14Z' : 'M3 2h3.5v12H3zM9.5 2H13v12H9.5z') + '"/></svg>';
-  }
-
-  function pause() {
-    pausedAt = video.currentTime % seconds;
-    describe();
-    sync();
-  }
 
   function sync() {
     if (closed || !video.isConnected) return;
-    if (!visible || pausedAt !== null || document.hidden) video.pause();
-    // Low-power modes refuse to start a film: offer the play button instead.
-    else video.play().catch(error => { if (error.name === 'NotAllowedError' && !closed) pause(); });
+    if (!visible || document.hidden) video.pause();
+    // Low-power modes refuse to start a film: keep the picture instead.
+    else video.play().catch(error => { if (error.name === 'NotAllowedError') close(); });
   }
 
   function close() {
@@ -90,7 +68,6 @@ function attach(media, lang) {
     video.pause();
     video.remove();
     still.style.opacity = '';
-    button.remove();
   }
 
   async function init() {
@@ -100,23 +77,12 @@ function attach(media, lang) {
       if (closed || !media.isConnected) return;
       video.addEventListener('error', close, { once: true });
       video.src = endless(video, film);
-      video.currentTime = pausedAt ?? 0;
-      // The picture shows through until the film paints. The film fades out under the
-      // words, so the picture then leaves, or its shops would stand still behind them.
+      // The picture shows through until the film paints. The film fades out at its top,
+      // so the picture then leaves, or its shops would stand still behind the moving ones.
       const uncover = () => { if (!closed) still.style.opacity = '0'; };
       if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(uncover);
       else video.addEventListener('loadeddata', uncover, { once: true });
       media.append(video);
-      describe();
-      hero.append(button);
-      button.onclick = event => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (pausedAt === null) return pause();
-        pausedAt = null;
-        describe();
-        sync();
-      };
       document.addEventListener('visibilitychange', sync);
       sync();
     } catch { close(); }
@@ -127,7 +93,7 @@ function attach(media, lang) {
     if (visible && !loading) void init();
     sync();
   });
-  visibility.observe(hero);
+  visibility.observe(media);
   return { media, lang, close };
 }
 

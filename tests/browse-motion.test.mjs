@@ -76,18 +76,20 @@ test('Bilingual visit steps, category selection and live comparison progress wor
 });
 
 test('The hero is one silent endless film over its own first frame',()=>{
-  const hero=read('public/cc-hero-24.mjs');
-  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-24.mjs'));
+  const hero=read('public/cc-hero-25.mjs');
+  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-25.mjs'));
   assert.match(hero,/video\.muted = video\.loop = video\.playsInline/);
-  assert.ok(hero.includes("fetch('/cc-walk-24.webm')"));
-  // Visitors can stop it, and it rests off screen and in background tabs.
-  assert.match(hero,/!visible \|\| pausedAt !== null \|\| document\.hidden\) video\.pause\(\)/);
-  for(const label of ['إيقاف الحركة مؤقتًا','تشغيل الحركة','Pause animation','Play animation'])assert.ok(hero.includes(label));
-  // The film fades out under the words: the picture must not stay behind it, but must return without it.
+  assert.ok(hero.includes("fetch('/cc-walk-25.webm')"));
+  // It rests off screen and in background tabs. The owner asked for no button on it, so a
+  // browser that refuses to start it keeps the picture.
+  assert.match(hero,/!visible \|\| document\.hidden\) video\.pause\(\)/);
+  assert.doesNotMatch(hero,/button|pausedAt/);
+  assert.match(hero,/error\.name === 'NotAllowedError'\) close\(\)/);
+  // The film fades out at its top: the picture must not stay behind it, but must return without it.
   assert.match(hero,/requestVideoFrameCallback\(uncover\)/);
   assert.ok(hero.includes("still.style.opacity = '0'")&&hero.includes("still.style.opacity = '';"));
   // WebM with a VP9 track and no sound, light enough for visitors to fetch whole.
-  const film=readFileSync(new URL('../public/cc-walk-24.webm',import.meta.url));
+  const film=readFileSync(new URL('../public/cc-walk-25.webm',import.meta.url));
   assert.equal(film.readUInt32BE(0),0x1a45dfa3);
   const head=film.subarray(0,2000).toString('latin1');
   assert.ok(head.includes('webm')&&head.includes('V_VP9')&&!/A_(?:OPUS|VORBIS)/.test(head));
@@ -96,11 +98,11 @@ test('The hero is one silent endless film over its own first frame',()=>{
   const [,frames,rate]=hero.match(/const seconds = (\d+) \/ (\d+);/);
   assert.ok(Math.abs(length-frames/rate)<=.001,length+' seconds');
   assert.match(hero,/track\.timestampOffset = added\+\+ \* seconds;/);
-  assert.ok(film.length<9e6);
+  assert.ok(film.length<12e6);
 });
 
 test('The hero film loads early but never for reduced motion, data saving or phones',()=>{
-  const hero=read('public/cc-hero-24.mjs');
+  const hero=read('public/cc-hero-25.mjs');
   assert.match(hero,/return playable && motion\.matches && !navigator\.connection\?\.saveData && \(lang === 'ar' \? wideAR : wideEN\)\.matches/);
   assert.match(hero,/if \(canPlay\([^\n]+\)\) loadFilm\(\)\.catch/);
   assert.match(hero,/wideAR = matchMedia\('\(min-width: 621px\)'\)/);
@@ -109,26 +111,39 @@ test('The hero film loads early but never for reduced motion, data saving or pho
 test('The hero film and picture share one frame that keeps the family whole and clear of the words',()=>{
   const css=read('components/home/home.css').replaceAll('\r\n','\n');
   assert.ok(css.includes(".cc-home[lang='en'] .cc-hero-media :is(img, video) { transform: scaleX(-1); }"));
-  const [,high,share]=css.match(/--cc-film: min\((\d+\.\d)cqh, var\(--cc-family-end\) \/ (\.\d+)\);/);
+  const [,high,half,share]=css.match(/--cc-film: min\(max\((\d+\.\d)cqh, (\d+)cqw\), var\(--cc-family-end\) \/ (\.\d+)\);/);
+  const [,keep]=css.match(/--cc-cut: min\(0px, 100cqh - (\.\d+) \* var\(--cc-film\)\);/);
   const [,family]=css.match(/inset-inline: auto min\(0px, var\(--cc-family-end\) - (\.\d+) \* var\(--cc-film\)\);/);
-  // The film stays a pixel narrower, so the picture remains the page's main paint.
-  assert.match(css,/orientation: landscape\) \{\s*\.cc-home\[lang\] [^{]*\.cc-hero-media video \{ width: calc\(var\(--cc-film\) - 1px\); \}/);
-  assert.match(css,/inset-block: auto 0;[^}]*width: var\(--cc-film\); max-width: none; height: auto; aspect-ratio: 3 \/ 2;/);
+  // The film stays a pixel shorter, so the picture remains the page's main paint.
+  assert.match(css,/\.cc-hero-media video \{ inset-block-end: 1px; height: calc\(var\(--cc-film\) \/ 1\.5 \+ var\(--cc-cut\) - 1px\); \}/);
+  assert.match(css,/inset-block: auto 0;[^}]*width: calc\(2 \* var\(--cc-film\)\); max-width: none; height: calc\(var\(--cc-film\) \/ 1\.5 \+ var\(--cc-cut\)\);/);
+  assert.match(css,/\.cc-hero-media :is\(img, video\) \{ object-fit: cover; object-position: 0 top; \}/);
+  // Behind the words the street stays visible: one light shade in each language, no more.
+  const shades=[...css.matchAll(/\.cc-hero-media::after \{ content: ''; background: linear-gradient\(to (?:left|right), rgb\(37 36 34 \/ (\.\d+)\)/g)].map(m=>+m[1]);
+  assert.equal(shades.length,2);
+  assert.ok(shades.every(shade=>shade<=.35));
   const stops=[...css.matchAll(/--cc-family-end: min\((\d+)cqw, 100cqw - (\d+)px\);/g)].map(m=>[+m[1],+m[2]]);
   assert.equal(stops.length,2);
   // Hero sizes from a small laptop to a very wide screen, for both languages.
-  for(const [part,words] of stops)for(const [W,H] of [[1009,479],[1265,560],[1425,574],[1905,754],[2545,960]]){
-    const end=Math.min(W*part/100,W-words),film=Math.min(high/100*H,end/share),slide=Math.min(0,end-family*film);
+  for(const [part,words] of stops)for(const [W,H] of [[1009,479],[1265,444],[1366,379],[1425,574],[1536,445],[1905,754],[2545,960],[3440,1015]]){
+    const end=Math.min(W*part/100,W-words),film=Math.min(Math.max(high/100*H,half/100*W),end/share),slide=Math.min(0,end-family*film),cut=Math.min(0,H-keep*film);
     assert.ok(slide+family*film<=end+.01&&W-end>=words,`words ${W}x${H}`);
     assert.ok(-slide<=.081*film,`slide ${W}x${H}`);
     // The heads start 2% into the picture, below its 200 added rows.
-    assert.ok(H-film/1.5+film/1.5*(200+.018*1080)/1280>0,`heads ${W}x${H}`);
+    assert.ok(H-film/1.5-cut+film/1.5*(200+.018*1080)/1280>0,`heads ${W}x${H}`);
+    assert.ok(2*film+slide>=W-.01,`street ${W}x${H}`);
+  }
+  // The long Arabic line, 43.4vw up to 730px, keeps clear of the family too.
+  const [,most,least,line]=css.match(/--cc-family-end: min\((\d+)cqw, max\((\d+\.\d)cqw, 100cqw - (\d+)px\)\);/).map(Number);
+  for(const W of [1500,1536,1600,1700,1720,1800,1905,2545]){
+    const end=Math.min(W*most/100,Math.max(W*least/100,W-line));
+    assert.ok(W-end-Math.min(.434*W,730)>=10,`line ${W}`);
   }
   for(const [width,lang] of [[621,'ar'],[861,'en']]){
     const block=css.split(`@media (min-width: ${width}px) and (orientation: portrait) {\n`)[1].split('\n}\n')[0];
     assert.match(block,new RegExp(`\\[lang='${lang}'\\] \\.cc-hero \\.cc-hero-copy \\{\\s*width: 100%; align-content: start`));
     // Tall screens sink the film rather than let the heads reach the words above them.
-    assert.match(block,/:is\(img, video\) \{\s*--cc-film: 100cqw; inset-block: auto min\(0px, 100cqh - 56\.25cqw - \d+px\)/);
+    assert.match(block,/:is\(img, video\) \{\s*--cc-film: 100cqw; --cc-cut: 0px; inset-block: auto min\(0px, 100cqh - 56\.25cqw - \d+px\)/);
   }
 });
 

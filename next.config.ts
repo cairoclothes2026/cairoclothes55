@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
   redirects: () => [
     { source: '/ar', destination: '/', permanent: true },
     ...['cairo-shopping-hero.webp','cairo-shopping-hero-framed.webp','cairo-shopping-hero.png'].map(file => ({
-      source: '/images/' + file, destination: '/images/cc-walk-frame-24.webp', permanent: false,
+      source: '/images/' + file, destination: '/images/cc-walk-frame-25.webp', permanent: false,
     })),
   ],
   headers: async () => [

@@ -12,7 +12,7 @@ const sheets = ['/cc-header-17.css?v=2', '/cc-interface-17.css?v=6', '/cc-strip-
 assert.deepEqual([...styles.matchAll(/'(\/cc-[^']+\.css\?v=\d+)'/g)].map(match=>match[1]),sheets);
 assert.match(styles,/preinit\(href,.*as: 'style'.*precedence: 'storefront'/);
 const builds = read('ops/silk-19/build-assets.mjs');
-for(const name of [...sheets,'/cc-interface-17.mjs','/cc-nav-17.mjs','/cc-hero-24.mjs']){
+for(const name of [...sheets,'/cc-interface-17.mjs','/cc-nav-17.mjs','/cc-hero-25.mjs']){
   const file = name.slice(1).split('?')[0];
   assert.ok(builds.includes('"'+file+'"') && read('public/'+file).length > 0,file);
 }
@@ -61,6 +61,6 @@ assert.ok(assets['/cc-interface-16.mjs'].includes('/cc-nav-16.mjs'));
 const header=assets['/cc-header-16.css'];
 assert.match(header,/cc-field-left 8s linear infinite/);
 assert.match(header,/linear-gradient\(to bottom|linear-gradient\(180deg|linear-gradient\(\s*(?:rgba|#)/);
-assert.ok(read('components/HomePage.tsx').includes('cc-hero-24.mjs'));
+assert.ok(read('components/HomePage.tsx').includes('cc-hero-25.mjs'));
 for(const name of names) assert.ok(read('ops/silk-19/build-assets.mjs').includes('"'+name+'"'));
 console.log('Pass: guarded toolbar update, both layouts, language link, gradient, retained hero and prior assets');
