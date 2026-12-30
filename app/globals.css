@@ -57,6 +57,10 @@
 
 
 :root {
+  --cc-phone-grid: repeat(3, minmax(0, 1fr));
+  --cc-phone-gap: clamp(4px, 1.5vw, 8px);
+  --cc-phone-gutter: 14px;
+  --cc-tile-ratio: 4 / 5;
   --green: #252422;
   --orange: #EB5E28;
   --cream: #ECE8DF;

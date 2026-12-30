@@ -41,7 +41,7 @@
   .cc-home .cc-compare-btn svg { flex-shrink: 0; }
   .cc-visit-faq { margin-block:24px; }
   .cc-home .cc-compare-scroll { max-height:min(42dvh,360px); }
-  .cc-loading-cards .cc-card:nth-child(n+5) { display:none; }
+  .cc-loading-cards .cc-card:nth-child(n+4) { display:none; }
 }
 @media(max-width:360px) {
   html .cc-home[lang="en"] .cc-size-row select { padding-inline:6px 29px; }

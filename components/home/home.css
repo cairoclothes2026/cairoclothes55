@@ -416,7 +416,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-load-more-wrap { display: flex; justify-content: center; padding-top: 28px; }
 .cc-card { display: flex; flex-direction: column; min-width: 0; background: var(--paper); border: 1px solid var(--cc-line); transition: box-shadow .2s, transform .2s; border-radius: 16px; }
 .cc-card:hover { border-color: var(--green); box-shadow: 0 14px 34px rgba(37, 36, 34, .1); transform: translateY(-2px); }
-.cc-card-media { position: relative; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; background: var(--cc-cream); }
+.cc-card-media { position: relative; width: 100%; aspect-ratio: var(--cc-tile-ratio); overflow: hidden; background: var(--cc-cream); }
 .cc-card-media img { width: 100%; height: 100%; object-fit: cover; object-position: center center; }
 .cc-badge { position: absolute; inset-inline-start: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 5px 10px; border-radius: 10px; font-size: 13px; font-weight: 700; line-height: 1.4; }
 .cc-badge-offer { background: var(--orange); color: var(--green); border-radius: 10px; }
@@ -1298,7 +1298,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-mobile-store-card > span { overflow: hidden; color: var(--cc-navy); font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
   .cc-mobile-store-card > small { display: flex; align-items: center; gap: 3px; min-width: 0; overflow: hidden; color: var(--cc-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 
-  .cc-home .cc-discover { padding: 20px 14px 0; border-top: 1px solid var(--cc-line); }
+  .cc-home .cc-discover { padding: 20px var(--cc-phone-gutter) 0; border-top: 1px solid var(--cc-line); }
   .cc-home .cc-discover > .cc-section-head { display: none; }
   .cc-home .cc-controls { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; margin-block: 0 10px; }
   .cc-home .cc-controls > .cc-search,
@@ -1312,15 +1312,13 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home .cc-filters .cc-price { display: grid; grid-template-columns: 1fr; gap: 4px; }
   .cc-home .cc-chips { display: none; }
   .cc-home .cc-count { margin: 0 0 10px; font-size: 11px; }
-  .cc-home .cc-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: clamp(8px, 2.6vw, 12px); }
+  .cc-home .cc-grid { grid-template-columns: var(--cc-phone-grid); gap: var(--cc-phone-gap); }
   .cc-home .cc-card { border-radius: 12px; overflow: hidden; }
-  /* Name and price take the spare height, so prices and buttons line up across a row. */
+  /* Let names and sizes wrap, keeping contact and comparison aligned across the row. */
   .cc-home .cc-card-body {
-    display: grid; grid-template: auto 1fr auto auto auto / minmax(0,1fr) auto;
-    gap: 6px; padding: 9px; overflow-wrap: anywhere;
+    gap: 4px; padding: 5px; overflow-wrap: anywhere;
   }
-  .cc-home .cc-card-body > * { grid-column: 1 / -1; }
-  .cc-home .cc-card-title { flex-flow: column nowrap; align-items: stretch; justify-content: space-between; gap: 4px; }
+  .cc-home .cc-card-title { flex-flow: column nowrap; align-items: stretch; gap: 4px; }
   /* Keep the 28px disc and 18px icon in place inside a 44px corner target. */
   .cc-home .cc-grid .cc-heart {
     top: 0; inset-inline-end: 0; z-index: 1; border-radius: 0; padding: 9px;
@@ -1335,17 +1333,12 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   @layer ccInteractive {
     html:root body .cc-home .cc-grid .cc-heart:is(:hover, :active, :focus-visible) { background-color: transparent !important; }
   }
-  .cc-home .cc-grid .cc-discount-ribbon { top: 7px; inset-inline-start: 7px; padding: 2px 7px; min-height: 24px; font-size: 12px; }
-  .cc-home .cc-grid .cc-store-line, .cc-home .cc-grid .cc-avail { gap: 4px; font-size: 12px; }
-  .cc-home .cc-card-title h3 {
-    display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-    font-size: 14px;
-  }
-  .cc-home .cc-price-tag { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; font-size: 16px; }
-  .cc-home .cc-price-tag b { font-size: 17px; }
-  .cc-home .cc-card-sizes { display: flex; min-width: 0; font-size: 12px; white-space: nowrap; }
+  .cc-home .cc-grid .cc-discount-ribbon { top: 4px; inset-inline-start: 4px; padding: 2px 4px; min-height: 21px; font-size: 10px; }
+  .cc-home .cc-grid .cc-store-line, .cc-home .cc-grid .cc-avail { gap: 3px; font-size: 12px; }
+  .cc-home .cc-card-title h3 { min-height: 2.8em; font-size: 13px; }
+  .cc-home .cc-price-tag { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; font-size: 14px; }
+  .cc-home .cc-card-sizes { font-size: 12px; }
   .cc-home .cc-card-sizes > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  .cc-home .cc-card-sizes bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .cc-home .cc-compare-btn,
   .cc-home .cc-store-link { min-height: 44px; font-size: 12px; }
   .cc-home > .cc-stores { display: none; }
@@ -1557,7 +1550,7 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 @media (max-width: 600px) {
   .cc-home .cc-card-cat {
     display: flex; align-items: center; justify-content: space-between;
-    gap: 4px; font-size: 12px; white-space: nowrap;
+    flex-wrap: wrap; gap: 0 3px; font-size: 11px;
   }
   .cc-phone-area { display: inline-flex; align-items: center; min-width: 0; gap: 2px; font-size: 11px; color: var(--cc-muted); }
   .cc-phone-area svg { flex: none; }
@@ -1565,15 +1558,11 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home .cc-store-area, .cc-home .cc-card .cc-store-link, .cc-status-full,
   .cc-contact-row .whatsapp-full-label, .cc-compare-scroll .whatsapp-full-label { display: none; }
   .cc-status-short, .cc-contact-row .whatsapp-short-label, .cc-compare-scroll .whatsapp-short-label { display: inline; }
-  /* Sizes share a line with the stock state; WhatsApp shares one with comparison. */
-  .cc-home .cc-grid .cc-card .cc-contact-row, .cc-home .cc-grid .cc-card .cc-card-actions { display: contents; }
-  .cc-home .cc-grid .cc-card-sizes { grid-area: 3 / 1; }
-  .cc-home .cc-grid .cc-contact-row .cc-avail { grid-area: 3 / 2; white-space: nowrap; }
-  .cc-home .cc-grid .cc-store-line { grid-row: 4; justify-content: flex-start; }
-  .cc-home .cc-grid .cc-contact-row .cc-whatsapp { min-height: 44px; grid-area: 5 / 1; padding: 4px; gap: 5px; font-size: 13px; line-height: 1.3; }
+  .cc-home .cc-grid .cc-card .cc-contact-row { display: flex; flex-direction: column; margin-top: auto; }
+  .cc-home .cc-grid .cc-card-actions { padding-top: 0; }
+  .cc-home .cc-grid .cc-contact-row .cc-whatsapp { min-height: 44px; padding: 3px 1px; gap: 3px; font-size: 12px; line-height: 1.3; }
   .cc-contact-row .cc-whatsapp svg { width: 17px; height: 17px; }
-  .cc-home .cc-grid .cc-compare-btn { grid-area: 5 / 2; flex-direction: column; gap: 1px; min-width: 50px; font-size: 11px; line-height: 1.2; }
-  .cc-home .cc-grid .cc-card-body:not(:has(.cc-whatsapp)) .cc-compare-btn { grid-column: 1 / -1; flex-direction: row; gap: 6px; font-size: 13px; }
+  .cc-home .cc-grid .cc-compare-btn { gap: 3px; min-width: 0; font-size: 12px; line-height: 1.2; }
   .cc-compare-scroll .cc-whatsapp { display: flex; flex-direction: column; padding-inline: 2px; text-align: center; gap: 2px; font-size: 12px; max-width: 100%; }
   .cc-contact-row .cc-avail i { width: 6px; height: 6px; }
   .cc-home .cc-store-line b { text-decoration: underline; text-underline-offset: 2px; }

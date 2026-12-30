@@ -53,6 +53,7 @@ function subscribeGridWidth(notify: () => void) {
   return () => queries.forEach(query => query.removeEventListener('change', notify));
 }
 function gridColumns() {
+  if (window.matchMedia('(max-width: 600px)').matches) return 3;
   if (window.matchMedia('(max-width: 860px)').matches) return 2;
   return window.matchMedia('(max-width: 1100px)').matches ? 3 : 5;
 }

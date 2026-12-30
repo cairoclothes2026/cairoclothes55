@@ -106,3 +106,14 @@
   .cc-store-tiles .cc-full-address, .cc-store-tiles .directory-card p.cc-store-description { display: none; }
   .cc-store-tiles > a:is(.directory-card, .online-card) b { font-size: 12px; padding: 0; margin: 0; }
 }
+
+@media (max-width: 600px) {
+  .directory .directory-grid.cc-store-tiles,
+  .online-wrap .online-grid.cc-store-tiles {
+    grid-template-columns: var(--cc-phone-grid);
+    gap: var(--cc-phone-gap);
+  }
+  .cc-store-tiles > :is(.directory-card, .online-card) > img {
+    aspect-ratio: var(--cc-tile-ratio);
+  }
+}
