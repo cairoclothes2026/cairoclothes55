@@ -587,8 +587,6 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
       <JourneyStrip locale={locale} />
       </div>
 
-      {campaign?.enabled && <CampaignBanner campaign={campaign} locale={locale} />}
-
       {searchPending && <div className="cc-mobile-search" aria-hidden="true" />}
       {showSearch && <form className="cc-mobile-search" role="search" onSubmit={(e) => { e.preventDefault(); submitSearch(); document.getElementById('discover')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}>
         <button type="submit" className="cc-submit-search" aria-busy={search.busy} disabled={!filtersReady || search.busy}>{t(locale, 'بحث', 'Search')}</button>
@@ -610,6 +608,8 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
           {mobileFiltersOpen ? <X size={19} aria-hidden="true" /> : <SlidersHorizontal size={19} aria-hidden="true" />}
         </button>
       </form>}
+
+      {campaign?.enabled && <CampaignBanner campaign={campaign} locale={locale} />}
 
       <section id="discover" className="cc-discover" aria-labelledby="discover-title">
         <div className="cc-section-head">
