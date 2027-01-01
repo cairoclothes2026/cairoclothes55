@@ -14,27 +14,6 @@ html body img.cc-header-ink {
 @media (min-width: 601px), (width > 600px) {
   html body .persistent-brand .cc-site-tools > .ccu-trigger { display: none; }
 }
-@media (max-width: 600px) {
-  html body .cc-home .cc-mobile-categories {
-    padding-block: 10px 8px;
-  }
-  html body .cc-home .cc-mobile-categories button {
-    grid-template-rows: auto minmax(26px,auto);
-    align-items: center;
-    gap: 0;
-    padding: 0;
-  }
-  /* A 390px screen gives three 114.67px columns and 86px of photo.
-     Keep the panorama's original proportions and trim only the lower edge. */
-  html body .cc-home .cc-mobile-categories .cc-category-panorama {
-    aspect-ratio: 4 / 3;
-    background-size: 300% auto;
-    background-position-y: top;
-  }
-  html body .cc-home .cc-mobile-categories + .cc-mobile-search {
-    margin-top: 0;
-  }
-}
 @supports selector(:has(> .cc-header-ink)) {
   html body :is(.brand-signature-art,.persistent-brand>a):has(> .cc-header-ink) {
     --cc-ink-url: url("/cairo-signature-cream.webp");

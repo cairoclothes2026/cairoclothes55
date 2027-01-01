@@ -15,7 +15,7 @@ export default function DefaultRootLayout({ children }: { children: React.ReactN
     <html lang="ar-u-nu-latn" dir="rtl">
       <head>
         <StorefrontStyles />
-        <script type="module" async src="/cc-interface-17.mjs?v=6" />
+        <script type="module" async src="/cc-interface-17.mjs?v=6.1" />
         <link rel="preload" href="/fonts/Impact.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/Alyamama-Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>

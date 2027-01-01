@@ -1,6 +1,7 @@
 // The family walk: a silent looping film laid over its own first frame, which the
-// page already shows. Phones, reduced motion, data saving and failures keep that picture.
+// page already shows. Reduced motion, data saving and failures keep that picture.
 const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+const phone = matchMedia('(max-width: 600px)');
 const wideAR = matchMedia('(min-width: 621px)');
 const wideEN = matchMedia('(min-width: 861px)');
 const type = 'video/webm; codecs="vp9"';
@@ -43,7 +44,8 @@ function endless(video, film) {
 }
 
 function canPlay(lang) {
-  return playable && motion.matches && !navigator.connection?.saveData && (lang === 'ar' ? wideAR : wideEN).matches;
+  return playable && motion.matches && !navigator.connection?.saveData &&
+    (phone.matches || (lang === 'ar' ? wideAR : wideEN).matches);
 }
 
 function attach(media, lang) {
@@ -109,7 +111,7 @@ function connect() {
   }
   if (play) current ??= attach(media, lang);
 }
-for (const query of [motion, wideAR, wideEN]) query.addEventListener('change', connect);
+for (const query of [motion, phone, wideAR, wideEN]) query.addEventListener('change', connect);
 navigator.connection?.addEventListener?.('change', connect);
 const watcher = new MutationObserver(records => {
   if (current?.media.isConnected && records.every(record => record.type === 'childList')) return;
@@ -120,7 +122,7 @@ function start() {
   watcher.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
   connect();
 }
-// Fetch the film while the page is still starting, so the walk is not late.
-if (canPlay(document.documentElement.lang.startsWith('ar') ? 'ar' : 'en')) loadFilm().catch(() => {});
+// On phones, wait for visibility before spending data on the film.
+if (!phone.matches && canPlay(document.documentElement.lang.startsWith('ar') ? 'ar' : 'en')) loadFilm().catch(() => {});
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
 else start();

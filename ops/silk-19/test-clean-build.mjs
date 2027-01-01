@@ -84,14 +84,14 @@ try {
   assert.equal(result.status, 200, 'Anonymous discovery handler');
   assert.equal((await result.json()).discovery.total, 0);
   assert.equal(searches, 1);
-  const css = await check('/cc-header-17.css?v=2', 200);
+  const css = await check('/cc-header-17.css?v=2.1', 200);
   assert.match(await css.text(), /cc-header-ink/);
   for (const file of readdirSync('public/fonts').filter(name=>name.endsWith('.woff2'))) {
     const response = await check('/fonts/'+file, 200);
     assert.equal(response.headers.get('content-type'), 'font/woff2');
     assert.ok(readFileSync('public/fonts/'+file).equals(Buffer.from(await response.arrayBuffer())));
   }
-  const player = await (await check('/cc-hero-25.mjs', 200)).text();
+  const player = await (await check('/cc-hero-25.mjs?v=2', 200)).text();
   for (const old of ['/cc-hero-22.mjs', '/cc-hero-23.mjs', '/cc-hero-24.mjs']) {
     const archivedPlayer = await check(old, 200);
     assert.match(archivedPlayer.headers.get('cache-control'), /no-cache/);
@@ -117,7 +117,7 @@ try {
   const html = await page.text();
   assert.match(html, /معاينة قبل فتح الاشتراك/);
   const head = html.split('</head>')[0];
-  for (const url of ['/cc-header-17.css?v=2','/cc-interface-17.css?v=6','/cc-strip-17.css?v=4']) {
+  for (const url of ['/cc-header-17.css?v=2.1','/cc-interface-17.css?v=6.1','/cc-strip-17.css?v=4']) {
     const tags = head.match(/<link\b[^>]+>/g) ?? [];
     assert.equal(tags.filter(tag => tag.includes('rel="stylesheet"') && tag.includes('href="'+url+'"')).length, 1, url);
   }

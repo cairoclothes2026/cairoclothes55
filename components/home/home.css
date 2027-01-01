@@ -946,7 +946,8 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
 .cc-mobile-header,
 .cc-mobile-tabbar,
 .cc-mobile-more,
-.cc-mobile-categories,
+.cc-category-filter-only,
+.cc-mobile-filter-categories,
 .cc-mobile-promo,
 .cc-mobile-featured-stores,
 .cc-mobile-search { display: none; }
@@ -1198,50 +1199,6 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home-first-screen > .cc-hero .cc-hero-lead,
   .cc-home-first-screen > .cc-hero .cc-hero-actions { display: none; }
 
-  /* The mobile hero is hidden. Keep equal space between the guide, cards and search. */
-  html body .cc-home .cc-home-first-screen > .cc-mobile-categories {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    direction: inherit;
-    gap: 9px;
-    padding: 12px 14px 2px;
-    background: var(--paper);
-  }
-  .cc-mobile-categories button {
-    position: relative;
-    display: grid;
-    grid-template-rows: auto auto;
-    gap: 6px;
-    min-width: 0;
-    padding: 0 0 7px;
-    overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: 13px;
-    background: var(--cream);
-    color: var(--cc-navy);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 700;
-    text-align: center;
-    cursor: pointer;
-  }
-  /* Each button shows one third of the same Cairo terrace. Keep the skyline
-     continuous when the category order reverses in Arabic. */
-  .cc-category-panorama {
-    display: block;
-    width: 100%;
-    aspect-ratio: 1;
-    background: var(--stone) url('/images/cairo-terrace-781.webp') no-repeat center / 300% 100%;
-  }
-  .cc-category-panorama[data-section="men"] { background-position: left center; }
-  .cc-category-panorama[data-section="kids"] { background-position: right center; }
-  .cc-home[dir="rtl"] .cc-category-panorama { transform: scaleX(-1); }
-  .cc-mobile-categories button.is-active { outline: 2px solid var(--plum); outline-offset: 1px; }
-  .cc-mobile-categories .cc-category-check {
-    position: absolute; top: 5px; inset-inline-start: 5px; padding: 2px; border-radius: 50%;
-    background: var(--orange); color: var(--green); stroke-width: 3; pointer-events: none;
-  }
-
   .cc-mobile-promo {
     position: relative;
     display: grid;
@@ -1311,6 +1268,31 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home .cc-filters legend { top: 5px; }
   .cc-home .cc-filters .cc-price { display: grid; grid-template-columns: 1fr; gap: 4px; }
   .cc-home .cc-chips { display: none; }
+  .cc-home .cc-category-filter-only {
+    display: block;
+    margin-block: 4px 12px;
+    padding: 0 10px;
+    border: 1px solid var(--green);
+    border-radius: 10px;
+  }
+  .cc-category-filter-only summary { min-height: 44px; line-height: 44px; cursor: pointer; }
+  .cc-home .cc-mobile-filter-categories.cc-chips {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 6px 0 8px;
+  }
+  .cc-mobile-filter-categories button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    padding-inline: 2px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .cc-home .cc-mobile-filter-categories.cc-chips button > svg { position: static; flex-shrink: 0; }
   .cc-home .cc-count { margin: 0 0 10px; font-size: 11px; }
   .cc-home .cc-grid { grid-template-columns: var(--cc-phone-grid); gap: var(--cc-phone-gap); }
   .cc-home .cc-card { border-radius: 12px; overflow: hidden; }
@@ -1521,17 +1503,26 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-query-input[data-animating] input:placeholder-shown:enabled:not(:focus) + .cc-query-example { visibility: visible; }
 }
 
+@media (max-width: 369px) {
+  .cc-home .cc-mobile-filter-categories.cc-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (max-width: 600px) {
+  .cc-home-first-screen {
+    display: flex;
+    flex-direction: column;
+  }
   .cc-home .cc-home-first-screen > section.cc-hero {
+    order: 1;
     display: block;
     width: auto;
     min-height: 0;
     height: auto;
-    aspect-ratio: 1.85;
-    margin: 0 14px;
+    aspect-ratio: 16 / 9;
+    margin: 12px 14px 2px;
     border-radius: 13px;
   }
-  /* The mobile search and category controls follow the photograph. */
+  /* Retain the heading for screen readers. The phone search is directly below. */
   .cc-home[lang] .cc-home-first-screen > section.cc-hero .cc-hero-copy {
     position: absolute;
     width: 1px;
@@ -1542,7 +1533,19 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
     clip-path: inset(50%);
   }
   .cc-home[lang] .cc-home-first-screen > section.cc-hero .cc-hero-media::after { content: none; }
-  .cc-home[lang] .cc-home-first-screen > section.cc-hero .cc-hero-media img { object-position: 7% top; }
+  /* The family occupies the left half of the panorama in both languages.
+     Use the same framing before playback, while playing and on fallback. */
+  .cc-home[lang] .cc-home-first-screen > section.cc-hero .cc-hero-media :is(img, video) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: left center;
+    transform: scale(1.185);
+    transform-origin: left 73%;
+    pointer-events: none;
+  }
 }
 
 .cc-contact-row, .cc-store-area { display: contents; }

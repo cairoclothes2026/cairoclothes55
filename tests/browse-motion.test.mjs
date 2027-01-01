@@ -20,7 +20,7 @@ test('Both locales include the initial menu, current styles and the journey stri
   assert.match(read('components/home/HomeSections.tsx'),/<ol aria-hidden="true">/);
   assert.match(read('components/PageNavigation.tsx'),/ref=\{markDockReady\}/);
   assert.match(read('public/cc-nav-17.mjs'),/!dock\.hasAttribute\("data-cc-dock-ready"\)/);
-  assert.ok(read('public/cc-interface-17.mjs').includes('/cc-nav-17.mjs?v=6'));
+  assert.ok(read('public/cc-interface-17.mjs').includes('/cc-nav-17.mjs?v=6.1'));
   assert.doesNotMatch(read('app/storefront.css'),/var\(--cc-interactive-\w+,\s*revert-layer/);
   assert.throws(()=>applyBrowse17(new Map(),{}),/Unexpected v16/);
 });
@@ -41,10 +41,16 @@ test('The compact strip moves by one list width, right in Arabic and left in Eng
   assert.match(strip,/<ol>\{items\}<\/ol>\s*<ol aria-hidden="true">\{items\}<\/ol>/);
 });
 
-test('The single edge-to-edge guide precedes the mobile categories, search and filters',()=>{
+test('The single edge-to-edge guide precedes the phone film, search and filters',()=>{
   const src=read('components/Discovery.tsx');
   assert.equal(src.match(/<JourneyStrip\b/g)?.length,1);
-  assert.match(src,/<Hero locale=\{locale\} \/>\s*<JourneyStrip locale=\{locale\} \/>\s*<section className="cc-mobile-categories"[\s\S]*cc-mobile-search[\s\S]*id="cc-filters"/);
+  assert.match(src,/<Hero locale=\{locale\} \/>\s*<JourneyStrip locale=\{locale\} \/>\s*<\/div>[\s\S]*cc-mobile-search[\s\S]*id="cc-filters"/);
+  const home=read('components/home/home.css');
+  assert.match(home,/@media \(max-width: 600px\) \{\s*\.cc-home-first-screen \{\s*display: flex;\s*flex-direction: column;\s*\}[^{}]+section\.cc-hero \{\s*order: 1;[^}]*aspect-ratio: 16 \/ 9;/);
+  assert.match(home,/section\.cc-hero \.cc-hero-media :is\(img, video\)[^{]*\{[^}]*object-fit: cover;/);
+  const nav=read('public/cc-nav-17.mjs');
+  assert.match(nav,/case "categories"[\s\S]*?toggle\.click\(\)[\s\S]*?cc-mobile-filter-categories button/);
+  assert.doesNotMatch(nav,/\.cc-mobile-categories\b/);
   const css=read('public/cc-strip-17.css');
   assert.doesNotMatch(src+css,/cc-strip-row/);
   assert.doesNotMatch(read('components/home/home.css'),/\.cc-home-first-screen > \.cc-journey\s*\{\s*display:\s*none/);
@@ -72,12 +78,25 @@ test('Bilingual visit steps, category selection and live comparison progress wor
   assert.equal(home.match(/aria-pressed=\{category === id\}/g)?.length,2);
   const css=read('public/cc-interface-17.css');
   assert.match(css,/\.cc-compare-count\s*\{[^}]*color: var\(--green\);[^}]*background: var\(--orange\);/);
-  assert.match(css,/\.cc-mobile-categories,\.cc-chips\) button\[aria-pressed="true"\]:not\(:active,:focus-visible\)\s*\{[^}]*outline: 2px solid var\(--orange\)/);
+  assert.match(css,/\.cc-chips button\[aria-pressed="true"\]:not\(:active,:focus-visible\)\s*\{[^}]*outline: 2px solid var\(--orange\)/);
+});
+
+test('Phone category filters share the catalog state and never render the old photo row',()=>{
+  const home=read('components/Discovery.tsx');
+  const css=read('components/home/home.css');
+  const group=home.split('const mobileCategories = (')[1].split('</div>')[0];
+  assert.match(group,/aria-pressed=\{category === null\}.*setCategory\(null\)/);
+  assert.match(group,/t\(locale, 'الكل', 'All'\)/);
+  assert.match(group,/CATEGORY_IDS\.map[\s\S]*toggleCategory\(id\)[\s\S]*CATEGORY_LABEL\[id\]\[locale\]/);
+  assert.match(home.split('id="cc-filters"')[1].split('</fieldset>')[0],/\{mobileCategories\}\s*<div className="cc-price">/);
+  assert.match(home,/!showSearch && !searchPending && \(\s*<details className="cc-category-filter-only">[\s\S]*?\{mobileCategories\}\s*<\/details>/);
+  assert.match(css,/\.cc-mobile-filter-categories\.cc-chips\s*\{[^}]*grid-template-columns: repeat\(4,/);
+  assert.doesNotMatch(home+css+read('public/cc-header-17.css'),/cc-mobile-categories|cc-category-panorama|cairo-terrace-781/);
 });
 
 test('The hero is one silent endless film over its own first frame',()=>{
   const hero=read('public/cc-hero-25.mjs');
-  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-25.mjs'));
+  assert.ok(read('components/HomePage.tsx').includes('/cc-hero-25.mjs?v=2'));
   assert.match(hero,/video\.muted = video\.loop = video\.playsInline/);
   assert.ok(hero.includes("fetch('/cc-walk-25.webm')"));
   // It rests off screen and in background tabs. The owner asked for no button on it, so a
@@ -101,10 +120,12 @@ test('The hero is one silent endless film over its own first frame',()=>{
   assert.ok(film.length<12e6);
 });
 
-test('The hero film loads early but never for reduced motion, data saving or phones',()=>{
+test('Phones load a visible hero only, with no film for reduced motion or data saving',()=>{
   const hero=read('public/cc-hero-25.mjs');
-  assert.match(hero,/return playable && motion\.matches && !navigator\.connection\?\.saveData && \(lang === 'ar' \? wideAR : wideEN\)\.matches/);
-  assert.match(hero,/if \(canPlay\([^\n]+\)\) loadFilm\(\)\.catch/);
+  assert.match(hero,/return playable && motion\.matches && !navigator\.connection\?\.saveData &&\s*\(phone\.matches \|\| \(lang === 'ar' \? wideAR : wideEN\)\.matches\)/);
+  assert.match(hero,/phone = matchMedia\('\(max-width: 600px\)'\)/);
+  assert.match(hero,/if \(!phone\.matches && canPlay\([^\n]+\)\) loadFilm\(\)\.catch/);
+  assert.match(hero,/if \(visible && !loading\) void init\(\)/);
   assert.match(hero,/wideAR = matchMedia\('\(min-width: 621px\)'\)/);
 });
 
@@ -163,8 +184,12 @@ test('The phone page holds the place of what loads later, so nothing jumps',()=>
 
 test('current dock and menu assets match the release probe and both locales', () => {
   const probe = read('ops/silk-19/consumer.js');
-  for (const url of ['/cc-header-17.css?v=2','/cc-strip-17.css?v=4','/cc-interface-17.css?v=6', '/cc-interface-17.mjs?v=6', '/cc-nav-17.mjs?v=6']) {
-    assert.ok(probe.includes(url));
+  for (const url of ['/cc-header-17.css?v=2.1','/cc-strip-17.css?v=4','/cc-interface-17.css?v=6.1', '/cc-interface-17.mjs?v=6.1', '/cc-nav-17.mjs?v=6.1']) {
+    // The worker matches a marker in the HTML. All query revisions must serve
+    // the same underlying asset and the HTML must contain that marker.
+    const marker = [...probe.matchAll(/"(\/cc-[^"]+\?v=[\d.]+)"/g)]
+      .map(match => match[1]).find(path => path.split('?')[0] === url.split('?')[0]);
+    assert.ok(marker && (url === marker || url.startsWith(marker + '.')), url);
     if (url.includes('-nav-')) assert.ok(read('public/cc-interface-17.mjs').includes(url));
     else for (const locale of ['(default)', '[locale]']) {
       const layout = read('app/' + locale + '/layout.tsx');

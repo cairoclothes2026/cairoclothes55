@@ -37,7 +37,7 @@ export default async function LocaleLayout({
     <html lang={language} dir={locale === 'en' ? 'ltr' : 'rtl'}>
       <head>
         <StorefrontStyles />
-        <script type="module" async src="/cc-interface-17.mjs?v=6" />
+        <script type="module" async src="/cc-interface-17.mjs?v=6.1" />
         <link rel="preload" href="/fonts/Impact.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
         {locale === 'ar' && (
           <link rel="preload" href="/fonts/Alyamama-Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
