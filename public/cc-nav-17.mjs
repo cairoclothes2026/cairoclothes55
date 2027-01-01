@@ -256,7 +256,16 @@ export function initNav() {
       switch (action) {
         case "compare": comparePieces(); break;
         case "search": show(q("#cc-q-mobile") || q("#discover")); break;
-        case "categories": show(q(".cc-mobile-categories button") || q("#discover")); break;
+        case "categories": {
+          const categoryOnly = q(".cc-category-filter-only");
+          if (categoryOnly) categoryOnly.open = true;
+          const toggle = q('.cc-mobile-search [aria-controls="cc-filters"]');
+          if (toggle?.getAttribute("aria-expanded") === "false") toggle.click();
+          requestAnimationFrame(() => {
+            if (mounted) show(q('.cc-mobile-filter-categories button[aria-pressed="true"]') || q("#discover"));
+          });
+          break;
+        }
         case "help": show(q(".cc-visit-faq summary") || q("#cc-faq-title")); break;
       }
     }
@@ -269,7 +278,8 @@ export function initNav() {
         const restoring = arriving === "compare" && !q(".cc-compare-go:not(:disabled)");
         let n = 0;
         try { n = JSON.parse(sessionStorage.getItem("cc-compare-v1")||"[]").length } catch {}
-        if (Date.now() < deadline && ((restoring && n > 1) || (arriving==="search" && !q("#cc-q-mobile") && Date.now()<deadline-5600))) {
+        const waitingCategories = arriving === "categories" && (!q(".cc-mobile-filter-categories") || q('.cc-mobile-search [aria-controls="cc-filters"]:disabled'));
+        if (Date.now() < deadline && (waitingCategories || (restoring && n > 1) || (arriving==="search" && !q("#cc-q-mobile") && Date.now()<deadline-5600))) {
           autoTimer = setTimeout(whenReady,140); return;
         }
         history.replaceState(history.state,"",location.pathname+location.search);

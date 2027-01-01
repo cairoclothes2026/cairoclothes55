@@ -620,7 +620,7 @@ html body .cc-price-checked .cc-price-change {
     --cc-interactive-ink: var(--green);
     --cc-interactive-surface: var(--orange);
   }
-  :is(.cc-mobile-categories,.cc-chips) button:hover:not(:active,:focus-visible) {
+  .cc-chips button:hover:not(:active,:focus-visible) {
     --cc-interactive-surface: var(--cream);
   }
   .cc-contact-row .cc-whatsapp:hover:not(:active,:focus-visible),
@@ -635,10 +635,6 @@ html body .cc-price-checked .cc-price-change {
     }
     html:root body :is(.cc-home .cc-mobile-tabbar,.persistent-dock)>:is(a,button):hover:not(:active,:focus-visible) {
       border-color: transparent !important;
-    }
-    html body .cc-home .cc-mobile-categories button.is-active:hover:not(:active,:focus-visible) {
-      outline: 2px solid var(--orange) !important;
-      outline-offset: 1px !important;
     }
   }
 }
@@ -955,7 +951,7 @@ html body .onboarding-page .account-choice-followup > p { margin-block: 0; }
 }
 
 /* Preserve native focus and press feedback while keeping the selection visible. */
-html body .cc-home :is(.cc-mobile-categories,.cc-chips) button[aria-pressed="true"]:not(:active,:focus-visible) {
+html body .cc-home .cc-chips button[aria-pressed="true"]:not(:active,:focus-visible) {
   outline: 2px solid var(--orange);
   outline-offset: 1px;
 }

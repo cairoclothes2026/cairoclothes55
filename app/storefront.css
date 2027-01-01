@@ -1,10 +1,5 @@
 /* Shared storefront navigation, article pages and interactive states. */
 
-@media (max-width:600px) {
-  html body .cc-home[lang] .cc-home-first-screen>section.cc-hero {
-    display: none !important;
-  }
-}
 html body:has(.persistent-brand),html body .cc-home {
   background-color: var(--paper);
 }
@@ -314,11 +309,11 @@ html body:has(.cc-site-tools) :is(.onboarding-header,.store-page-header,.cc-cata
 html body :is(main,footer,nav,article,section,aside) a[href]:not(.cc-btn,.primary-btn,.cc-dashboard-link,.cc-mobile-auth-link,.visit-button,.cc-whatsapp,.cc-lang,.cc-site-tools>a) {
   border-width: 0;
 }
-html body :is(.cc-legal-document,.cc-about,.cc-legal-document section,.cc-about section,.onboarding-card,.onboarding-step,.legal-consent-control,.admin-panel,.admin-review-card,.admin-record-card,.admin-auth-card,.directory-card,.simple-product,.cc-category-page .cc-product-card,.cc-location-page section>ul>li,.product-profile-page .cc-product-detail,.cc-product-store,.admin-review-details p,.complaints-inbox dl>div,.cc-category-empty,.store-profile-body,.store-offers,.account-saved-list li,.online-card,.online-box,.online-order,.cc-store-link,.cc-card,.cc-store-line,.cc-home .cc-mobile-categories button,.cc-home .cc-mobile-store-card,.cc-home .cc-store-card,.cc-mobile-more a,.cc-legal-links a,.account-register-prompt a,.onboarding-text-button) {
+html body :is(.cc-legal-document,.cc-about,.cc-legal-document section,.cc-about section,.onboarding-card,.onboarding-step,.legal-consent-control,.admin-panel,.admin-review-card,.admin-record-card,.admin-auth-card,.directory-card,.simple-product,.cc-category-page .cc-product-card,.cc-location-page section>ul>li,.product-profile-page .cc-product-detail,.cc-product-store,.admin-review-details p,.complaints-inbox dl>div,.cc-category-empty,.store-profile-body,.store-offers,.account-saved-list li,.online-card,.online-box,.online-order,.cc-store-link,.cc-card,.cc-store-line,.cc-home .cc-mobile-store-card,.cc-home .cc-store-card,.cc-mobile-more a,.cc-legal-links a,.account-register-prompt a,.onboarding-text-button) {
   border: 0 !important;
   box-shadow: none;
 }
-html body :is(.directory-card,.simple-product,.online-card,.cc-category-page .cc-product-card,.cc-home .cc-card,.cc-home .cc-mobile-categories button,.cc-store-card,.cc-mobile-store-card,.account-saved-list li,.onboarding-step,.admin-review-card,.cc-location-page section>ul>li) {
+html body :is(.directory-card,.simple-product,.online-card,.cc-category-page .cc-product-card,.cc-home .cc-card,.cc-store-card,.cc-mobile-store-card,.account-saved-list li,.onboarding-step,.admin-review-card,.cc-location-page section>ul>li) {
   background: var(--cream);
   border-radius: 15px;
 }
@@ -776,7 +771,7 @@ html body .cc-site-tools>a.cc-site-login,html body .cc-home .cc-header .cc-nav .
 html body .cc-site-tools>a.cc-site-action {
   border: 0;
 }
-html body :is(.onboarding-header,.cc-legal-page,.store-page-header,.cc-catalog-header,.cc-legal-footer,main .cc-legal-links,.cc-about,.cc-about section,.onboarding-card .account-divider,.cc-home .cc-mobile-categories,.cc-category-empty-links,.cc-browse-links) {
+html body :is(.onboarding-header,.cc-legal-page,.store-page-header,.cc-catalog-header,.cc-legal-footer,main .cc-legal-links,.cc-about,.cc-about section,.onboarding-card .account-divider,.cc-category-empty-links,.cc-browse-links) {
   border: 0;
 }
 html body .account-divider::before,html body .account-divider::after {
@@ -889,13 +884,13 @@ html body .cc-home .cc-mobile-tabbar,html body .persistent-dock {
         background-color: var(--cc-interactive-surface, var(--stone)) !important;
         border-color: var(--cc-interactive-ink, var(--green)) !important;
         text-decoration-color: var(--cc-interactive-ink, var(--green)) !important;
-        & :where(svg:not(.account-type-choices svg),b,small,span,strong,h2,h3,p):not(.cc-discount-ribbon,.cc-wordmark,.brand-signature-art,.brand-signature,.cc-category-panorama) {
+        & :where(svg:not(.account-type-choices svg),b,small,span,strong,h2,h3,p):not(.cc-discount-ribbon,.cc-wordmark,.brand-signature-art,.brand-signature) {
           color: var(--cc-interactive-ink, var(--green)) !important;
         }
-        & :is(.cc-nav-short,.cc-nav-full,.cc-store-name,.cc-category-title,.cc-card-info,.cc-card-body,.cc-category-panorama+span) {
+        & :is(.cc-nav-short,.cc-nav-full,.cc-store-name,.cc-category-title,.cc-card-info,.cc-card-body) {
           background-color: var(--cc-interactive-surface, var(--stone)) !important;
         }
-        &:has(img, picture, .cc-category-panorama) {
+        &:has(img, picture) {
           outline: 3px solid var(--cc-interactive-surface, var(--stone)) !important;
           outline-offset: -3px !important;
         }
@@ -906,13 +901,13 @@ html body .cc-home .cc-mobile-tabbar,html body .persistent-dock {
       background-color: var(--cc-interactive-surface, var(--stone)) !important;
       border-color: var(--cc-interactive-ink, var(--green)) !important;
       text-decoration-color: var(--cc-interactive-ink, var(--green)) !important;
-      & :where(svg:not(.account-type-choices svg),b,small,span,strong,h2,h3,p):not(.cc-discount-ribbon,.cc-wordmark,.brand-signature-art,.brand-signature,.cc-category-panorama) {
+      & :where(svg:not(.account-type-choices svg),b,small,span,strong,h2,h3,p):not(.cc-discount-ribbon,.cc-wordmark,.brand-signature-art,.brand-signature) {
         color: var(--cc-interactive-ink, var(--green)) !important;
       }
-      & :is(.cc-nav-short,.cc-nav-full,.cc-store-name,.cc-category-title,.cc-card-info,.cc-card-body,.cc-category-panorama+span) {
+      & :is(.cc-nav-short,.cc-nav-full,.cc-store-name,.cc-category-title,.cc-card-info,.cc-card-body) {
         background-color: var(--cc-interactive-surface, var(--stone)) !important;
       }
-      &:has(img, picture, .cc-category-panorama) {
+      &:has(img, picture) {
         outline: 3px solid var(--cc-interactive-surface, var(--stone)) !important;
         outline-offset: -3px !important;
       }

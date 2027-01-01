@@ -452,6 +452,20 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
     setOnlyAvailable(false);
   };
   const toggleCategory = (id: Category) => setCategory((c) => (c === id ? null : id));
+  const mobileCategories = (
+    <div className="cc-mobile-filter-categories cc-chips" role="group" aria-label={t(locale, 'الفئات', 'Categories')}>
+      <button type="button" aria-pressed={category === null} className={category === null ? 'is-active' : ''} onClick={() => setCategory(null)}>
+        {category === null && <Check size={12} aria-hidden="true" />}
+        {t(locale, 'الكل', 'All')}
+      </button>
+      {CATEGORY_IDS.map(id => (
+        <button key={id} type="button" aria-pressed={category === id} className={category === id ? 'is-active' : ''} onClick={() => toggleCategory(id)}>
+          {category === id && <Check size={12} aria-hidden="true" />}
+          {CATEGORY_LABEL[id][locale]}
+        </button>
+      ))}
+    </div>
+  );
   function toggleSaved(id: string, isSaved: boolean) {
     if (saveToAccount) void accountFavorites.setSaved(id, !isSaved);
     else setGuestSaved((items) => isSaved ? items.filter((item) => item !== id) : [...items, id]);
@@ -571,16 +585,6 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
       </div>
       <Hero locale={locale} />
       <JourneyStrip locale={locale} />
-
-      <section className="cc-mobile-categories" aria-label={t(locale, 'تصفّح حسب الفئة', 'Shop by category')}>
-        {CATEGORY_IDS.map((id) => (
-          <button key={id} type="button" aria-pressed={category === id} className={category === id ? 'is-active' : ''} onClick={() => { toggleCategory(id); document.getElementById('discover')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}>
-            <span className="cc-category-panorama" data-section={id} aria-hidden="true" />
-            <span>{CATEGORY_LABEL[id][locale]}</span>
-            {category === id && <Check className="cc-category-check" size={18} aria-hidden="true" />}
-          </button>
-        ))}
-      </section>
       </div>
 
       {campaign?.enabled && <CampaignBanner campaign={campaign} locale={locale} />}
@@ -634,6 +638,7 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
               if (e.key === 'Escape' && mobileFiltersOpen && filtersButton.current?.offsetWidth) dismissFilters();
             }}>
             <legend><SlidersHorizontal size={15} aria-hidden="true" /> {t(locale, 'تصفية', 'Filters')}</legend>
+            {mobileCategories}
             <div className="cc-price">
               <label htmlFor="cc-price-value">{t(locale, 'أقصى سعر (ج.م)', 'Max price (EGP)')}</label>
               <div className="cc-price-controls">
@@ -680,6 +685,13 @@ export function Discovery({ locale, initialArea, initialCatalog = null, campaign
           {searchSettings?.weekly_limit && search.message === 'limit' && t(locale, 'استخدمت عمليات البحث الخمس. يتجدد رصيدك يوم السبت بتوقيت القاهرة.', 'You have used all five searches. Your balance resets on Saturday, Cairo time.')}
         </div></>}
 
+        {/* Guests can still browse categories when the search controls are disabled. */}
+        {!showSearch && !searchPending && (
+          <details className="cc-category-filter-only">
+            <summary>{t(locale, 'تصفية حسب الفئة', 'Filter by category')}</summary>
+            {mobileCategories}
+          </details>
+        )}
         <div className="cc-chips" role="group" aria-label={t(locale, 'الفئات', 'Categories')}>
           {CATEGORY_IDS.map((id) => (
             <button key={id} type="button" className={category === id ? 'is-active' : ''} aria-pressed={category === id} onClick={() => toggleCategory(id)}>

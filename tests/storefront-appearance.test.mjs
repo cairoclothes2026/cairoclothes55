@@ -161,13 +161,13 @@ test('public palette preserves contrast for prices, buttons, footer and status m
 
 test('the hero has no legacy poster and only falls back to the current first frame', () => {
   const sections = read('components/home/HomeSections.tsx').toString();
-  assert.ok(sections.includes('media="(max-width: 600px)" srcSet="data:image/gif;'));
+  assert.doesNotMatch(sections, /data:image\/gif/);
   assert.ok(!sections.includes('cairo-shopping-family-mobile.webp'));
-  assert.match(read('app/storefront.css').toString(), /@media\s*\(max-width:\s*600px\)\s*\{\s*[^{}]*section\.cc-hero\s*\{\s*display:\s*none/);
+  assert.doesNotMatch(read('app/storefront.css').toString(), /section\.cc-hero\s*\{\s*display:\s*none/);
   assert.doesNotMatch(sections + read('public/cc-hero-25.mjs').toString(), /cairo-shopping-family|cc-walk-frame-(?:17|20)/);
   assert.match(sections, /<Image src=\{still\} alt="" width=\{3456\} height=\{1152\}/);
   assert.ok(sections.includes('/images/cc-walk-frame-25.webp'));
-  assert.ok(home.includes('/images/cairo-terrace-781.webp'));
+  assert.ok(!home.includes('/images/cairo-terrace-781.webp'));
   for (const [name, width, height] of [['cc-walk-frame-25', 3456, 1152], ['cairo-terrace-781', 2172, 724]]) {
     const webp = read('public/images/' + name + '.webp');
     assert.equal(webp.toString('ascii', 8, 12), 'WEBP');

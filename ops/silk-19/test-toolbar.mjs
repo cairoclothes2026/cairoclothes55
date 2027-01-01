@@ -8,8 +8,8 @@ const assets = Object.fromEntries(names.map(name=>['/'+name, read('public/'+name
 const entries = ['_next/static/worker-entry-_JldUzuT.js','_next/static/layout-CP-Swm2_.js'];
 // Exercise the live SSR registration independently of the historical v16 adapter.
 const styles = read('components/StorefrontStyles.tsx');
-const sheets = ['/cc-header-17.css?v=2', '/cc-interface-17.css?v=6', '/cc-strip-17.css?v=4'];
-assert.deepEqual([...styles.matchAll(/'(\/cc-[^']+\.css\?v=\d+)'/g)].map(match=>match[1]),sheets);
+const sheets = ['/cc-header-17.css?v=2.1', '/cc-interface-17.css?v=6.1', '/cc-strip-17.css?v=4'];
+assert.deepEqual([...styles.matchAll(/'(\/cc-[^']+\.css\?v=\d+(?:\.\d+)?)'/g)].map(match=>match[1]),sheets);
 assert.match(styles,/preinit\(href,.*as: 'style'.*precedence: 'storefront'/);
 const builds = read('ops/silk-19/build-assets.mjs');
 for(const name of [...sheets,'/cc-interface-17.mjs','/cc-nav-17.mjs','/cc-hero-25.mjs']){
@@ -19,7 +19,7 @@ for(const name of [...sheets,'/cc-interface-17.mjs','/cc-nav-17.mjs','/cc-hero-2
 for (const path of ['app/(default)/layout.tsx','app/[locale]/layout.tsx']){
   const layout=read(path);
   assert.equal(layout.split('<StorefrontStyles />').length,2);
-  assert.equal(layout.split('src="/cc-interface-17.mjs?v=6"').length,2);
+  assert.equal(layout.split('src="/cc-interface-17.mjs?v=6.1"').length,2);
   assert.doesNotMatch(layout,/cc-(?:interface|header|nav)-16/);
 }
 assert.match(read('public/cc-interface-17.mjs'),/cc-nav-17\.mjs/);
