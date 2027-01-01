@@ -1515,12 +1515,12 @@ html[lang^="en"] body .cc-home[lang="en"] *:not(.cc-wordmark):not(.cc-wordmark *
   .cc-home .cc-home-first-screen > section.cc-hero {
     order: 1;
     display: block;
-    width: auto;
+    width: 100%;
     min-height: 0;
     height: auto;
     aspect-ratio: 16 / 9;
-    margin: 12px 14px 2px;
-    border-radius: 13px;
+    margin: 12px 0 2px;
+    border-radius: 0;
   }
   /* Retain the heading for screen readers. The phone search is directly below. */
   .cc-home[lang] .cc-home-first-screen > section.cc-hero .cc-hero-copy {
