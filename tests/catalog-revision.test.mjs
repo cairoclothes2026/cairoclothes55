@@ -126,6 +126,49 @@ test('simultaneous misses share a healthy public snapshot only for the exact sam
   assert.deepEqual(results.map(r=>r.status),['rejected','fulfilled']);
 });
 
+test('a delayed cache write shares data only until publication, under the same revision', async () => {
+  const s = fixture();
+  const gate = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const put = s.put;
+  s.put = async (key, response) => {
+    started.resolve();
+    await gate.promise;
+    return put(key, response);
+  };
+  const initial = s.request();
+  await started.promise;
+  try {
+    const wave = await Promise.all(Array.from({length:50}, () => s.request()));
+    assert.equal(s.reads, 1);
+    assert.deepEqual(wave[0], catalog);
+    assert.notEqual(wave[0].products, wave[1].products);
+    s.current = second;
+    s.data = {...catalog,products:[{id:'shirt',price:860}]};
+    const jobs = [];
+    const updated = await readVersionedCatalog('catalog:discovery',s.revision,s.read,
+      () => true,s,origin,job => jobs.push(job));
+    assert.deepEqual(updated, s.data);
+    assert.equal(s.reads, 2);
+    gate.resolve();
+    await Promise.all(jobs);
+  } finally { gate.resolve(); await initial; }
+  s.entries.clear();
+  await s.request();
+  assert.equal(s.reads, 3);
+});
+
+test('a rejected background write or scheduler leaves no reusable snapshot', async () => {
+  const s = fixture();
+  s.put = async () => { throw Error('cache offline'); };
+  await s.request();
+  await s.request();
+  await readVersionedCatalog('catalog:discovery', s.revision,s.read,
+    () => true,s,origin,() => { throw Error('closed'); });
+  await s.request();
+  assert.equal(s.reads, 4);
+});
+
 test('cache outages do not fail database reads', async () => {
   for (const operation of ['open', 'match', 'put']) {
     const s = fixture();

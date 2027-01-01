@@ -18,7 +18,7 @@ const hooks = registerHooks({
 const { GET: index } = await import('../app/sitemap.xml/route.ts');
 const { GET: getPart } = await import('../app/sitemap/[part]/route.ts');
 const { default: robots } = await import('../app/robots.ts');
-const { catalogMetadata, localizedAlternates, shouldIndexPage } = await import('../lib/site-seo.ts');
+const { catalogCollection, catalogMetadata, localizedAlternates, shouldIndexPage } = await import('../lib/site-seo.ts');
 hooks.deregister();
 
 const part = name => getPart(new Request(origin + '/sitemap/' + name), { params: Promise.resolve({ part:name }) });
@@ -160,6 +160,34 @@ test('published Arabic and English URLs self-canonicalize and point to each othe
       const filtered = catalogMetadata({ ...input, locale, index: false });
       assert.deepEqual(filtered.robots, { index: false, follow: true });
       assert.deepEqual(filtered.alternates, { canonical });
+    }
+  }
+});
+
+test('collection markup matches the linked listings, language and canonical page only', () => {
+  const stores = [{ ar:'محل', en:'Store', slug:'a&b', phone:'omit-this' }];
+  const products = [{ ar:'قميص', en:'Shirt', id:'item 1' }];
+  for (const locale of ['ar','en']) {
+    const prefix = origin + '/' + locale;
+    const store = { name:stores[0][locale], url:prefix+'/stores/a%26b' };
+    const product = { name:products[0][locale], url:prefix+'/products/item%201' };
+    for (const [path, visible, expected] of [
+      ['/locations/test', { stores, products }, [store, product]],
+      ['/stores?page=2', { stores }, [store]],
+      ['/men', { products }, [product]],
+    ]) {
+      const page = { locale, path, title:'Page name', description:'Details', index:true };
+      const schema = catalogCollection(page, 'Page', visible);
+      const [nav, collection] = schema['@graph'];
+      assert.equal(nav.itemListElement[0].item, locale === 'ar' ? origin+'/' : origin+'/en');
+      assert.equal(nav.itemListElement[1].item, collection.url);
+      assert.equal(collection.url, catalogMetadata(page).openGraph.url);
+      assert.equal(collection.inLanguage, locale+'-EG');
+      assert.deepEqual(collection.mainEntity.itemListElement, expected.map((row,i) => ({
+        '@type':'ListItem', position:i+1, ...row,
+      })));
+      assert.equal(catalogCollection({ ...page, index:false }, 'Page', visible), null);
+      assert.equal(catalogCollection(page, 'Page', {}), null);
     }
   }
 });

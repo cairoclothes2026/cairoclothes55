@@ -10,8 +10,7 @@ import type { Locale, Product } from '@/lib/catalog';
 import { categoryCatalogPage } from '@/lib/paged-catalog';
 import { categoryPath, type CategoryQuery } from '@/lib/category-filters';
 import { CategoryFilters } from './CategoryFilters';
-import { homePath } from '@/lib/home-path';
-import { absoluteSiteUrl, catalogMetadata, categoryLabels, shouldIndexPage } from '@/lib/site-seo';
+import { catalogCollection, catalogMetadata, categoryLabels, shouldIndexPage } from '@/lib/site-seo';
 
 type Category = Product['category'];
 export type CategoryProps = {
@@ -72,33 +71,10 @@ export async function categoryMetadata(category: Category, props: CategoryProps)
 }
 
 export async function CategoryPage({ category, ...props }: CategoryProps & { category: Category }) {
-  const { catalog, locale, ar, label, title, description, results, path, index } = await readCategory(category, props);
+  const view = await readCategory(category, props);
+  const { catalog, locale, ar, label, description, results } = view;
   const { visible, page, pages, filters, active, error } = results;
-  const url = absoluteSiteUrl(`/${locale}${path}`);
-  const schema = index && url ? {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: ar ? 'الرئيسية' : 'Home', item: absoluteSiteUrl(homePath(locale)) },
-          { '@type': 'ListItem', position: 2, name: label, item: url },
-        ],
-      },
-      {
-        '@type': 'CollectionPage',
-        name: title, description, url,
-        inLanguage: ar ? 'ar-EG' : 'en-EG',
-        mainEntity: {
-          '@type': 'ItemList',
-          itemListElement: visible.map((product, i) => ({
-            '@type': 'ListItem', position: i + 1, name: product[locale],
-            url: absoluteSiteUrl(`/${locale}/products/${encodeURIComponent(product.id)}`),
-          })),
-        },
-      },
-    ],
-  } : null;
+  const schema = catalogCollection(view, label, { products: visible });
 
   return (
     <main dir={ar ? 'rtl' : 'ltr'} className="cc-category-page">

@@ -5,6 +5,8 @@ import test from 'node:test';
 import * as jsx from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
+import * as daily from '../lib/admin-daily.ts';
+import * as numbers from '../lib/number-format.ts';
 
 // Export local dashboard helpers only inside this offline test harness.
 function component(name, helper) {
@@ -15,7 +17,8 @@ function component(name, helper) {
   const load = new Function('require', 'exports', 'fetch', outputText);
   return (hooks = {}, fetch = () => assert.fail('Unexpected network request')) => {
     const exports = {};
-    const modules = {react: hooks, 'react/jsx-runtime': jsx, '@/lib/supabase': {isSupabaseConfigured: () => true},
+    const modules = {react: hooks, 'react/jsx-runtime': jsx, '@/lib/admin-daily': daily, '@/lib/number-format': numbers,
+      '@/lib/supabase': {isSupabaseConfigured: () => true},
       '@/lib/use-auth-cooldown': {useAuthCooldown: () => ({waiting:false})}};
     load(id => modules[id] ?? {}, exports, fetch);
     return exports;
@@ -23,7 +26,21 @@ function component(name, helper) {
 }
 const merchant = component('StoreProductManager', 'StoreApplicationStatus');
 const admin = component('AdminReview', 'AdminPhotoAlerts');
+const {AdminDailySummary} = component('AdminDailySummary', '')();
 const valid = {productId: '11111111-1111-4111-8111-111111111111', failedAt: '2026-06-02T12:00:00Z'};
+
+test('daily admin summary labels partial counts, hides identifiers and offers the oldest page in both languages', () => {
+  const time = Date.parse(valid.failedAt);
+  const input = {time, submitted:['2026-06-01T12:00:00Z'], total: 30, oldest: () => {}, health: null,
+    photos: daily.photoSnapshot([valid], time, false)};
+  for (const locale of ['ar', 'en']) {
+    const html = renderToStaticMarkup(AdminDailySummary({...input, locale}));
+    assert(html.includes(locale === 'ar' ? 'في هذه الصفحة' : 'on this page'));
+    assert(html.includes(locale === 'ar' ? 'عرض أقدم الطلبات' : 'View oldest requests'));
+    assert(html.includes(locale === 'ar' ? 'حتى الآن' : '1 loaded'));
+    assert(!html.includes(valid.productId));
+  }
+});
 
 test('review notice uses the selected store, active means approved and paused is distinct from rejection', () => {
   const {StoreApplicationStatus} = merchant();

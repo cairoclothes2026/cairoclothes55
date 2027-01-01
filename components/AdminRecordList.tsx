@@ -5,7 +5,7 @@ import { RefreshCw, Search } from 'lucide-react';
 import type { Locale } from '@/lib/catalog';
 import { formatNumber } from '@/lib/number-format';
 
-type PageData<T> = { rows: T[]; total: number; pageSize: number };
+type PageData<T> = { rows: T[]; total: number; pageSize: number; time: number };
 type ListResult<T> = { key: string; data: PageData<T> | null };
 type AdminActionResponse = { error?: string; approved_count?: number; archived_count?: number; deleted?: boolean };
 
@@ -17,12 +17,14 @@ type Props<T> = {
   revision: number;
   placeholder: string;
   getLabel: (row: T) => string;
-  renderRecord: (row: T) => ReactNode;
+  renderRecord: (row: T, time: number) => ReactNode;
+  renderSummary?: (data: PageData<T>, oldest?: () => void) => ReactNode;
+  onRefresh?: () => void;
   renderActions?: (selected: T[]) => ReactNode;
 };
 
 export function AdminRecordList<T extends { id: string }>({
-  locale, endpoint, field, status, revision, placeholder, getLabel, renderRecord, renderActions,
+  locale, endpoint, field, status, revision, placeholder, getLabel, renderRecord, renderActions, renderSummary, onRefresh,
 }: Props<T>) {
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
@@ -37,6 +39,7 @@ export function AdminRecordList<T extends { id: string }>({
   const key = `${url}:${revision}:${refresh}`;
   const loaded = result?.key === key ? result : null;
   const rows = loaded?.data?.rows ?? [];
+  const loadedAt = loaded?.data?.time;
   const selected = rows.filter((row) => selection.has(row.id));
   const pages = Math.max(1, Math.ceil((loaded?.data?.total ?? 0) / (loaded?.data?.pageSize ?? 1)));
 
@@ -64,7 +67,7 @@ export function AdminRecordList<T extends { id: string }>({
           setSelection(new Set());
           return;
         }
-        setResult({ key, data: { rows: records, total: body.total, pageSize: body.pageSize } });
+        setResult({ key, data: { rows: records, total: body.total, pageSize: body.pageSize, time: Date.now() } });
       } catch {
         if (!controller.signal.aborted) setResult({ key, data: null });
       }
@@ -104,16 +107,17 @@ export function AdminRecordList<T extends { id: string }>({
           setSearch('');
           goToPage(1);
         }}>{tx('مسح البحث', 'Clear search')}</button>}
-        <button className="outline-btn" type="button" onClick={() => setRefresh((value) => value + 1)}><RefreshCw size={15} />{tx('تحديث', 'Refresh')}</button>
+        <button className="outline-btn" type="button" onClick={() => { setRefresh((value) => value + 1); onRefresh?.(); }}><RefreshCw size={15} />{tx('تحديث', 'Refresh')}</button>
       </form>
 
+      {!search && loaded?.data && renderSummary?.(loaded.data, page < pages ? () => goToPage(pages) : undefined)}
       {!loaded && <p className="admin-state" role="status">{tx('جارٍ تحميل السجلات…', 'Loading records…')}</p>}
       {loaded && !loaded.data && <p className="admin-state is-error" role="alert">{tx('تعذر تحميل السجلات. حدّث القائمة وحاول مجددًا.', 'Could not load records. Refresh the list and try again.')}</p>}
       {loaded?.data && rows.length === 0 && <p className="admin-state">{search
         ? tx('لا توجد نتائج تطابق البحث.', 'No records match your search.')
         : tx('لا توجد سجلات في هذا القسم.', 'There are no records in this section.')}</p>}
 
-      {rows.length > 0 && (
+      {loadedAt !== undefined && rows.length > 0 && (
         <>
           <div className="admin-record-selection">
             <label>
@@ -130,7 +134,7 @@ export function AdminRecordList<T extends { id: string }>({
               <article className={`admin-review-card admin-record-card${selection.has(row.id) ? ' is-marked' : ''}`} key={row.id}>
                 <input type="checkbox" checked={selection.has(row.id)} onChange={(event) => toggleRow(row.id, event.target.checked)}
                   aria-label={tx(`تحديد ${getLabel(row)}`, `Select ${getLabel(row)}`)} />
-                <div className="admin-review-main">{renderRecord(row)}</div>
+                <div className="admin-review-main">{renderRecord(row, loadedAt)}</div>
               </article>
             ))}
           </div>

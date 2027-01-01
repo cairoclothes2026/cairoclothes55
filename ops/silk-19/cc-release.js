@@ -102,7 +102,7 @@ const storefront = {
     // A cached document can still request a retired poster from the previous
     // asset bundle. Revalidate aliases when the scene changes again.
     const frame='/images/cc-walk-frame-25.webp';
-    if(read && artwork[frame] && ['/images/cc-walk-frame-24.webp','/images/cc-walk-frame-22.webp','/images/cc-walk-frame-21.webp','/images/cc-walk-frame-17-3.webp','/images/cc-walk-frame-17-2.webp','/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp',
+    if(read && artwork[frame] && ['/images/cc-walk-frame-24.webp','/images/cc-walk-frame-23.webp','/images/cc-walk-frame-22.webp','/images/cc-walk-frame-21.webp','/images/cc-walk-frame-17-3.webp','/images/cc-walk-frame-17-2.webp','/images/cairo-shopping-family.webp','/images/cairo-shopping-family-mobile.webp',
       '/images/cairo-shopping-hero.webp','/images/cairo-shopping-hero-framed.webp','/images/cairo-shopping-hero.png'].includes(path)){
       const response=staticArt(artwork[frame],frame,request.method==="HEAD");
       response.headers.set('Cache-Control','public, no-cache');

@@ -38,6 +38,19 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build:vinext
+      - name: Check Arabic and English navigation on a narrow screen
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/cc-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          export NODE_PATH="$RUNNER_TEMP/cc-browser/node_modules"
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 8531 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          curl --silent --show-error --fail --retry 10 --retry-connrefused --retry-delay 1 --max-time 12 http://127.0.0.1:8531/ar/about -o /dev/null
+          node scripts/browser-qa.mjs http://127.0.0.1:8531 chromium small --ci
       - name: Check production configuration before manual promotion
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         run: npm run predeploy:vinext
@@ -68,9 +81,5 @@ jobs:
           CANDIDATE_ID: ${{ inputs.candidate }}
           CANDIDATE_ETAG: ${{ inputs.etag }}
         run: node ops/silk-19/promote.mjs
-      - name: Verify storefront, categories, directory and sitemap
-        shell: bash
-        run: |
-          for page in https://cairoclothes.com/{,en,ar/men,ar/women,ar/kids,ar/stores,sitemap.xml}; do
-            curl --fail --silent --show-error --location --max-time 25 --retry 2 "$page" -o /dev/null
-          done
+      - name: Verify published content, media and photo worker checks
+        run: node ops/silk-19/verify-release.mjs

@@ -97,22 +97,34 @@ export async function readVersionedCatalog(
   let resolveFill!: (json: string | null) => void;
   const pending = new Promise<string | null>(resolve => { resolveFill = resolve; });
   active.set(url,pending);
+  // A second wave can arrive after the first response but before cache.put.
+  // Hold only the validated public JSON, under the original revision key.
+  const release = () => {
+    if (active.get(url) === pending) active.delete(url);
+  };
+  let writing = false;
   try {
     const result = await boundedRead(scope, read);
     const json = publicSnapshot(result,scope,healthy());
     resolveFill(json);
     if (json) {
-      defer((async () => {
+      const timeout = setTimeout(release, 8000);
+      const write = (async () => {
         if (await revision() !== version) return;
         await cache.put(url, new Response(json, { headers: {
           'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=900', 'X-CC-Revision': version,
         } }));
-      })().catch(() => { /* Cache writes do not affect availability. */ }));
+      })().catch(() => { /* Cache writes do not affect availability. */ })
+        .finally(() => { clearTimeout(timeout); release(); });
+      try {
+        defer(write);
+        writing = true;
+      } catch { /* A closed request context must not fail this read. */ }
     }
     return result;
   } finally {
     resolveFill(null);
-    active.delete(url);
+    if (!writing) release();
   }
 }
 

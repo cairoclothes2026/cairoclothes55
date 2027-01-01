@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Check, Clock3, RotateCcw, Store, Trash2, X } from 'lucide-react';
 import { AdminDeletionDialog } from '@/components/AdminDeletionDialog';
+import { AdminDailySummary } from '@/components/AdminDailySummary';
+import { waitingADay, type DailyInputs } from '@/lib/admin-daily';
 import { AdminRecordList, permanentlyDeleteSelected, updateAdminRecord } from '@/components/AdminRecordList';
 import type { Locale } from '@/lib/catalog';
 import { formatDate, formatNumber } from '@/lib/number-format';
@@ -30,7 +32,11 @@ type StoreFilter = 'approved' | 'pending' | 'deleted' | 'rejected';
 type StoreAction = 'approve' | 'reject' | 'archive' | 'restore';
 const endpoint = '/api/admin/store-applications';
 
-export function StoreAdminPanel({ locale, userId }: { locale: Locale; userId: string }) {
+type Props = Pick<DailyInputs, 'photos' | 'health'> & {
+  locale: Locale; userId: string; openHealth: () => void; refreshAlerts: () => void;
+};
+
+export function StoreAdminPanel({ locale, userId, photos, health, openHealth, refreshAlerts }: Props) {
   const [filter, setFilter] = useState<StoreFilter>('pending');
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState('');
@@ -195,6 +201,10 @@ export function StoreAdminPanel({ locale, userId }: { locale: Locale; userId: st
         key={filter} locale={locale} endpoint={endpoint} field="applications" status={filter} revision={revision}
         placeholder={tx('اسم المحل، المسؤول، البريد، الهاتف أو العنوان', 'Store, contact, email, phone, or address')}
         getLabel={name}
+        onRefresh={filter === 'pending' ? refreshAlerts : undefined}
+        renderSummary={filter === 'pending' ? ({ rows, total, time }, oldest) =>
+          <AdminDailySummary locale={locale} time={time} total={total} submitted={rows.map(row => row.created_at)}
+            photos={photos} health={health} oldest={oldest} openHealth={openHealth} /> : undefined}
         renderActions={filter === 'pending' ? (selected) => {
           const approvable = selected.filter((store) => store.owner_id !== userId);
           return <button className="outline-btn" type="button" disabled={Boolean(busy) || !approvable.length}
@@ -204,7 +214,7 @@ export function StoreAdminPanel({ locale, userId }: { locale: Locale; userId: st
             <Trash2 size={15} />{busy === 'purge' ? tx('جارٍ الحذف…', 'Deleting…') : tx('حذف نهائي', 'Delete permanently')}
           </button>
         ) : undefined}
-        renderRecord={(store) => {
+        renderRecord={(store, time) => {
           const ownPending = store.status === 'pending' && store.owner_id === userId;
           const archived = Boolean(store.admin_archived_at);
           return (
@@ -222,7 +232,9 @@ export function StoreAdminPanel({ locale, userId }: { locale: Locale; userId: st
                 <p><b>{tx('الهاتف', 'Phone')}</b> <bdi>{store.phone || '—'}</bdi></p>
                 <p><b>{tx('المنطقة', 'Area')}</b> {(ar ? store.area_name_ar : store.area_name_en) || store.area_id || '—'}</p>
                 <p><b>{tx('العنوان', 'Address')}</b> {(ar ? store.address_ar : store.address_en) || '—'}</p>
-                <p><b>{tx('تاريخ الطلب', 'Submitted')}</b> {formatDate(store.created_at, locale)}</p>
+                <p><b>{tx('تاريخ الطلب', 'Submitted')}</b> {formatDate(store.created_at, locale)}
+                  {filter === 'pending' && waitingADay(store.created_at, time) &&
+                    <span className="admin-status-badge is-pending">{tx('مرّ يوم أو أكثر', 'Waiting 24h+')}</span>}</p>
                 {store.approved_at && <p><b>{tx('تاريخ الاعتماد', 'Approved')}</b> {formatDate(store.approved_at, locale)}</p>}
                 {store.admin_archived_at && <p><b>{tx('تاريخ الحذف', 'Removed')}</b> {formatDate(store.admin_archived_at, locale)}</p>}
               </div>

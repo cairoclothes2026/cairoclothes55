@@ -121,7 +121,14 @@ export async function guardResponse(request, response) {
   if (protocol === 'https:' && !headers.has('Strict-Transport-Security')) {
     headers.set('Strict-Transport-Security','max-age=31536000');
   }
-  if (privatePage.test(pathname) || isAPI) headers.set('Referrer-Policy', 'no-referrer');
+  if (privatePage.test(pathname) || isAPI) {
+    headers.set('Referrer-Policy', 'no-referrer');
+    // Include redirects and non-HTML responses in the indexing policy.
+    // Pricing and the public merchant introduction retain their page metadata.
+    if (!/^\/(?:ar\/|en\/)?(?:subscriptions|join-store)\/?$/i.test(pathname)) {
+      headers.set('X-Robots-Tag', 'noindex, noarchive');
+    }
+  }
   if (response.status>=500 || isAPI || privatePage.test(pathname) || headers.has('Set-Cookie') || request.headers.has('Authorization')) {
     headers.set('Cache-Control', privateCache);
     for (const key of ['CDN-Cache-Control','Cloudflare-CDN-Cache-Control','Surrogate-Control']) headers.delete(key);

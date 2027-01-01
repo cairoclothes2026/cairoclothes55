@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import type { Locale } from '@/lib/catalog';
+import type { HealthSnapshot } from '@/lib/admin-daily';
 import { checkDocument, percentiles, runChecks, type Check, type CheckId, type CheckResult } from '@/lib/health-check';
 
 function tasks(): Check[] {
@@ -27,7 +28,7 @@ function tasks(): Check[] {
   return checks;
 }
 
-export function AdminHealth({locale}: {locale: Locale}) {
+export function AdminHealth({locale, onCheck}: {locale: Locale; onCheck: (check: HealthSnapshot) => void}) {
   const t = (ar: string, en: string) => locale === 'ar' ? ar : en;
   const names: Record<CheckId,string> = {home:t('الرئيسية','Homepage'),catalog:t('قراءة منتج منشور','Public product read'),stores:t('دليل المحلات','Store directory'),sitemap:t('خريطة الموقع','Sitemap')};
   const statuses = {ok:t('يعمل','Available'),slow:t('أبطأ من ٣ ثوانٍ','Over 3 seconds'),failed:t('تعذّر التحقق','Check failed'),empty:t('لا توجد منتجات ظاهرة','No visible products')};
@@ -42,7 +43,11 @@ export function AdminHealth({locale}: {locale: Locale}) {
     setBusy(true);
     try {
       const results = await runChecks(tasks(),AbortSignal.any([controller.signal,AbortSignal.timeout(12000)]));
-      if (!controller.signal.aborted) setSeries(prev => [...prev.slice(-99),{time:Date.now(), results}]);
+      if (!controller.signal.aborted) {
+        const snapshot = { time: Date.now(), results };
+        setSeries(prev => [...prev.slice(-99), snapshot]);
+        onCheck(snapshot);
+      }
     } finally {
       pending.current = null;
       if (!controller.signal.aborted) setBusy(false);

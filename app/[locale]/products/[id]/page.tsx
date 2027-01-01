@@ -6,7 +6,7 @@ import '@/components/home/home.css';
 import { ProductProfile } from '@/components/ProductProfile';
 import { getPublicCatalog } from '@/lib/catalog-server';
 import { homePath } from '@/lib/home-path';
-import { salePrice } from '@/lib/number-format';
+import { formatNumber, salePrice } from '@/lib/number-format';
 import { productFacts } from '@/lib/product-facts';
 import { clothingCategory, inStoreOffer, listingDescription, storeIdentity } from '@/lib/structured-catalog';
 import { absoluteSiteUrl, catalogMetadata, catalogPlace, categoryLabels, productShareImage, shouldIndexPage } from '@/lib/site-seo';
@@ -38,7 +38,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   }
   const name = product[locale];
   const place = catalogPlace(locale, area);
-  const price = salePrice(product.price, product.discountPercent);
+  const price = formatNumber(salePrice(product.price, product.discountPercent), locale);
   const listing = ar ? `${name} لدى ${store.ar} في ${place}` : `${name} at ${store.en} in ${place}`;
   const title = product.available ? `${listing} · ${price} ${ar ? 'ج.م' : 'EGP'}` : listing;
   const description = product.available

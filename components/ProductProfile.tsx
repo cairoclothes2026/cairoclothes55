@@ -63,7 +63,7 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
 
         {product && store && name && (
           <main className="cc-product-page">
-            <a className="cc-product-back" href={`/${locale}/stores/${store.slug}`}>← {ar ? `العودة إلى ${store.ar}` : `Back to ${store.en}`}</a>
+            <a className="cc-product-back" href={`/${locale}/stores/${encodeURIComponent(store.slug)}`}>← {ar ? `العودة إلى ${store.ar}` : `Back to ${store.en}`}</a>
             <article className="cc-product-detail">
               <figure className="cc-product-detail-photo">
                 <CatalogImage productId={product.id} image={product.image} width={1000} height={750} alt={name} loading="eager" priority />
@@ -102,7 +102,7 @@ export function ProductProfile({ locale, id, initialCatalog = null }: { locale: 
                     <a className="cc-product-store-link" href={`${homePath(locale)}?compare=${encodeURIComponent(product.id)}#discover`}>
                       {ar ? 'قارن بقطعة ثانية' : 'Compare with another item'}
                     </a>
-                    <a className="cc-product-store-link" href={`/${locale}/stores/${store.slug}`}>{ar ? 'صفحة المحل' : 'Store page'} →</a>
+                    <a className="cc-product-store-link" href={`/${locale}/stores/${encodeURIComponent(store.slug)}`}>{ar ? 'صفحة المحل' : 'Store page'} →</a>
                   </div>
                 </div>
                 {facts && (
