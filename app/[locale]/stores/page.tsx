@@ -3,12 +3,13 @@ import { notFound, redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { cache } from 'react';
 import { StoreDirectory } from '@/components/StoreDirectory';
+import { JsonLd } from '@/components/JsonLd';
 import type { DirectoryCategory } from '@/lib/directory-inventory';
 import type { Locale } from '@/lib/catalog';
 import { readCategoryQuery } from '@/lib/category-filters';
 import { pagedCatalog, STORE_PAGE_SIZE } from '@/lib/paged-catalog';
 import { getStoreAreas } from '@/lib/catalog-server';
-import { catalogMetadata, shouldIndexPage } from '@/lib/site-seo';
+import { catalogCollection, catalogMetadata, shouldIndexPage } from '@/lib/site-seo';
 import { CatalogPager } from '../_catalog/CatalogPager';
 
 type Query = { category?: string | string[]; area?: string | string[]; page?: string | string[] };
@@ -31,7 +32,18 @@ const directoryView = cache(async (locale: Locale, category: DirectoryCategory, 
   const stale = !!(area && areas && !areas.some(item => item.id === area));
   const pages = stale ? 0 : Math.ceil((catalog?.totalStores ?? 0) / STORE_PAGE_SIZE);
   if (catalog && page > 1 && page > pages) redirect(`/${locale}${pathFor(category, 1, area)}`);
-  return { locale, category, page, area, stale, catalog, pages, ar: locale === 'ar' };
+  const ar = locale === 'ar';
+  const filtered = category !== 'all' || !!area;
+  const label = ar ? 'دليل محلات الملابس في القاهرة' : 'Cairo Clothing Store Directory';
+  return {
+    locale, category, page, area, stale, catalog, pages, ar, label,
+    path: pathFor('all', filtered ? 1 : page),
+    index: !filtered && shouldIndexPage(catalog, Boolean(catalog?.stores.length)),
+    title: page === 1 ? label : `${label} — ${ar ? 'صفحة' : 'Page'} ${page}`,
+    description: ar
+      ? 'تصفّح محلات الملابس في القاهرة، واعرف عنوان كل محل ومنطقته وتواصل معه قبل الزيارة.'
+      : 'Explore clothing stores across Cairo, find their locations and contact them before you visit.',
+  };
 });
 
 async function readDirectory({ params, searchParams }: PageProps) {
@@ -46,24 +58,16 @@ async function readDirectory({ params, searchParams }: PageProps) {
 }
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
-  const { locale, category, page, area, catalog, ar } = await readDirectory(props);
-  const filtered = category !== 'all' || !!area;
-  const title = ar ? 'دليل محلات الملابس في القاهرة' : 'Cairo Clothing Store Directory';
-  return catalogMetadata({
-    locale,
-    path: pathFor('all', filtered ? 1 : page),
-    index: !filtered && shouldIndexPage(catalog, Boolean(catalog?.stores.length)),
-    title: page === 1 ? title : `${title} — ${ar ? 'صفحة' : 'Page'} ${page}`,
-    description: ar
-      ? 'تصفّح محلات الملابس في القاهرة، واعرف عنوان كل محل ومنطقته وتواصل معه قبل الزيارة.'
-      : 'Explore clothing stores across Cairo, find their locations and contact them before you visit.',
-  });
+  return catalogMetadata(await readDirectory(props));
 }
 
 export default async function Stores(props: PageProps) {
-  const { locale, category, page, area, stale, catalog, pages, ar } = await readDirectory(props);
+  const view = await readDirectory(props);
+  const { locale, category, page, area, stale, catalog, pages, ar } = view;
+  const schema = catalogCollection(view, view.label, { stores: catalog?.stores });
   return (
     <StoreDirectory locale={locale} catalog={catalog} category={category} area={area} stale={stale}>
+      {schema && <JsonLd data={schema} />}
       <CatalogPager locale={locale} page={page} pages={pages} label={ar ? 'صفحات المحلات' : 'Store pages'}
         href={next => `/${locale}${pathFor(category, next, area)}`} />
     </StoreDirectory>

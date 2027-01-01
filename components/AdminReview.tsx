@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Eye, EyeOff, LogOut, Settings, ShieldAlert, Store, Users } from 'lucide-react';
 import type { Locale } from '@/lib/catalog';
+import { mergeAlerts, photoSnapshot, type HealthSnapshot, type PhotoAlert, type PhotoSnapshot } from '@/lib/admin-daily';
 import { ShopperAdminPanel } from '@/components/ShopperAdminPanel';
 import { StoreAdminPanel } from '@/components/StoreAdminPanel';
 import { LegalAdminPanel } from '@/components/LegalAdminPanel';
@@ -25,8 +26,6 @@ type AdminView = 'health' | 'search' | 'complaints' | 'stores' | 'shoppers' | 'l
 function translate(locale: Locale, arabic: string, english: string) {
   return locale === 'ar' ? arabic : english;
 }
-
-type PhotoAlert = { productId: string; failedAt: string; cleanup?: boolean };
 
 function isPhotoAlert(value: unknown): value is PhotoAlert {
   if (!value || typeof value !== 'object') return false;
@@ -65,13 +64,19 @@ function RecheckPhotos({ productId, failedAt, locale }: PhotoAlert & { locale: L
   </div>;
 }
 
-function AdminPhotoAlerts({ locale }: { locale: Locale }) {
+function AdminPhotoAlerts({ locale, onSnapshot }: { locale: Locale; onSnapshot: (value: PhotoSnapshot | null) => void }) {
   const [lastApplication, setLastApplication] = useState<number>();
   const [alerts, setAlerts] = useState<PhotoAlert[]>([]);
   const [cursor, setCursor] = useState('');
   const [next, setNext] = useState('');
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [checkedAt, setCheckedAt] = useState(0);
+  const [complete, setComplete] = useState(false);
+  useEffect(() => {
+    if (failed) onSnapshot(null);
+    else if (checkedAt) onSnapshot(photoSnapshot(alerts, checkedAt, complete));
+  }, [alerts, checkedAt, complete, failed, onSnapshot]);
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
@@ -79,12 +84,22 @@ function AdminPhotoAlerts({ locale }: { locale: Locale }) {
         const response = await fetch('/api/admin/photo-alerts' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), {
           mode: 'same-origin', cache: 'no-store', signal: controller.signal,
         });
-        if (response.status === 401 || response.status === 403) return;
+        if (response.status === 401 || response.status === 403) {
+          if (!controller.signal.aborted) {
+            setAlerts([]);
+            setCheckedAt(0);
+            setLastApplication(undefined);
+            onSnapshot?.(null);
+          }
+          return;
+        }
         if (!response.ok) throw Error('unavailable');
         const data = await response.json();
         if (!controller.signal.aborted && Array.isArray(data?.alerts)) {
           const entries = data.alerts.filter(isPhotoAlert);
-          setAlerts(old => cursor ? [...old, ...entries] : entries);
+          setAlerts(old => mergeAlerts(cursor ? old : [], entries));
+          setCheckedAt(Date.now());
+          setComplete(data.complete === true);
           setNext(data.complete === false && typeof data.nextCursor === 'string' ? data.nextCursor : '');
           if (Number.isSafeInteger(data.lastApplication) && data.lastApplication > Date.now() - 86400000
             && data.lastApplication < Date.now() + 60000) setLastApplication(data.lastApplication);
@@ -95,7 +110,7 @@ function AdminPhotoAlerts({ locale }: { locale: Locale }) {
     }
     void load();
     return () => controller.abort();
-  }, [cursor, attempt]);
+  }, [cursor, attempt, onSnapshot]);
 
   if (!alerts.length && !lastApplication && !next && !failed) return null;
   const tx = (ar: string, en: string) => translate(locale, ar, en);
@@ -111,7 +126,7 @@ function AdminPhotoAlerts({ locale }: { locale: Locale }) {
       <summary><strong>{tx('تعذّرت معالجة صور منتجات', 'Product photo processing failed')} ({alerts.length})</strong></summary>
       <p>{tx('معرّف المنتج ووقت الفشل بتوقيت القاهرة', 'Product ID and failure time in Cairo')}</p>
       <ul>
-        {alerts.map(({ productId, failedAt, cleanup }, index) => <li key={productId + failedAt + index}>
+        {alerts.map(({ productId, failedAt, cleanup }) => <li key={productId + failedAt + (cleanup ? 'cleanup' : 'processing')}>
           <bdi dir="ltr">{productId}</bdi> · <time dateTime={failedAt}>{date.format(new Date(failedAt))}</time>
           {cleanup ? <p>{tx('تعذّر تنظيف الصور. راجع المراجع المشتركة قبل أي حذف.', 'Cleanup failed. Review shared images before deletion.')}</p>
             : <RecheckPhotos productId={productId} failedAt={failedAt} locale={locale} />}
@@ -141,6 +156,9 @@ export function AdminReview({ locale }: { locale: Locale }) {
   const emailCooldown = useAuthCooldown(locale);
   const passwordCooldown = useAuthCooldown(locale);
   const [view, setView] = useState<AdminView>('stores');
+  const [photos, setPhotos] = useState<PhotoSnapshot | null>();
+  const [photoRevision, setPhotoRevision] = useState(0);
+  const [health, setHealth] = useState<HealthSnapshot | null>(null);
    const [notice, setNotice] = useState<Notice>(null);
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
   const [newPassword, setNewPassword] = useState('');
@@ -257,6 +275,8 @@ export function AdminReview({ locale }: { locale: Locale }) {
     setUserId('');
     setUserEmail('');
     setView('stores');
+    setPhotos(undefined);
+    setHealth(null);
     setNotice(null);
   }
 
@@ -347,12 +367,16 @@ export function AdminReview({ locale }: { locale: Locale }) {
           {access === 'admin' && (
             <>
               <AdminAuthenticator key={userId} locale={locale} />
-              <AdminPhotoAlerts key={'photos-' + userId} locale={locale} />
+              <AdminPhotoAlerts key={'photos-' + userId + photoRevision} locale={locale} onSnapshot={setPhotos} />
               {notice && !accountSettingsOpen && <p className={`admin-state ${notice.kind === 'error' ? 'is-error' : notice.kind === 'success' ? 'is-success' : ''}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>}
-              {view === 'stores' && <StoreAdminPanel locale={locale} userId={userId} />}
+              {view === 'stores' && <StoreAdminPanel locale={locale} userId={userId} photos={photos} health={health}
+                openHealth={() => setView('health')} refreshAlerts={() => {
+                  setPhotos(undefined);
+                  setPhotoRevision(value => value + 1);
+                }} />}
               {view === 'shoppers' && <ShopperAdminPanel locale={locale} />}
               {view === 'complaints' && <ComplaintsInbox locale={locale} />}
-              {view === 'health' && <AdminHealth locale={locale} />}
+              {view === 'health' && <AdminHealth locale={locale} onCheck={setHealth} />}
               {view === 'search' && <AdminSearchSettings locale={locale} />}
               {view === 'campaign' && <HomeCampaignEditor key={userId} locale={locale} />}
               {view === 'legal' && <LegalAdminPanel key={userId} locale={locale} />}

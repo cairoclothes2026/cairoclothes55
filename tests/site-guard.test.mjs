@@ -6,6 +6,21 @@ const site='https://shop.invalid';
 const req=(path,method='GET',headers={})=>new Request(site+path,{method,headers});
 const write={origin:site,'content-type':'application/json'};
 const product='/api/merchant/products';
+test('private redirects and API responses prohibit indexing, referrers and shared cache reuse', async () => {
+  for (const path of ['/ar/admin','/en/account','/auth/callback','/en/reset-password',
+    '/ar/store-dashboard','/en/favorites','/api/admin/photo-alerts','/api/merchant/products']) {
+    const response = await guardResponse(req(path),new Response(null, {status:302,headers:{
+      Location:'/ar/login','CDN-Cache-Control':'public','Cloudflare-CDN-Cache-Control':'public',
+    }}));
+    assert.match(response.headers.get('X-Robots-Tag'), /noindex/);
+    assert.equal(response.headers.get('Referrer-Policy'),'no-referrer');
+    assert.equal(response.headers.get('Cache-Control'),'private, no-store');
+    assert(!response.headers.has('CDN-Cache-Control') && !response.headers.has('Cloudflare-CDN-Cache-Control'));
+  }
+  for (const path of ['/','/ar/products/example','/en/stores','/ar/subscriptions','/en/join-store']) {
+    assert.equal((await guardResponse(req(path),new Response())).headers.has('X-Robots-Tag'),false);
+  }
+});
 test('public catalog bursts never block unrelated operations or capture request contents', async () => {
   let now = Date.now();
   const events = [];

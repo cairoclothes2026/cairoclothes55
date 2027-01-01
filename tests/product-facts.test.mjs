@@ -50,20 +50,31 @@ const item = { id: 'p', storeId: 's', category: 'men', ar: 'قميص', en: 'Shir
 
 async function render(locale, product) {
   let graph;
-  const { default: Page } = load('app/[locale]/products/[id]/page.tsx', {
+  const { default: Page, generateMetadata } = load('app/[locale]/products/[id]/page.tsx', {
     '@/components/home/home.css': {},
     'next/server': { connection: stub }, 'next/navigation': { notFound: assert.fail },
     '@/components/ProductProfile': profile, '@/components/JsonLd': { JsonLd: ({ data }) => { graph = data['@graph']; return null; } },
     '@/lib/catalog-server': { getPublicCatalog: () => ({ source: 'database', products: [product], stores: [store], areas: [area] }) },
     '@/lib/site-seo': { shouldIndexPage: () => true, absoluteSiteUrl: path => 'https://example.test' + path,
+      catalogMetadata: input => input, catalogPlace: locale => area[locale],
       productShareImage: stub, categoryLabels: { men: { ar: 'رجال', en: 'Men' } } },
   });
-  const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ id: item.id, locale }) }));
-  return { html, schema: graph.find(node => node['@type'] === 'Product') };
+  const props = { params: Promise.resolve({ id: item.id, locale }) };
+  const html = renderToStaticMarkup(await Page(props));
+  return { html, schema: graph.find(node => node['@type'] === 'Product'), metadata: await generateMetadata(props) };
 }
 
 for (const locale of ['ar', 'en']) {
   const ar = locale === 'ar';
+  test('the discounted price matches the visible listing and search snippet in ' + locale, async () => {
+    const offer = { ...item, price: 1800, discountPercent: 20 };
+    const { metadata, schema, html } = await render(locale, offer);
+    assert.equal(schema.offers.price, 1440);
+    for (const text of [html, metadata.title, metadata.description]) assert.match(text, /1,440/);
+    const unavailable = await render(locale, { ...offer, available:false });
+    assert.doesNotMatch(unavailable.metadata.title + unavailable.metadata.description, /1,440|1,800/);
+    assert.match(unavailable.metadata.description, ar ? /غير متاح/ : /currently unavailable/);
+  });
   test('an existing attribute description appears just once in ' + locale, async () => {
     const summary = ar ? 'قميص · قطن' : 'Shirt · Cotton';
     const { html, schema } = await render(locale, {

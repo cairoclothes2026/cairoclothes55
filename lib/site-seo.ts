@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import type { Area, CatalogData, Locale, Product } from '@/lib/catalog';
+import type { Area, CatalogData, Locale, Product, Store } from '@/lib/catalog';
 import { catalogImageUrl, IMAGE_FALLBACK } from '@/lib/catalog-image-url';
 import { productImagePath } from '@/lib/product-image-path';
 import { homePath } from '@/lib/home-path';
@@ -70,16 +70,18 @@ export const categoryLabels = {
 } as const;
 
 // Catalog pages use the same path for canonical, sharing, and language tags.
-export function catalogMetadata({
-  locale, path, title, description, index, image,
-}: {
+type CatalogPage = {
   locale: Locale;
   path: `/${string}`;
   title: string;
   description: string;
   index: boolean;
   image?: { url: string; alt: string };
-}): Metadata {
+};
+
+export function catalogMetadata({
+  locale, path, title, description, index, image,
+}: CatalogPage): Metadata {
   const route = `/${locale}${path}`;
   return {
     title,
@@ -95,6 +97,44 @@ export function catalogMetadata({
       url: absoluteSiteUrl(route),
       ...(image ? { images: [image] } : {}),
     },
+  };
+}
+
+// Match the rows rendered on this page, never a catalog-wide count or a hidden filter result.
+export function catalogCollection(
+  { locale, path, title, description, index }: CatalogPage,
+  label: string,
+  { stores = [], products = [] }: { stores?: Store[]; products?: Product[] },
+) {
+  const url = absoluteSiteUrl(`/${locale}${path}`);
+  if (!index || !url || (!stores.length && !products.length)) return null;
+  const entries = [
+    ...stores.map(store => ({ name: store[locale], path: 'stores/' + encodeURIComponent(store.slug) })),
+    ...products.map(product => ({ name: product[locale], path: 'products/' + encodeURIComponent(product.id) })),
+  ];
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: locale === 'ar' ? 'الرئيسية' : 'Home', item: absoluteSiteUrl(homePath(locale)) },
+          { '@type': 'ListItem', position: 2, name: label, item: url },
+        ],
+      },
+      {
+        '@type': 'CollectionPage',
+        name: title, description, url,
+        inLanguage: locale === 'ar' ? 'ar-EG' : 'en-EG',
+        mainEntity: {
+          '@type': 'ItemList',
+          itemListElement: entries.map((entry, i) => ({
+            '@type': 'ListItem', position: i + 1, name: entry.name,
+            url: absoluteSiteUrl(`/${locale}/${entry.path}`),
+          })),
+        },
+      },
+    ],
   };
 }
 

@@ -103,7 +103,9 @@ try {
   const current = await check('/images/cc-walk-frame-25.webp', 200);
   const currentBytes = Buffer.from(await current.arrayBuffer());
   assert.ok(currentBytes.length > 1000);
-  for (const file of ['cairo-shopping-hero.webp','cairo-shopping-hero-framed.webp','cairo-shopping-hero.png']) {
+  for (const file of ['cc-walk-frame-24.webp','cc-walk-frame-23.webp','cc-walk-frame-22.webp',
+    'cairo-shopping-family.webp','cairo-shopping-family-mobile.webp',
+    'cairo-shopping-hero.webp','cairo-shopping-hero-framed.webp','cairo-shopping-hero.png']) {
     const alias = await check('/images/'+file, 200);
     assert.equal(alias.headers.get('content-type'), 'image/webp');
     assert.ok(currentBytes.equals(Buffer.from(await alias.arrayBuffer())));

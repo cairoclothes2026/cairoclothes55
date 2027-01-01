@@ -6,8 +6,7 @@ import { pagedCatalog, LOCATION_PAGE_SIZE, STORE_PAGE_SIZE } from '@/lib/paged-c
 import { readCategoryQuery } from '@/lib/category-filters';
 import { CatalogPager } from '../../_catalog/CatalogPager';
 import { salePrice } from '@/lib/number-format';
-import { homePath } from '@/lib/home-path';
-import { absoluteSiteUrl, catalogMetadata, shouldIndexPage } from '@/lib/site-seo';
+import { catalogCollection, catalogMetadata, catalogPlace, shouldIndexPage } from '@/lib/site-seo';
 import { JsonLd } from '@/components/JsonLd';
 import { ProductLink } from '@/components/ProductLink';
 import { PageBrand } from '@/components/PageBrand';
@@ -38,9 +37,10 @@ const locationView = cache(async (locale: Locale, slug: string, page: number, st
   const ar = locale === 'ar';
   const areaName = area?.[locale] ?? (ar ? 'القاهرة' : 'Cairo');
   const title = ar ? `ملابس في ${areaName}` : `Clothing in ${areaName}`;
+  const place = catalogPlace(locale, area);
   const description = ar
-    ? `اكتشف محلات الملابس في ${areaName}، وقارن أسعار القطع المنشورة وتعرّف على عناوين المحلات قبل زيارتها.`
-    : `Find clothing stores in ${areaName}, compare listed prices and check the store locations before visiting.`;
+    ? `اكتشف محلات الملابس في ${place}، وقارن أسعار القطع المنشورة وتعرّف على عناوين المحلات قبل زيارتها.`
+    : `Find clothing stores in ${place}, compare listed prices and check the store locations before visiting.`;
   return {
     locale, ar, catalog, stores, products, areaName, title, description,
     path: pathFor(slug, page, storePage), slug, page, pages, storePage, storePages,
@@ -65,26 +65,10 @@ export async function generateMetadata(props: PageProps) {
 }
 
 export default async function LocationPage(props: PageProps) {
-  const { locale, ar, catalog, stores, products, areaName, title, description, path, index, slug, page, pages, storePage, storePages } = await readLocation(props);
+  const view = await readLocation(props);
+  const { locale, ar, catalog, stores, products, areaName, title, slug, page, pages, storePage, storePages } = view;
   const amount = new Intl.NumberFormat('en-US');
-  const url = absoluteSiteUrl(`/${locale}${path}`);
-  const schema = index && url ? {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: ar ? 'الرئيسية' : 'Home', item: absoluteSiteUrl(homePath(locale)) },
-          { '@type': 'ListItem', position: 2, name: areaName, item: url },
-        ],
-      },
-      {
-        '@type': 'CollectionPage',
-        name: title, description, url,
-        inLanguage: ar ? 'ar-EG' : 'en-EG',
-      },
-    ],
-  } : null;
+  const schema = catalogCollection(view, areaName, { stores, products });
 
   return (
     <>
