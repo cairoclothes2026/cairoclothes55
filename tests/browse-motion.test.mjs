@@ -46,12 +46,16 @@ test('The single edge-to-edge guide precedes the phone film, search and filters'
   assert.equal(src.match(/<JourneyStrip\b/g)?.length,1);
   assert.match(src,/<Hero locale=\{locale\} \/>\s*<JourneyStrip locale=\{locale\} \/>\s*<\/div>[\s\S]*cc-mobile-search[\s\S]*id="cc-filters"/);
   const home=read('components/home/home.css');
-  assert.match(home,/@media \(max-width: 600px\) \{\s*\.cc-home-first-screen \{\s*display: flex;\s*flex-direction: column;\s*\}[^{}]+section\.cc-hero \{\s*order: 1;[^}]*aspect-ratio: 16 \/ 9;/);
+  assert.match(home,/@media \(max-width: 600px\) \{\s*\.cc-home-first-screen \{\s*display: flex;\s*flex-direction: column;[^}]*\}[^{}]+section\.cc-hero \{\s*order: 1;[^}]*aspect-ratio: 16 \/ 9;/);
   assert.match(home,/section\.cc-hero \.cc-hero-media :is\(img, video\)[^{]*\{[^}]*object-fit: cover;/);
   const phoneHero=home.match(/section\.cc-hero \{\s*order: 1;[^}]+/)[0];
   assert.match(phoneHero,/width: 100%;/);
-  assert.match(phoneHero,/margin: \d+px 0 \d+px;/);
+  assert.match(phoneHero,/margin: 0;/);
   assert.match(phoneHero,/border-radius: 0;/);
+  assert.match(home,/\.cc-mobile-search \{\s*display: flex;[^}]*margin: 0;/);
+  assert.equal(home.match(/section\.cc-hero\s*\{/g)?.length,1);
+  assert.doesNotMatch(home,/min-height: clamp\(235px, 64vw, 300px\)|object-position: center 38%/);
+  assert.match(src,/<JourneyStrip locale=\{locale\} \/>\s*<\/div>\s*\{searchPending[\s\S]*?<\/form>\}\s*\{campaign\?\.enabled/);
   const nav=read('public/cc-nav-17.mjs');
   assert.match(nav,/case "categories"[\s\S]*?toggle\.click\(\)[\s\S]*?cc-mobile-filter-categories button/);
   assert.doesNotMatch(nav,/\.cc-mobile-categories\b/);
